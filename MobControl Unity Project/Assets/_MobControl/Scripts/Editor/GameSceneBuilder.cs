@@ -46,6 +46,9 @@ namespace MobControl.EditorTools
                 SpriteFactory.BakeAll();
             }
             EnsureSprite(ROOT + "/UI/MOC_Logo.png");
+            // the baked occlusion reads the kit's meshes
+            EnsureReadable(ROOT + "/Art/Models/Cannon_Classic.fbx");
+            EnsureReadable(ROOT + "/Art/Models/Tower_Standard_MESH.fbx");
             SoldierBaker.BakeRest();
             // the game's numbers and banners are set in a very heavy face: the kit's Arial Black is the closest
             Font font = AssetDatabase.LoadAssetAtPath<Font>(ROOT + "/UI/ArialBlack.ttf");
@@ -109,10 +112,46 @@ namespace MobControl.EditorTools
             serializedQuality.FindProperty("_sun").objectReferenceValue = Object.FindFirstObjectByType<Light>();
             serializedQuality.ApplyModifiedPropertiesWithoutUndo();
 
+            BakeOcclusion(cannon, tower);
             EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene(), SCENE);
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(SCENE, true) };
             AssetDatabase.SaveAssets();
             Debug.Log("[Scene] Playable scene built");
+        }
+
+        /// <summary>
+        /// The game's baked light: every prop drawn with the Toy shader gets its ambient occlusion baked into a copy of
+        /// its mesh (AoBaker), each group against itself, its neighbours and the sand.
+        /// </summary>
+        private static void BakeOcclusion(Cannon cannon, Tower tower)
+        {
+            Shader toy = Shader.Find("MobControl/Toy");
+            AoBaker.BakeHierarchy(cannon.transform, toy, 0.6f, 0f, "AO_Cannon");
+            AoBaker.BakeHierarchy(tower.transform, toy, 1.2f, 0f, "AO_Tower");
+            GameObject walls = GameObject.Find("Walls");
+            if (walls != null)
+            {
+                AoBaker.BakeHierarchy(walls.transform, toy, 1.0f, 0f, "AO_Walls");
+            }
+            GameObject scenery = GameObject.Find("Scenery");
+            if (scenery != null)
+            {
+                AoBaker.BakeHierarchy(scenery.transform, toy, 1.0f, 0f, "AO_Scenery");
+            }
+            foreach (Gate gate in Object.FindObjectsByType<Gate>(FindObjectsSortMode.None))
+            {
+                AoBaker.BakeHierarchy(gate.transform, toy, 0.5f, 0f, "AO_" + gate.name.Replace(" ", "_"));
+            }
+        }
+
+        private static void EnsureReadable(string path)
+        {
+            ModelImporter importer = AssetImporter.GetAtPath(path) as ModelImporter;
+            if (importer != null && !importer.isReadable)
+            {
+                importer.isReadable = true;
+                importer.SaveAndReimport();
+            }
         }
 
         /// <summary>A picture imported as one sprite (a multi-sprite with no slices loads as nothing).</summary>
@@ -182,6 +221,11 @@ namespace MobControl.EditorTools
             // the game's cannon fills a third of the lane's width
             cannon.transform.localScale = Vector3.one * 1.05f;
             Material cannonMaterial = AssetDatabase.LoadAssetAtPath<Material>(MATERIALS + "Cannon.mat");
+            // the toy look with baked occlusion (its texture and colour keep their names: _BaseMap, _BaseColor)
+            cannonMaterial.shader = Shader.Find("MobControl/Toy");
+            cannonMaterial.SetFloat("_Gloss", 0.45f);
+            cannonMaterial.SetFloat("_Contact", 0.2f);
+            EditorUtility.SetDirty(cannonMaterial);
             List<Renderer> body = new List<Renderer>();
             Transform[] wheels = new Transform[0];
             foreach (Renderer renderer in cannon.GetComponentsInChildren<Renderer>())
@@ -314,6 +358,8 @@ namespace MobControl.EditorTools
             // the game's tower stands about as tall as the lane is wide over three
             tower.transform.localScale = Vector3.one * 2.4f;
             Material towerMaterial = AssetDatabase.LoadAssetAtPath<Material>(MATERIALS + "Tower.mat");
+            towerMaterial.shader = Shader.Find("MobControl/Toy");
+            towerMaterial.SetColor("_BaseColor", Color.white);
             // the game's colours (TextureFactory.TowerGame): pale pinkish grey, red trims
             Texture2D gameTower = AssetDatabase.LoadAssetAtPath<Texture2D>(ROOT + "/Art/Textures/Tower_Game.png");
             if (gameTower != null)
@@ -349,7 +395,7 @@ namespace MobControl.EditorTools
         /// </summary>
         private static Obstacle[] BuildWalls()
         {
-            Shader lit = Shader.Find("Universal Render Pipeline/Simple Lit");
+            Shader lit = Shader.Find("MobControl/Toy");
             Material wood = Material("Beam", lit, BEAM);
             Material pipe = Material("Pipe", lit, PIPE);
             Material pipeEnd = Material("PipeEnd", lit, PIPE_END);
@@ -432,7 +478,7 @@ namespace MobControl.EditorTools
 
         /// <summary>
         /// The level's attraction zones (AttractionPoint, edit them in the scene): toward the pipe's mouth from the
-        /// right of the cannon, through the x10, then onto the tower.
+        /// right of the cannon, then onto the tower (Ugo removed the x10 one, 2026-12-04).
         /// </summary>
         private static AttractionPoint[] BuildPoints()
         {
@@ -440,7 +486,6 @@ namespace MobControl.EditorTools
             AttractionPoint[] points =
             {
                 Point(root.transform, "To the pipe", new Vector3(3.6f, 0f, 6.0f), 3.2f, 1.6f, AttractionPoint.BLUE),
-                Point(root.transform, "Through the x10", new Vector3(3.5f, 0f, 15.8f), 2.6f, 2.2f, AttractionPoint.BLUE),
                 Point(root.transform, "Onto the tower", new Vector3(0f, 0f, 18f), 7f, 1.2f, AttractionPoint.BLUE),
             };
             return (points);
@@ -473,7 +518,7 @@ namespace MobControl.EditorTools
 
         private static Gate[] BuildGates()
         {
-            Shader lit = Shader.Find("Universal Render Pipeline/Simple Lit");
+            Shader lit = Shader.Find("MobControl/Toy");
             Material top = Material("PadTop", lit, PAD_TOP);
             Material rim = Material("PadRim", lit, PAD_RIM);
             s_padBase = Material("PadBase", lit, PAD_BASE);

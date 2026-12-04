@@ -368,20 +368,17 @@ namespace MobControl.EditorTools
 
         private static Material PlainMaterial(string name, Color colour)
         {
-            Material material = MaterialAsset(name, Shader.Find("Universal Render Pipeline/Simple Lit"));
+            // the toy look with baked occlusion (GameSceneBuilder.BakeOcclusion bakes the meshes after)
+            Material material = MaterialAsset(name, Shader.Find("MobControl/Toy"));
             material.SetColor("_BaseColor", colour);
-            // the game's plastic toy sheen: a soft, broad highlight
-            material.SetFloat("_Smoothness", 0.32f);
-            material.SetFloat("_SpecularHighlights", 1f);
-            material.SetColor("_SpecColor", new Color(0.35f, 0.35f, 0.35f, 1f));
-            material.EnableKeyword("_SPECULAR_COLOR");
             return (material);
         }
 
         private static Material TexturedMaterial(string name, Shader shader, string texture, Color colour)
         {
-            Material material = PlainMaterial(name, colour);
-            material.shader = shader;
+            Material material = MaterialAsset(name, shader);
+            material.SetColor("_BaseColor", colour);
+            material.SetFloat("_Smoothness", 0.2f);
             material.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(TEXTURES + texture));
             material.SetColor("_BaseColor", colour);
             return (material);

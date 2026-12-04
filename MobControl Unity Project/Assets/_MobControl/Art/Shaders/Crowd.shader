@@ -44,6 +44,7 @@ Shader "MobControl/Crowd"
                 float3 normal : NORMAL;
                 float2 swing : TEXCOORD0; // x: -1, 0 or 1 (which way the limb swings), 2 the shadow disc; y: the soldier's index
                 float2 joint : TEXCOORD1; // the joint's height and depth in the rest pose
+                half4 colour : COLOR;     // r: baked ambient occlusion
             };
 
             struct Varyings
@@ -54,6 +55,9 @@ Shader "MobControl/Crowd"
                 half shade : TEXCOORD1;
                 // 1 on a soldier just shot: drawn white, fading to its colour
                 half flash : TEXCOORD2;
+                // baked occlusion, and the height in the soldier (feet 0, head 1) for a contact shade
+                half ao : TEXCOORD3;
+                half height : TEXCOORD4;
             };
 
             Varyings Vert(Attributes input)
@@ -81,6 +85,8 @@ Shader "MobControl/Crowd"
                 output.position = TransformWorldToHClip(position);
                 output.normal = normal;
                 output.shade = shade;
+                output.ao = input.colour.r;
+                output.height = saturate(input.position.y / 1.15);
                 output.flash = floor(unit.z / 6.2831853) / 7.0;
                 return output;
             }
@@ -90,11 +96,14 @@ Shader "MobControl/Crowd"
                 Light sun = GetMainLight();
                 half3 n = normalize(input.normal);
                 // half-Lambert: the toy look of the game, no black undersides
-                half light = saturate(dot(n, sun.direction)) * 0.5 + 0.5;
-                // bright and soft, as the game's toys: lit from the sun and from above, never dark
-                // light as brightness only: the warm sun colour would grey the team colour, the game keeps it pure
-                half3 lit = _BaseColor.rgb * (0.5 + 0.44 * light);
-                lit += _BaseColor.rgb * saturate(n.y) * 0.12;
+                // a clear lit side and shaded side (wrapped, never black), light as brightness only: the warm sun
+                // colour would grey the team colour, the game keeps it pure
+                half light = saturate(dot(n, sun.direction) * 0.6 + 0.4);
+                half3 lit = _BaseColor.rgb * (0.32 + 0.8 * light);
+                lit += _BaseColor.rgb * saturate(n.y) * 0.22;
+                // baked: occlusion (arms against the body, under the head) and a darker bottom near the sand
+                half ao = lerp(0.25, 1.0, saturate(input.ao));
+                lit *= ao * lerp(0.5, 1.0, saturate(input.height * 1.8));
                 // the plastic toy sheen: a soft highlight toward the sun
                 half3 toCamera = -UNITY_MATRIX_V[2].xyz;
                 half3 halfway = normalize(sun.direction + toCamera);

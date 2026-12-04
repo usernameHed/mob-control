@@ -154,19 +154,34 @@ namespace MobControl.Gameplay
                 b++;
             }
             _sim.SetObstacles(boxes);
-            float[] px = new float[_points.Length];
-            float[] pz = new float[_points.Length];
-            float[] pr = new float[_points.Length];
-            float[] ps = new float[_points.Length];
-            int[] pt = new int[_points.Length];
+            // a point deleted from the scene leaves an empty slot in the list: skipped
+            int pointCount = 0;
             for (int i = 0; i < _points.Length; i++)
             {
+                if (_points[i] != null)
+                {
+                    pointCount++;
+                }
+            }
+            float[] px = new float[pointCount];
+            float[] pz = new float[pointCount];
+            float[] pr = new float[pointCount];
+            float[] ps = new float[pointCount];
+            int[] pt = new int[pointCount];
+            int k = 0;
+            for (int i = 0; i < _points.Length; i++)
+            {
+                if (_points[i] == null)
+                {
+                    continue;
+                }
                 Vector3 at = _points[i].transform.position;
-                px[i] = at.x;
-                pz[i] = at.z;
-                pr[i] = _points[i].Radius;
-                ps[i] = _points[i].Strength;
-                pt[i] = _points[i].Teams;
+                px[k] = at.x;
+                pz[k] = at.z;
+                pr[k] = _points[i].Radius;
+                ps[k] = _points[i].Strength;
+                pt[k] = _points[i].Teams;
+                k++;
             }
             _sim.SetPoints(px, pz, pr, ps, pt);
             _sim.CannonZ = 0.2f;

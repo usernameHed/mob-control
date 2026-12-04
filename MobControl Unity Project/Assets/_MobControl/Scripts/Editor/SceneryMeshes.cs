@@ -282,6 +282,19 @@ namespace MobControl.EditorTools
             return (mesh);
         }
 
+        /// <summary>Saves a full mesh (sub-meshes, colours, every channel) as an asset, replacing one of its name.</summary>
+        public static Mesh SaveCopy(Mesh mesh)
+        {
+            System.IO.Directory.CreateDirectory(FOLDER);
+            string path = FOLDER + mesh.name + ".asset";
+            if (AssetDatabase.LoadAssetAtPath<Mesh>(path) != null)
+            {
+                AssetDatabase.DeleteAsset(path);
+            }
+            AssetDatabase.CreateAsset(mesh, path);
+            return (mesh);
+        }
+
         /// <summary>Saves (or replaces) the mesh as an asset and returns the saved copy.</summary>
         public static Mesh Save(Mesh mesh)
         {

@@ -90,9 +90,39 @@ namespace MobControl.EditorTools
             data.Swing = mesh.uv;
             data.Joint = mesh.uv2;
             data.Triangles = mesh.triangles;
+            data.Ao = BakeAo(mesh);
             EditorUtility.SetDirty(data);
             AssetDatabase.SaveAssets();
             Debug.Log("[Soldier] Rest pose: " + mesh.vertexCount + " vertices, " + (mesh.triangles.Length / 3) + " triangles");
+        }
+
+        /// <summary>The soldier's own occlusion: arms against the body, the neck under the head, legs near the sand.</summary>
+        private static float[] BakeAo(Mesh mesh)
+        {
+            Vector3[] vertices = mesh.vertices;
+            Vector2[] tags = mesh.uv;
+            int[] triangles = mesh.triangles;
+            System.Collections.Generic.List<Vector3> body = new System.Collections.Generic.List<Vector3>();
+            for (int t = 0; t < triangles.Length; t += 3)
+            {
+                // the shadow disc on the sand is not part of the body
+                if (tags[triangles[t]].x > 1.5f)
+                {
+                    continue;
+                }
+                body.Add(vertices[triangles[t]]);
+                body.Add(vertices[triangles[t + 1]]);
+                body.Add(vertices[triangles[t + 2]]);
+            }
+            float[] ao = AoBaker.Bake(vertices, mesh.normals, body, 0.35f, 0f, true);
+            for (int v = 0; v < ao.Length; v++)
+            {
+                if (tags[v].x > 1.5f)
+                {
+                    ao[v] = 1f;
+                }
+            }
+            return (ao);
         }
 
         private static Vector3[][] SamplePoses(GameObject model, AnimationClip clip, int count)

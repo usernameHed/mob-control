@@ -15,5 +15,7 @@ namespace MobControl.Rendering
         public Vector2[] Swing;
         public Vector2[] Joint;
         public int[] Triangles;
+        // baked ambient occlusion per vertex, 0 shut in to 1 open sky (null: none)
+        public float[] Ao;
     }
 }

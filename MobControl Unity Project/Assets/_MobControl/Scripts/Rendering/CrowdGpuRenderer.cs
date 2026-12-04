@@ -98,6 +98,7 @@ namespace MobControl.Rendering
             Vector3[] allNormals = new Vector3[allVertices.Length];
             Vector2[] allSwing = new Vector2[allVertices.Length];
             Vector2[] allJoints = new Vector2[allVertices.Length];
+            Color[] allColours = new Color[allVertices.Length];
             int[] allTriangles = new int[triangles.Length * BATCH];
             for (int unit = 0; unit < BATCH; unit++)
             {
@@ -108,6 +109,8 @@ namespace MobControl.Rendering
                     allNormals[offset + i] = normals[i];
                     allSwing[offset + i] = new Vector2(swing[i].x, unit);
                     allJoints[offset + i] = joints[i];
+                    float ao = _soldier.Ao != null && _soldier.Ao.Length == perUnit ? _soldier.Ao[i] : 1f;
+                    allColours[offset + i] = new Color(ao, ao, ao, 1f);
                 }
                 int start = unit * triangles.Length;
                 for (int t = 0; t < triangles.Length; t++)
@@ -122,6 +125,7 @@ namespace MobControl.Rendering
             mesh.normals = allNormals;
             mesh.uv = allSwing;
             mesh.uv2 = allJoints;
+            mesh.colors = allColours;
             mesh.triangles = allTriangles;
             // The shader moves soldiers anywhere on the lane: bounds over the whole lane so the batch is never culled.
             mesh.bounds = new Bounds(new Vector3(0f, 2f, 20f), new Vector3(40f, 10f, 60f));
