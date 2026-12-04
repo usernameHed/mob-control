@@ -63,6 +63,7 @@ about 300 lines, move the oldest entries word for word to `SESSION_HISTORY.md` (
 
 - Ugo: the viewer's open-in-browser did nothing on a video, no download. Done (UnityEssentials 42c387f1, copied here):
   ↗ opens the downloaded copy in its app, new ↓ saves a copy. Not yet copied to Burst / Tankistador.
+- Then: pressing Play stopped a recording (domain reload). Mac recordings now carry on across it (SessionState).
 
 ## 2026-12-04: a broken build, then the beach
 

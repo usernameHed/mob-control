@@ -32,6 +32,7 @@ namespace UnityEssentials.Claude
         private const int KEPT = 10; // the newest clips kept on disk (each is attached by its own upload or copy)
         private const int CHOOSING_SECONDS = 120; // the most an area's choice can take
         private const string AREA_PREF = "UnityEssentials.Claude.RecordArea";
+        private const string KEPT_STATE = "UnityEssentials.Claude.Recording"; // a Mac recording going on across a domain reload
         private static readonly string Folder = ClaudePaths.In("recordings");
 
         private static string s_stop;
@@ -116,8 +117,7 @@ namespace UnityEssentials.Claude
             s_filming = false;
             s_area = area;
             s_startedAt = EditorApplication.timeSinceStartup;
-            AssemblyReloadEvents.beforeAssemblyReload += Stop; // a recompile or Unity quitting never leaves the app filming
-            EditorApplication.quitting += Stop;
+            Watch();
             string reason = null;
             try
             {
@@ -141,11 +141,67 @@ namespace UnityEssentials.Claude
             {
                 reason = e.Message;
             }
-            Forget(done);
-            Forget(stop);
-            Forget(go);
-            Forget(draw);
+            End(clip, reason, ended);
+        }
+
+        // On a Mac the capture app films on by itself: entering Play mode or a recompile only hands the recording over to
+        // the next domain (it stopped the clip before). On Windows the frames are encoded by this domain, so it stops.
+        private static void Watch()
+        {
+            AssemblyReloadEvents.beforeAssemblyReload += WindowsShell.IsWindows ? (AssemblyReloadEvents.AssemblyReloadCallback)Stop : Keep;
+            EditorApplication.quitting += Stop;
+        }
+
+        private static void Keep()
+        {
+            if (s_stop != null)
+            {
+                SessionState.SetString(KEPT_STATE, string.Join("|", s_stop.Substring(0, s_stop.Length - ".stop".Length), (int)s_area,
+                    s_startedAt.ToString(CultureInfo.InvariantCulture), s_filming ? 1 : 0, s_stopping ? 1 : 0));
+            }
+        }
+
+        [InitializeOnLoadMethod]
+        private static async void Resume()
+        {
+            string[] kept = SessionState.GetString(KEPT_STATE, "").Split('|');
+            SessionState.EraseString(KEPT_STATE);
+            if (kept.Length != 5 || !Supported || WindowsShell.IsWindows)
+            {
+                return;
+            }
+            string clip = kept[0], done = clip + ".done", go = clip + ".go";
+            s_stop = clip + ".stop";
+            s_draw = clip + ".draw";
+            s_area = (RecordArea)int.Parse(kept[1], CultureInfo.InvariantCulture);
+            s_startedAt = double.Parse(kept[2], CultureInfo.InvariantCulture);
+            s_filming = kept[3] == "1";
+            s_stopping = kept[4] == "1";
+            Watch();
+            EditorApplication.delayCall += ClaudeChatWindow.RecordingResumed; // the windows rebuilt meanwhile show the seconds again
+            // the app's own limits, from the click: past them it is gone without a word
+            double until = s_startedAt + MAX_SECONDS + 30 + (s_area == RecordArea.Selection ? CHOOSING_SECONDS : 0);
+            while (!File.Exists(done) && EditorApplication.timeSinceStartup < until)
+            {
+                if (!s_filming && File.Exists(go))
+                {
+                    s_filming = true;
+                    s_startedAt = EditorApplication.timeSinceStartup;
+                }
+                await Task.Delay(100);
+            }
+            await Task.Delay(200); // the done file fully written
+            End(clip, Result(done, clip, null), ClaudeChatWindow.RecordingEndedAfterReload);
+        }
+
+        private static void End(string clip, string reason, Action<string, string> ended)
+        {
+            Forget(clip + ".done");
+            Forget(clip + ".stop");
+            Forget(clip + ".go");
+            Forget(clip + ".draw");
             AssemblyReloadEvents.beforeAssemblyReload -= Stop;
+            AssemblyReloadEvents.beforeAssemblyReload -= Keep;
             EditorApplication.quitting -= Stop;
             s_stop = null;
             s_draw = null;

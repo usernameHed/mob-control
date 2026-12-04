@@ -123,6 +123,25 @@ namespace UnityEssentials.Claude
             return (row);
         }
 
+        /// <summary>A recording handed over by the last domain (Play mode, a recompile): the open window shows it again</summary>
+        internal static void RecordingResumed()
+        {
+            foreach (ClaudeChatWindow w in Resources.FindObjectsOfTypeAll<ClaudeChatWindow>())
+            {
+                w.ShowRecording();
+            }
+        }
+
+        /// <summary>Its clip, to the first open window (the one that started it is a new object after the reload)</summary>
+        internal static void RecordingEndedAfterReload(string clip, string reason)
+        {
+            ClaudeChatWindow[] open = Resources.FindObjectsOfTypeAll<ClaudeChatWindow>();
+            if (open.Length > 0)
+            {
+                open[0].RecordingEnded(clip, reason);
+            }
+        }
+
         private void RecordingEnded(string clip, string reason)
         {
             if (this == null)
