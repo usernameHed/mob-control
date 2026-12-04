@@ -316,6 +316,10 @@ namespace UnityEssentials.Claude
             {
                 window.UsageForShot(); // the plan, the model, the effort, the context
             }
+            if (parts.Length > 1 && parts[1] == "recordmenu")
+            {
+                window.RecordMenuForShot(); // the record button's menu: full screen, Unity window, selection
+            }
             if (parts.Length > 1 && parts[1].StartsWith("switch="))
             {
                 window.SwitchForShot(parts[1].Substring(7)); // another project ("switch=" the dashboard)

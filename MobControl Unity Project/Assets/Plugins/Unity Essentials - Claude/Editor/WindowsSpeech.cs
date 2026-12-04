@@ -56,6 +56,7 @@ function Engine($lang) {
 while ($true) {
     $line = [Console]::In.ReadLine()
     if ($line -eq $null) { break }
+    $line = $line.TrimStart([char]0xFEFF)
     $e = $null
     try {
         $parts = $line.Split([char]9)
@@ -127,10 +128,8 @@ while ($true) {
             {
                 try
                 {
-                    ProcessStartInfo info = new ProcessStartInfo("powershell.exe", "-NoProfile -NonInteractive " + WindowsShell.PowerShellArgs(CHECK))
-                    {
-                        UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true,
-                    };
+                    ProcessStartInfo info = WindowsShell.PowerShellHidden(CHECK);
+                    info.RedirectStandardOutput = true;
                     using (Process p = Process.Start(info))
                     {
                         Task<string> output = p.StandardOutput.ReadToEndAsync();
@@ -200,10 +199,13 @@ while ($true) {
                         {
                             s_serve?.Dispose();
                             s_serve = null;
-                            ProcessStartInfo start = new ProcessStartInfo("powershell.exe", "-NoProfile -NonInteractive " + WindowsShell.PowerShellArgs(SERVE))
-                            {
-                                UseShellExecute = false, CreateNoWindow = true, RedirectStandardInput = true, RedirectStandardOutput = true,
-                            };
+                            ProcessStartInfo start = WindowsShell.PowerShellHidden(SERVE);
+                            start.RedirectStandardInput = true;
+                            start.RedirectStandardOutput = true;
+                            // without it Mono writes in the console's code page, and with Windows' "UTF-8 for worldwide
+                            // language support" that is UTF-8 with a byte order mark: the first request came with it, unreadable
+                            start.StandardInputEncoding = new UTF8Encoding(false);
+                            start.StandardOutputEncoding = Encoding.ASCII;
                             s_serve = Process.Start(start);
                             EditorApplication.delayCall += Hook; // events are added on Unity's main thread
                         }
@@ -251,7 +253,9 @@ while ($true) {
             Heard heard;
             try
             {
-                heard = JsonUtility.FromJson<Heard>(Encoding.UTF8.GetString(Convert.FromBase64String(line.Trim()))) ?? new Heard();
+                // only base64's letters kept: a byte order mark or a stray character from the console cannot spoil it
+                string base64 = System.Text.RegularExpressions.Regex.Replace(line, "[^A-Za-z0-9+/=]", "");
+                heard = JsonUtility.FromJson<Heard>(Encoding.UTF8.GetString(Convert.FromBase64String(base64))) ?? new Heard();
             }
             catch (Exception)
             {

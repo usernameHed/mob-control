@@ -531,13 +531,30 @@ namespace UnityEssentials.Claude
                 Directory.CreateDirectory(Path.GetDirectoryName(path));
                 string temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
                 File.WriteAllText(temp, text);
-                if (File.Exists(path))
+                // on Windows a file being read at that moment (the window, an antivirus) cannot be replaced: tried again a
+                // few times a moment later before the write is given up
+                for (int attempt = 1; ; attempt++)
                 {
-                    File.Replace(temp, path, null);
-                }
-                else
-                {
-                    File.Move(temp, path);
+                    try
+                    {
+                        if (File.Exists(path))
+                        {
+                            File.Replace(temp, path, null);
+                        }
+                        else
+                        {
+                            File.Move(temp, path);
+                        }
+                        break;
+                    }
+                    catch (IOException) when (attempt < 4)
+                    {
+                        System.Threading.Thread.Sleep(30 * attempt);
+                    }
+                    catch (UnauthorizedAccessException) when (attempt < 4)
+                    {
+                        System.Threading.Thread.Sleep(30 * attempt);
+                    }
                 }
                 lock (s_gate)
                 {

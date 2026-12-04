@@ -381,3 +381,15 @@ Button.primary:hover { background-color: var(--unity-colors-highlight-background
 .record { font-size: 11px; }
 .record:hover { color: rgb(255, 107, 107); }
 .record-on { color: rgb(255, 107, 107); font-size: 12px; -unity-font-style: bold; }
+/* what to film (OpenRecordMenu): the project list's pop-up above the record button, each row an action (red dot, "Record ...",
+   red hover), the last one used a little brighter with a "last used" hint */
+.record-menu { width: 256px; }
+.record-menu .proj-name { margin-left: 7px; }
+.record-row { cursor: link; }
+.record-row:hover { background-color: rgba(255, 107, 107, 0.16); }
+.record-last { background-color: rgba(255, 255, 255, 0.06); }
+.record-menu .proj-name { margin-left: 8px; }
+.claude-root .record-hint { color: var(--unity-colors-label-text, #a0a0a0); font-size: 10px; margin: 0 0 0 6px; padding: 0; flex-shrink: 0; }
+/* ✎ while it draws live on a recording: the record pill's red */
+.draw-live { color: rgb(255, 107, 107); background-color: rgba(255, 107, 107, 0.18); border-radius: 13px; }
+.draw-live:hover { background-color: rgba(255, 107, 107, 0.28); }

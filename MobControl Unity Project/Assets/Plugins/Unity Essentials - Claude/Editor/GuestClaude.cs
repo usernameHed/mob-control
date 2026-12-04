@@ -161,7 +161,8 @@ namespace UnityEssentials.Claude
         public static string WorkingFolder()
         {
             DirectoryInfo dir = new DirectoryInfo(Application.dataPath);
-            while (dir != null && !Directory.Exists(Path.Combine(dir.FullName, ".git")))
+            // .git is a file in a worktree or a submodule
+            while (dir != null && !Directory.Exists(Path.Combine(dir.FullName, ".git")) && !File.Exists(Path.Combine(dir.FullName, ".git")))
             {
                 dir = dir.Parent;
             }
@@ -235,7 +236,8 @@ namespace UnityEssentials.Claude
             {
                 if (WindowsShell.IsWindows)
                 {
-                    Process.Start(new ProcessStartInfo("taskkill", $"/PID {run.Pid} /T /F") { UseShellExecute = false, CreateNoWindow = true })?.WaitForExit(3000);
+                    // the whole tree: cmd.exe, claude (or node for npm's claude.cmd) and what Claude Code started
+                    Process.Start(new ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.System), "taskkill.exe"), $"/PID {run.Pid} /T /F") { UseShellExecute = false, CreateNoWindow = true })?.WaitForExit(3000);
                 }
                 else
                 {
@@ -277,14 +279,14 @@ namespace UnityEssentials.Claude
             {
                 // a .cmd file of its own: its %ERRORLEVEL% is read once Claude Code stopped (a single cmd /c line reads it
                 // when the line is parsed), and each argument is quoted once (WindowsShell.Arg)
-                string claude = WindowsShell.Claude();
-                string line = (claude != null ? WindowsShell.Program(claude) : "call claude") + " " + string.Join(" ", args.Select(WindowsShell.Arg))
-                    + " < " + WindowsShell.Arg(input) + " > " + WindowsShell.Arg(output) + " 2> " + WindowsShell.Arg(errors);
+                // the paths with backslashes (PathArg): `move` read the "/" of Unity's paths as its options
+                string line = WindowsShell.ClaudeLine() + " " + string.Join(" ", args.Select(WindowsShell.Arg))
+                    + " < " + WindowsShell.PathArg(input) + " > " + WindowsShell.PathArg(output) + " 2> " + WindowsShell.PathArg(errors);
                 info = WindowsShell.Script(Path.ChangeExtension(code, ".cmd"), new[]
                 {
                     line,
-                    "echo %ERRORLEVEL% > " + WindowsShell.Arg(code + ".tmp"),
-                    "move /y " + WindowsShell.Arg(code + ".tmp") + " " + WindowsShell.Arg(code) + " >nul",
+                    "echo %ERRORLEVEL% > " + WindowsShell.PathArg(code + ".tmp"),
+                    "move /y " + WindowsShell.PathArg(code + ".tmp") + " " + WindowsShell.PathArg(code) + " >nul",
                 });
                 return (info);
             }
@@ -310,18 +312,22 @@ namespace UnityEssentials.Claude
             ProcessStartInfo info;
             if (WindowsShell.IsWindows)
             {
-                // claude.exe started as it is; npm's claude.cmd through cmd.exe (a .cmd is no program of its own)
-                string claude = WindowsShell.Claude() ?? "claude.cmd";
-                if (claude.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+                // claude.exe (or what npm's claude.cmd starts) started as it is, its arguments given one by one; a .cmd
+                // still through cmd.exe (a .cmd is no program of its own)
+                string[] program = WindowsShell.ClaudeProgram() ?? new[] { "claude.cmd" };
+                string claude = program[0];
+                if (!claude.EndsWith(".cmd", StringComparison.OrdinalIgnoreCase) && !claude.EndsWith(".bat", StringComparison.OrdinalIgnoreCase))
                 {
                     info = new ProcessStartInfo(claude);
+                    args = program.Skip(1).Concat(args).ToArray();
                 }
                 else
                 {
-                    info = new ProcessStartInfo("cmd.exe") { Arguments = "/d /s /c \"" + WindowsShell.Arg(claude) + " " + string.Join(" ", args.Select(WindowsShell.Arg)) + "\"" };
+                    // %% is a single % only inside a .cmd file: on a cmd /c line it stays doubled (these arguments hold none)
+                    info = new ProcessStartInfo(WindowsShell.Cmd) { Arguments = "/d /s /c \"" + WindowsShell.Arg(claude) + " " + string.Join(" ", args.Select(WindowsShell.Arg)) + "\"" };
                     args = new string[0];
                 }
-                info.Environment["PATH"] = WindowsShell.FullPath();
+                WindowsShell.SetPath(info);
             }
             else
             {

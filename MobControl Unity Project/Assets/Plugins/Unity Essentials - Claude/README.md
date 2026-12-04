@@ -24,8 +24,9 @@ game). Editor only: nothing of it goes into your builds.
 - Type and press Enter (Shift+Enter for a new line). Each conversation is a tab; the "+" by the tabs starts a new one.
 - **Pictures and files**: paste a picture (Ctrl/Cmd+V), drop files or videos anywhere on the chat, or use the "+" by the box.
 - **Draw** (✎): draw on your screen to show Claude where; it gets the drawing and what was under it.
-- **Record a clip** (●, Mac): films the Unity editor's window for up to a minute (click again to stop); the clip joins your
-  question like a dropped video. The first time, macOS asks to let "Unity Essentials Capture" record the screen.
+- **Record a clip** (●, Mac and Windows): films the Unity editor's window for up to a minute (click again to stop); the clip
+  joins your question like a dropped video. The first time, macOS asks to let "Unity Essentials Capture" record the screen;
+  on Windows nothing to install (Windows PowerShell films, Unity encodes the clip), a red outline shows while it films.
 - **✦ panel**: what Claude knows and can do here: the files it reads, its skills, its connections (the Unity editor, the
   editor bridge, builds, Chrome, MCP servers).
 - **Usage ring**: your plan's weekly use, the model and the effort Claude uses.

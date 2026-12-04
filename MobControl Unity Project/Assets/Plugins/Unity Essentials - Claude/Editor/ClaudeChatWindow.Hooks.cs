@@ -174,6 +174,19 @@ namespace UnityEssentials.Claude
             rootVisualElement.schedule.Execute(() => ClaudeKnows.Open(rootVisualElement, _knowsButton, () => { })).StartingIn(400);
         }
 
+        /// <summary>The record button's menu (what to film) open above it, once the window is laid out</summary>
+        internal void RecordMenuForShot()
+        {
+            ShowPage();
+            rootVisualElement.schedule.Execute(() =>
+            {
+                if (_recordButton != null && _recordButton.panel != null)
+                {
+                    OpenRecordMenu();
+                }
+            }).StartingIn(400);
+        }
+
         internal void SwitchForShot(string key)
         {
             SwitchProject(key);

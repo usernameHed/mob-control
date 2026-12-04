@@ -27,7 +27,17 @@ namespace UnityEssentials.Claude
     {
         public const string CLI_DOCS_URL = "https://docs.unity.com/en-us/unity-cli/use-unity-cli";
         private const string INSTALL_SH = "curl -fsSL https://unity.com/install.sh | bash";
-        private const string INSTALL_PS1 = "irm https://unity.com/install.ps1 | iex";
+        // Windows: Unity's installer piped into iex never ends with an error code (it avoids `exit`, which would close the
+        // caller's window): whether unity.exe is there afterwards says if it worked. TLS 1.2 and no progress bar for an older
+        // Windows PowerShell 5.1
+        private const string INSTALL_PS1 = @"$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+try { [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12 } catch { }
+irm https://unity.com/install.ps1 | iex
+$bin = if ($env:UNITY_CLI_HOME) { Join-Path $env:UNITY_CLI_HOME 'bin' } else { Join-Path $env:LOCALAPPDATA 'Unity\bin' }
+if (-not (Test-Path -LiteralPath (Join-Path $bin 'unity.exe'))) { Write-Output ('unity.exe was not installed in ' + $bin); exit 1 }
+exit 0
+";
         private const string PIPELINE_PACKAGE = "com.unity.pipeline";
         public const string MCP_NAME = "unity-editor-mcp"; // the name Unity's own `unity mcp configure claude-code` gives it
         private const string MARKETPLACE = "anthropics/claude-plugins-official";
@@ -123,9 +133,17 @@ namespace UnityEssentials.Claude
             }
             foreach (string dir in (Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator))
             {
-                if (!string.IsNullOrEmpty(dir))
+                try
                 {
-                    places.Add(Path.Combine(dir, exe));
+                    if (!string.IsNullOrEmpty(dir))
+                    {
+                        // a Windows PATH entry may be in quotes: Path.Combine refused the quote and the whole lookup failed
+                        places.Add(Path.Combine(dir.Trim().Trim('"'), exe));
+                    }
+                }
+                catch (ArgumentException)
+                {
+                    // not a folder name
                 }
             }
             return (places.FirstOrDefault(File.Exists));
@@ -342,7 +360,7 @@ namespace UnityEssentials.Claude
                 if (items[0].State == State.MISSING || items[0].State == State.FAILED)
                 {
                     StartJob(CLI, WindowsShell.IsWindows
-                        ? "powershell -NoProfile " + WindowsShell.PowerShellArgs(INSTALL_PS1)
+                        ? WindowsShell.Arg(WindowsShell.PowerShell) + " -NoProfile -NonInteractive " + WindowsShell.PowerShellArgs(INSTALL_PS1)
                         : INSTALL_SH);
                 }
                 if (items[3].State == State.MISSING || items[3].State == State.FAILED)
@@ -350,8 +368,9 @@ namespace UnityEssentials.Claude
                     // the marketplace is Claude Code's official one (often there already: its "already" error is ignored)
                     if (WindowsShell.IsWindows)
                     {
-                        // `call`: npm's claude.cmd would end the job's own .cmd file otherwise, before its exit code is written
-                        string claude = WindowsShell.Program(WindowsShell.Claude() ?? "claude.cmd");
+                        // ClaudeLine: claude.exe, or what npm's claude.cmd starts (`call` for a .cmd still: without it the
+                        // job's own .cmd file would end there, before its exit code is written)
+                        string claude = WindowsShell.ClaudeLine();
                         StartJob(SKILLS, "(" + claude + " plugin marketplace add " + MARKETPLACE + " >nul 2>&1) & " + claude + " plugin install " + PLUGIN + " --scope project", withApiKey: true);
                     }
                     else
@@ -579,9 +598,9 @@ namespace UnityEssentials.Claude
                     // from the keyboard (an installer's question would wait forever)
                     info = WindowsShell.Script(JobFile(id, "cmd"), new[]
                     {
-                        "(" + command + ") < nul > " + WindowsShell.Arg(log) + " 2>&1",
-                        "echo %ERRORLEVEL% > " + WindowsShell.Arg(code + ".tmp"),
-                        "move /y " + WindowsShell.Arg(code + ".tmp") + " " + WindowsShell.Arg(code) + " >nul",
+                        "(" + command + ") < nul > " + WindowsShell.PathArg(log) + " 2>&1",
+                        "echo %ERRORLEVEL% > " + WindowsShell.PathArg(code + ".tmp"),
+                        "move /y " + WindowsShell.PathArg(code + ".tmp") + " " + WindowsShell.PathArg(code) + " >nul",
                     });
                 }
                 else

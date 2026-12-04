@@ -16,6 +16,24 @@ namespace UnityEssentials.Claude
         private const int MAX_SIDE = 2400;
         private const int CLIPBOARD_WAIT_MS = 1500;
 
+        // Windows: the clipboard's picture saved as PNG to $png. A screenshot (Win+Shift+S) or a copied image is a bitmap;
+        // a picture file copied in the Explorer is a file list: its first picture file is copied as it is
+        private const string CLIPBOARD_PS1 = @"Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+$img = [System.Windows.Forms.Clipboard]::GetImage()
+if ($img -ne $null) {
+    $img.Save($png, [System.Drawing.Imaging.ImageFormat]::Png)
+} elseif ([System.Windows.Forms.Clipboard]::ContainsFileDropList()) {
+    foreach ($f in [System.Windows.Forms.Clipboard]::GetFileDropList()) {
+        if ($f -match '\.(png|jpe?g|gif|bmp)$') {
+            $bitmap = New-Object System.Drawing.Bitmap $f
+            $bitmap.Save($png, [System.Drawing.Imaging.ImageFormat]::Png)
+            $bitmap.Dispose()
+            break
+        }
+    }
+}
+";
+
         /// <summary>The picture on the clipboard, or null when it holds none (only words: they paste as words)</summary>
         public static string FromClipboard()
         {
@@ -39,11 +57,8 @@ namespace UnityEssentials.Claude
             }
             string file = Path.Combine(Path.GetTempPath(), "unity-claude-paste.png");
             File.Delete(file);
-            string script = "Add-Type -AssemblyName System.Windows.Forms,System.Drawing\n"
-                + "$img = [System.Windows.Forms.Clipboard]::GetImage()\n"
-                + "if ($img -ne $null) { $img.Save(" + WindowsShell.PsQuote(file) + ", [System.Drawing.Imaging.ImageFormat]::Png) }\n";
             // -STA: the clipboard is only read from a single-threaded apartment
-            ProcessStartInfo run = new ProcessStartInfo("powershell.exe", "-NoProfile -STA " + WindowsShell.PowerShellArgs(script)) { UseShellExecute = false, CreateNoWindow = true };
+            ProcessStartInfo run = WindowsShell.PowerShellHidden(WindowsShell.PsScript(CLIPBOARD_PS1, ("png", Path.GetFullPath(file))), "-NonInteractive -STA");
             using (Process p = Process.Start(run))
             {
                 if (!p.WaitForExit(8000))

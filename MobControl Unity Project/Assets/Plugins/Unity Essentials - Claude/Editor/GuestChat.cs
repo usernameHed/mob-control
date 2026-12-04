@@ -298,7 +298,11 @@ namespace UnityEssentials.Claude
                 CliInput input = block.input;
                 string detail = input?.file_path ?? input?.pattern ?? input?.path ?? input?.command ?? input?.description ?? "";
                 string root = GuestClaude.WorkingFolder() + Path.DirectorySeparatorChar;
-                return (new AskBlock { kind = "tool", text = $"{block.name} {detail.Replace(root, "")}".Trim() });
+                // Windows: Claude Code may write the path with "/" or another case of the drive letter ("c:\")
+                string shown = WindowsShell.IsWindows
+                    ? System.Text.RegularExpressions.Regex.Replace(detail, System.Text.RegularExpressions.Regex.Escape(root).Replace("\\\\", "[\\\\/]"), "", System.Text.RegularExpressions.RegexOptions.IgnoreCase)
+                    : detail.Replace(root, "");
+                return (new AskBlock { kind = "tool", text = $"{block.name} {shown}".Trim() });
             }
             return (null);
         }

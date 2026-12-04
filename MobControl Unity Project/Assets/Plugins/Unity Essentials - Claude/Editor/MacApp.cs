@@ -26,7 +26,7 @@ namespace UnityEssentials.Claude
         {
             if (AppFresh(name, executable, source, plist))
             {
-                return (Task.FromResult(Path.Combine(Folder, name + ".app")));
+                return (Task.FromResult(Path.Combine(AppFolder(name, source, plist), name + ".app")));
             }
             return (Task.Run(() =>
             {
@@ -60,10 +60,35 @@ namespace UnityEssentials.Claude
 
         private static bool AppFresh(string name, string executable, string source, string plist)
         {
-            string app = Path.Combine(Folder, name + ".app");
-            return (Same(Path.Combine(Folder, executable + ".swift"), source)
+            string dir = AppFolder(name, source, plist);
+            string app = Path.Combine(dir, name + ".app");
+            return (Same(Path.Combine(dir, executable + ".swift"), source)
                 && Same(Path.Combine(app, "Contents", "Info.plist"), plist)
-                && Trusted(Path.Combine(app, "Contents", "MacOS", executable), Path.Combine(Folder, name + ".app.sha256")));
+                && Trusted(Path.Combine(app, "Contents", "MacOS", executable), Path.Combine(dir, name + ".app.sha256")));
+        }
+
+        /// <summary>Each version of an app in a folder of its own (its source's hash): two Unity projects with two versions
+        /// of this plugin open at once no longer rebuild the same app in turn, each over the other's (the newer menu's
+        /// choices then ignored by the older app). The permission follows the identifier, not the path</summary>
+        private static string AppFolder(string name, string source, string plist)
+        {
+            using (SHA256 sha = SHA256.Create())
+            {
+                byte[] bytes = sha.ComputeHash(System.Text.Encoding.UTF8.GetBytes(name + "\n" + source + "\n" + plist));
+                return (Path.Combine(Folder, "v-" + BitConverter.ToString(bytes, 0, 5).Replace("-", "").ToLowerInvariant()));
+            }
+        }
+
+        /// <summary>The other versions of an app, once this one is built (the newest copy left where older plugins look)</summary>
+        private static void ForgetOtherVersions(string name, string keep)
+        {
+            foreach (string dir in Directory.GetDirectories(Folder, "v-*"))
+            {
+                if (dir != keep && Directory.Exists(Path.Combine(dir, name + ".app")))
+                {
+                    Forget(dir);
+                }
+            }
         }
 
         private static bool ToolFresh(string name, string source)
@@ -77,7 +102,8 @@ namespace UnityEssentials.Claude
         public static string Build(string name, string id, string executable, string source, string plist, out string error)
         {
             error = null;
-            string app = Path.Combine(Folder, name + ".app");
+            string dir = AppFolder(name, source, plist);
+            string app = Path.Combine(dir, name + ".app");
             string aside = Path.Combine(Folder, "building-" + executable + "-" + Process.GetCurrentProcess().Id);
             try
             {
@@ -108,10 +134,12 @@ namespace UnityEssentials.Claude
                 {
                     Directory.Delete(app, true);
                 }
+                Directory.CreateDirectory(dir);
                 Directory.Move(asideApp, app);
-                File.Copy(Path.Combine(aside, executable + ".swift"), Path.Combine(Folder, executable + ".swift"), true);
-                File.WriteAllText(Path.Combine(Folder, name + ".app.sha256"), hash);
+                File.Copy(Path.Combine(aside, executable + ".swift"), Path.Combine(dir, executable + ".swift"), true);
+                File.WriteAllText(Path.Combine(dir, name + ".app.sha256"), hash);
                 Directory.Delete(aside, true);
+                ForgetOtherVersions(name, dir);
                 return (app);
             }
             catch (Exception e)

@@ -47,6 +47,8 @@ namespace UnityEssentials.Claude
         private VisualElement _canvas;
         private Image _picture;
         private Vector2 _captureSize; // the capture in points: the screen's size as the editor counts it
+        private Vector2 _captureOrigin; // the captured screen's top-left in the editor's screen points (Windows: the screen
+                                        // under the mouse, maybe not the main one; elsewhere 0,0)
         private Rect _cancelArea;     // the chat's draw button on the screen: a click on its picture cancels, as a toggle
         private VisualElement _bar;
         private Vector2? _barScreen;  // the bar's top-left on the screen once placed or dragged; null: its first place
@@ -60,6 +62,7 @@ namespace UnityEssentials.Claude
             Directory.CreateDirectory(Folder);
             string path = Path.Combine(Folder, "draw-capture.png");
             File.Delete(path);
+            File.Delete(BoundsFile(path));
             try
             {
 #if UNITY_EDITOR_OSX
@@ -112,8 +115,9 @@ namespace UnityEssentials.Claude
             window._cancelArea = cancelArea;
             float scale = Mathf.Max(1f, EditorGUIUtility.pixelsPerPoint);
             window._captureSize = new Vector2(capture.width / scale, capture.height / scale);
+            window._captureOrigin = CaptureOrigin(path, scale);
             window.ShowPopup();
-            window.position = new Rect(0, 0, window._captureSize.x, window._captureSize.y);
+            window.position = new Rect(window._captureOrigin, window._captureSize);
             window.Focus(); // Esc and Enter must reach it at once, without a click first
             return (window);
         }
@@ -146,29 +150,74 @@ namespace UnityEssentials.Claude
         }
 #endif
 
+        // Windows: the screen under the mouse (the person just clicked the draw button there), in its real pixels: the
+        // process is made per-monitor DPI aware first (Windows 10 1703+, else system aware), or a scaled screen, or a second
+        // screen with another scale, was captured stretched to the wrong size. Its bounds (physical pixels, from the main
+        // screen's top-left) go to $bounds: the drawing window is put over that screen
+        private const string CAPTURE_PS1 = @"$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+Add-Type -Namespace UnityEssentialsClaude -Name Dpi -MemberDefinition @'
+[DllImport(""user32.dll"")] public static extern bool SetProcessDPIAware();
+[DllImport(""user32.dll"")] public static extern bool SetProcessDpiAwarenessContext(System.IntPtr value);
+'@
+$aware = $false
+try { $aware = [UnityEssentialsClaude.Dpi]::SetProcessDpiAwarenessContext([System.IntPtr]::new(-4)) } catch { }
+if (-not $aware) { [UnityEssentialsClaude.Dpi]::SetProcessDPIAware() | Out-Null }
+$screen = [System.Windows.Forms.Screen]::FromPoint([System.Windows.Forms.Cursor]::Position)
+$b = $screen.Bounds
+$bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+$g = [System.Drawing.Graphics]::FromImage($bmp)
+$g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+$g.Dispose()
+$bmp.Save($png, [System.Drawing.Imaging.ImageFormat]::Png)
+$bmp.Dispose()
+[System.IO.File]::WriteAllText($bounds, ('{0} {1} {2} {3}' -f $b.X, $b.Y, $b.Width, $b.Height))
+";
+
+        private static string BoundsFile(string capture)
+        {
+            return (capture + ".bounds");
+        }
+
+        /// <summary>Where the captured screen starts, in the editor's points: 0,0 unless the capture said otherwise
+        /// (Windows, a screen other than the main one)</summary>
+        private static Vector2 CaptureOrigin(string capture, float scale)
+        {
+            try
+            {
+                string[] parts = File.Exists(BoundsFile(capture)) ? File.ReadAllText(BoundsFile(capture)).Trim().Split(' ') : new string[0];
+                if (parts.Length == 4 && int.TryParse(parts[0], out int x) && int.TryParse(parts[1], out int y))
+                {
+                    return (new Vector2(x / scale, y / scale));
+                }
+            }
+            catch (Exception)
+            {
+                // unreadable: the main screen's corner
+            }
+            return (Vector2.zero);
+        }
+
         /// <summary>
         /// The OS's own capture outside macOS (there it is MacCapture), run before the window exists so the window is not in
-        /// it. Windows: PowerShell copying the primary screen, made DPI aware first or a scaled display is captured at its
-        /// smaller, scaled size. Elsewhere: none (null).
+        /// it. Windows: PowerShell copying the screen under the mouse (CAPTURE_PS1); the script given encoded, not as a
+        /// file: a policy that forbids scripts (AllSigned, set by an IT department) overrides -ExecutionPolicy Bypass for
+        /// a -File, never for -EncodedCommand. Elsewhere: none (null).
         /// </summary>
         private static ProcessStartInfo CaptureCommand(string path)
         {
 #if UNITY_EDITOR_WIN
-            string script = Path.Combine(Folder, "draw-capture.ps1");
-            File.WriteAllText(script,
-                "Add-Type -AssemblyName System.Windows.Forms,System.Drawing\n" +
-                "Add-Type -MemberDefinition '[DllImport(\"user32.dll\")] public static extern bool SetProcessDPIAware();' -Name Dpi -Namespace Win32\n" +
-                "[Win32.Dpi]::SetProcessDPIAware() | Out-Null\n" +
-                "$b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds\n" +
-                "$bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height\n" +
-                "$g = [System.Drawing.Graphics]::FromImage($bmp)\n" +
-                "$g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)\n" +
-                "$bmp.Save(" + WindowsShell.PsQuote(path) + ", [System.Drawing.Imaging.ImageFormat]::Png)\n");
-            return (new ProcessStartInfo("powershell.exe", $"-NoProfile -ExecutionPolicy Bypass -File \"{script}\"") { UseShellExecute = false, CreateNoWindow = true });
+            return (WindowsShell.PowerShellHidden(WindowsShell.PsScript(CAPTURE_PS1, ("png", Path.GetFullPath(path)), ("bounds", Path.GetFullPath(BoundsFile(path))))));
 #else
             UnityEngine.Debug.LogWarning("[Claude] Screen capture is not supported on this platform.");
             return (null);
 #endif
+        }
+
+        /// <summary>This window's top-left inside the capture, in points (the OS may keep it a little off the screen's corner)</summary>
+        private Vector2 Offset
+        {
+            get { return (position.position - _captureOrigin); }
         }
 
         private void CreateGUI()
@@ -209,7 +258,7 @@ namespace UnityEssentials.Claude
 
         private void AlignPicture()
         {
-            Vector2 origin = position.position;
+            Vector2 origin = Offset;
             _picture.style.left = -origin.x;
             _picture.style.top = -origin.y;
             _picture.style.width = _captureSize.x;
@@ -228,7 +277,7 @@ namespace UnityEssentials.Claude
             {
                 return; // not laid out yet: its size is needed to keep it inside
             }
-            Vector2 origin = position.position;
+            Vector2 origin = Offset;
             Vector2 size = _bar.layout.size;
             if (_barScreen == null)
             {
@@ -274,7 +323,7 @@ namespace UnityEssentials.Claude
             {
                 return;
             }
-            _barScreen = (Vector2)e.position - _barGrab + position.position;
+            _barScreen = (Vector2)e.position - _barGrab + Offset;
             PlaceBar();
         }
 
@@ -431,13 +480,13 @@ namespace UnityEssentials.Claude
         // smaller than the screen (the menu bar): what is drawn lands on the same pixels of the saved picture
         private Vector2 Normalised(Vector2 local)
         {
-            Vector2 screen = local + position.position;
+            Vector2 screen = local + Offset;
             return (new Vector2(screen.x / Mathf.Max(1f, _captureSize.x), screen.y / Mathf.Max(1f, _captureSize.y)));
         }
 
         private Vector2 Scaled(Vector2 normalised)
         {
-            return (new Vector2(normalised.x * _captureSize.x, normalised.y * _captureSize.y) - position.position);
+            return (new Vector2(normalised.x * _captureSize.x, normalised.y * _captureSize.y) - Offset);
         }
 
         private void Paint(MeshGenerationContext context)

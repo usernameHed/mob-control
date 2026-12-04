@@ -23,6 +23,12 @@ namespace UnityEssentials.Claude
 
         private static string Home { get { return (Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)); } }
 
+        /// <summary>Paths compared without case on Windows ("c:\" and "C:\" are the same folder there)</summary>
+        private static StringComparison PathCase
+        {
+            get { return (WindowsShell.IsWindows ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal); }
+        }
+
         /// <summary>The panel over the window, under the button; a click beside it or Escape closes it</summary>
         public static void Open(VisualElement root, VisualElement button, Action setUp)
         {
@@ -214,12 +220,14 @@ namespace UnityEssentials.Claude
                 string entry = m.Value;
                 string scope = Regex.Match(entry, "\"scope\"\\s*:\\s*\"([^\"]+)\"").Groups[1].Value;
                 string project = Regex.Match(entry, "\"projectPath\"\\s*:\\s*\"([^\"]+)\"").Groups[1].Value;
-                bool here = scope == "user" || (!string.IsNullOrEmpty(project) && (Path.GetFullPath(project).StartsWith(repo) || repo.StartsWith(Path.GetFullPath(project))));
+                // JSON's "C:\\Users\\..." read back to single backslashes; Windows' paths ignore case
+                string projectPath = string.IsNullOrEmpty(project) ? "" : Path.GetFullPath(project.Replace("\\\\", "\\"));
+                bool here = scope == "user" || (projectPath.Length > 0 && (projectPath.StartsWith(repo, PathCase) || repo.StartsWith(projectPath, PathCase)));
                 if (!here)
                 {
                     continue;
                 }
-                foreach ((string name, string about, string path) skill in Skills(Path.Combine(m.Groups[1].Value, "skills")))
+                foreach ((string name, string about, string path) skill in Skills(Path.Combine(m.Groups[1].Value.Replace("\\\\", "\\"), "skills")))
                 {
                     yield return (skill);
                 }
@@ -233,10 +241,15 @@ namespace UnityEssentials.Claude
             if (json != null)
             {
                 names.AddRange(ServerNames(json, 0));
-                int at = json.IndexOf("\"" + repo.Replace("\\", "\\\\") + "\"", StringComparison.Ordinal);
-                if (at >= 0)
+                // the project's key: on Windows Claude Code may write it with "/" or with "\\" (JSON's backslash), any case
+                foreach (string key in new[] { repo.Replace("\\", "\\\\"), repo.Replace('\\', '/') }.Distinct())
                 {
-                    names.AddRange(ServerNames(json, at));
+                    int at = json.IndexOf("\"" + key + "\"", PathCase);
+                    if (at >= 0)
+                    {
+                        names.AddRange(ServerNames(json, at));
+                        break;
+                    }
                 }
             }
             string mcp = Path.Combine(repo, ".mcp.json");
@@ -337,7 +350,7 @@ namespace UnityEssentials.Claude
         private static string Relative(string repo, string path)
         {
             string full = Path.GetFullPath(path);
-            return (full.StartsWith(repo) ? full.Substring(repo.Length).TrimStart('/', '\\') : full.Replace(Home, "~"));
+            return (full.StartsWith(repo, PathCase) ? full.Substring(repo.Length).TrimStart('/', '\\') : full.Replace(Home, "~"));
         }
 
         // ---- the rows ----

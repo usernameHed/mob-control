@@ -46,10 +46,17 @@ namespace UnityEssentials.Claude
             }
         }
 
-        /// <summary>"✎": the screen captured and drawn on; the result joins the question as a picture, and right after it
+        /// <summary>"✎": the screen captured and drawn on (while a clip is recorded: live drawing on it, see ScreenRecorder); the result joins the question as a picture, and right after it
         /// the note of what the drawing shows (uploaded as a file: Claude reads it, the chat shows both as one chip)</summary>
         private void DrawOnScreen()
         {
+            if (ScreenRecorder.Filming)
+            {
+                // while it films: live strokes on the recording (filmed with it), not a frozen picture; again: back to normal
+                ScreenRecorder.SetLiveDrawing(!ScreenRecorder.LiveDrawing);
+                ShowRecording();
+                return;
+            }
             // the drawing covers the screen, this button included (its picture): a click there again cancels, as a toggle
             Rect button = _drawButton.worldBound;
             button.position += position.position;

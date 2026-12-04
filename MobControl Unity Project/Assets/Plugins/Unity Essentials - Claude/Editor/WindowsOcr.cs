@@ -63,7 +63,7 @@ if ($engine -ne $null) {
     }
     $stream.Dispose()
 }
-[System.IO.File]::WriteAllText($out, (@{ lines = $lines } | ConvertTo-Json -Depth 4 -Compress), (New-Object System.Text.UTF8Encoding $false))
+[System.IO.File]::WriteAllText($out, (@{ lines = $lines.ToArray() } | ConvertTo-Json -Depth 4 -Compress), (New-Object System.Text.UTF8Encoding $false))
 ";
 
 #pragma warning disable 0649 // filled from the script's JSON
@@ -145,11 +145,10 @@ if ($engine -ne $null) {
             {
                 Directory.CreateDirectory(Folder);
                 File.WriteAllBytes(copy, png);
-                string script = "$png = " + WindowsShell.PsQuote(copy) + "\n$out = " + WindowsShell.PsQuote(output) + "\n" + SCRIPT;
-                ProcessStartInfo info = new ProcessStartInfo("powershell.exe", "-NoProfile -NonInteractive " + WindowsShell.PowerShellArgs(script))
-                {
-                    UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true,
-                };
+                // full paths with backslashes: StorageFile.GetFileFromPathAsync refuses a "/" in a path
+                string script = WindowsShell.PsScript(SCRIPT, ("png", Path.GetFullPath(copy)), ("out", Path.GetFullPath(output)));
+                ProcessStartInfo info = WindowsShell.PowerShellHidden(script);
+                info.RedirectStandardError = true;
                 using (Process p = Process.Start(info))
                 {
                     Task<string> errors = p.StandardError.ReadToEndAsync(); // read as it comes: a full pipe would stall it

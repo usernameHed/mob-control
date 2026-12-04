@@ -431,6 +431,12 @@ namespace UnityEssentials.Claude
 
         public const string SIGN_IN_COMMAND = "claude auth login";
 
+        // Windows: the terminal's script after its PATH lines ($command: shown; $encoded: the same, for -EncodedCommand)
+        private const string TERMINAL_PS1 = @"Write-Host ('> ' + $command) -ForegroundColor DarkGray
+& ""$PSHOME\powershell.exe"" -NoProfile -ExecutionPolicy Bypass -EncodedCommand $encoded
+if ($LASTEXITCODE) { Write-Host ('Stopped with code ' + $LASTEXITCODE + ': the lines above say why.') -ForegroundColor Yellow }
+";
+
         /// <summary>A terminal window running this command, in front: the person sees what runs and answers its questions</summary>
         public static void RunInTerminal(string command)
         {
@@ -439,9 +445,11 @@ namespace UnityEssentials.Claude
                 if (IsWindows)
                 {
                     // PowerShell, the command shown then run; given encoded (no quoting to get wrong), with the PATH a new
-                    // terminal has (claude just installed is found by the sign-in that follows)
-                    string script = WindowsShell.PsPathLine() + "Write-Host ('> ' + " + WindowsShell.PsQuote(command) + ") -ForegroundColor DarkGray\n" + command + "\n";
-                    Process.Start(new ProcessStartInfo("powershell.exe", WindowsShell.PowerShellArgs(script, keepOpen: true)) { UseShellExecute = true });
+                    // terminal has (claude just installed is found by the sign-in that follows). The command runs in a
+                    // PowerShell of its own inside the window: an installer piped into iex that ends with `exit 1` (Claude
+                    // Code's does on any failure) closed the whole window before its error could be read
+                    string script = WindowsShell.PsScript(TERMINAL_PS1, ("command", command), ("encoded", Convert.ToBase64String(Encoding.Unicode.GetBytes(command))));
+                    Process.Start(new ProcessStartInfo(WindowsShell.PowerShell, "-NoProfile " + WindowsShell.PowerShellArgs(WindowsShell.PsPathLine() + script, keepOpen: true)) { UseShellExecute = true });
                 }
                 else if (Application.platform == RuntimePlatform.OSXEditor)
                 {
@@ -480,7 +488,8 @@ namespace UnityEssentials.Claude
             }
             string full = Path.GetFullPath(path).Replace('\\', '/');
             string project = ClaudePaths.Project.Replace('\\', '/') + "/";
-            if (full.StartsWith(project))
+            // Windows' paths ignore case ("c:/" from an answer, "C:/" from Unity)
+            if (full.StartsWith(project, IsWindows ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
             {
                 UnityEngine.Object asset = AssetDatabase.LoadMainAssetAtPath(full.Substring(project.Length));
                 if (asset != null)

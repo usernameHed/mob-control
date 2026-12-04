@@ -321,7 +321,7 @@ namespace UnityEssentials.Claude
             attach.AddToClassList("icon-button");
             field.Add(attach);
 #if UNITY_EDITOR_OSX || UNITY_EDITOR_WIN
-            Button draw = new Button(DrawOnScreen) { text = "✎", tooltip = "Draw on the screen to show Claude where (Enter to send it, Esc or this button again to cancel)" };
+            Button draw = new Button(DrawOnScreen) { text = "✎", tooltip = DRAW_TIP };
             draw.AddToClassList("icon-button");
             field.Add(draw);
             _drawButton = draw;
