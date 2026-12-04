@@ -10,10 +10,23 @@ about 300 lines, move the oldest entries word for word to `SESSION_HISTORY.md` (
 - Playworks account made (Ugo), plugin 7.2.0 downloaded from it, unzipped in `/Users/hed/GIT/Unity/Luna/`, in the
   manifest, compiles. Editor plugins added (Claude, Peek, SmartSceneView, TimeScale), compile in 6.0.
 - **Started 2026-12-04, due 2026-12-11.** Ugo logged in to the Playworks plugin. Soldier made (3D, baked frames).
-- Step 1: iPhone 450 soldiers: CPU crowd 11 FPS, GPU crowd 42 FPS. Next: pixel ratio and shadows switches
-  (RenderQuality) to find the rest; preloader icon and colour set by Ugo in Advanced settings.
+- Step 1: iPhone 450 soldiers: CPU crowd 11 FPS, GPU crowd 42 FPS (pixel ratio 1.5 and shadow switches in RenderQuality).
+- **Steps 2-4 in one go (2026-12-04, commit b41e835)**: the full loop runs in an editor dry run (`Docs/Images/
+  playable_loop_v1.png`): hand tutorial over the cannon with reds already coming, hold = stream, drag = aim, gates
+  x2/x3 + sliding x2, red clumps every 2.4 s, champion at 3.5 s of hold, tower 900 HP falls at ~30 s, end card.
+  Scene is generated: `Mob Control/Setup/Build playable scene` (re-run it after changing `GameSceneBuilder`).
+  Not yet seen in Luna: Ugo's Build Develop + iPhone FPS and feel are the next measure.
 
 ---
+
+## 2026-12-04: the full game loop
+
+- Ugo: FPS not 60, and the test looked nothing like the game: tiny version of the game, hand tutorial as in the video,
+  30 s loop, reds already running at the start, polished, as close to the original as the budget allows.
+- Done: `Scripts/Crowd` (CrowdState arrays, CrowdGrid, CrowdSim: separation, 1:1 fights, gates with masks, tower and
+  cannon lines, red homing below z 7), `Scripts/Gameplay` (Game, Cannon, Gate, Tower, Hud, GameAudio), GPU puffs,
+  generated scene + UI sprites, dry-run harness in the clone (`_Probe/Editor/GameDryRun.cs`, not in the repo).
+- Decisions: tower 900 HP, fire 18/s three abreast, radius 0.24, soldier 0.55, red clumps of 22 toward the cannon's side.
 
 ## 2026-12-04: back to Unity 6.0
 

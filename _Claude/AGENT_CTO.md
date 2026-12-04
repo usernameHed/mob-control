@@ -61,8 +61,12 @@ compute). What carries over is the thinking, which matters more:
   texture), no post-processing (not supported). Camera behind and above the cannon, 45-60 degrees.
 - **Input**: `Input.GetMouseButton` / touches: hold = fire, horizontal drag = cannon x (1:1 in world units at the
   cannon's depth). Release with a full meter = champion.
-- **Flow (`Scripts/Gameplay/`)**: `PlayableFlow` state machine: Intro (auto-play, hand tutorial) > Play > Win/Fail >
-  End card. Timer fallback to the end card. `PlayableConfig` holds every Playground field.
+- **Flow (`Scripts/Gameplay/`)**: built 2026-12-04 as `Game` (phases Playing > Finishing > Ended, the Playground fields
+  are its own serialized fields: Gameplay and Look sections), `Cannon`, `Gate`, `Tower`, `Hud`, `GameAudio`. No separate
+  tutorial state: the hand plays over the live game until the first touch. `_autoEndAt` (40 s) forces the win.
+- **Puffs**: `PuffRenderer` + `Puff.shader`: 64 slots x 7 quads built once, one float4 per burst, animated in the shader.
+- **The scene is generated** by `Editor/GameSceneBuilder.cs` (menu `Mob Control/Setup/Build playable scene`): change the
+  builder, re-run it, never hand-edit `Playable.unity` (it would be lost at the next run).
 - **Luna glue (`Scripts/Playable/`)**: `LunaBridge` (CTA, GameEnded, pause/resume, analytics), every `Luna.*` call
   behind `#if UNITY_LUNA`.
 
