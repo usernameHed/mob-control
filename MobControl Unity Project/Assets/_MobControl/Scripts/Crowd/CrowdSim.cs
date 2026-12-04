@@ -112,7 +112,7 @@ namespace MobControl.Crowd
                 if (team == CrowdState.RED && s.Z[i] < ChargeFromZ)
                 {
                     // the closer to the cannon, the harder they aim at it
-                    float pull = (1f - s.Z[i] / ChargeFromZ) * 1.6f * dt;
+                    float pull = (1f - s.Z[i] / ChargeFromZ) * 0.9f * dt;
                     s.X[i] += (CannonX - s.X[i]) * (pull > 1f ? 1f : pull);
                 }
                 float limit = LaneHalfWidth - RadiusOf(i);

@@ -27,7 +27,7 @@ namespace MobControl.Gameplay
         [LunaPlaygroundField("Seconds between waves", 6, "Gameplay")]
         [SerializeField] private float _waveInterval = 2.4f;
         [LunaPlaygroundField("Red soldiers already running at start", 7, "Gameplay")]
-        [SerializeField] private int _introRed = 14;
+        [SerializeField] private int _introRed = 10;
         [LunaPlaygroundField("Red giant at (s), 0 = none", 8, "Gameplay")]
         [SerializeField] private float _redGiantAt = 14f;
         [LunaPlaygroundField("Giant hit points", 9, "Gameplay")]
@@ -35,7 +35,7 @@ namespace MobControl.Gameplay
         [LunaPlaygroundField("Champion charge (s of fire)", 10, "Gameplay")]
         [SerializeField] private float _championCharge = 3.5f;
         [LunaPlaygroundField("Enemies through before defeat", 11, "Gameplay")]
-        [SerializeField] private int _enemiesToLose = 6;
+        [SerializeField] private int _enemiesToLose = 20;
         [LunaPlaygroundField("Force the ending at (s)", 12, "Gameplay")]
         [SerializeField] private float _autoEndAt = 40f;
         [LunaPlaygroundField("Soldier size", 13, "Gameplay")]
