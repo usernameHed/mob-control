@@ -83,11 +83,11 @@ namespace UnityEssentials.BuildSetup
                 GUILayout.Label("Luna", s_stepStyle, GUILayout.Width(46f), GUILayout.Height(22f));
                 if (StepButton("Settings", "The Unity Playworks window on its Settings (scenes, shadows, batching, ad networks)", false))
                 {
-                    OpenLuna("BasicSettings", "Settings");
+                    AfterThisDraw(() => OpenLuna("BasicSettings", "Settings"));
                 }
                 if (StepButton("Size", "The Unity Playworks window on its Size breakdown (the ad networks cap a playable at 5 MB)", false))
                 {
-                    OpenLuna(null, "Stats");
+                    AfterThisDraw(() => OpenLuna(null, "Stats"));
                 }
                 if (StepButton("Creatives", "Your creatives on the Playworks website: upload, preview, the Unity Ads download", false))
                 {
@@ -101,14 +101,17 @@ namespace UnityEssentials.BuildSetup
                 if (StepButton("Build", "Applies the setup (version, icon, scenes), then opens the Unity Playworks window on Build & upload: click its Build Develop (bottom left). It converts the game to JavaScript and writes " + PLAYABLE_DEVELOP_FOLDER, false, true))
                 {
                     //Luna does not run Unity's build: the setup is applied here, as Unity's build would
-                    AdditionalActionOnBuild.ApplyBuildSettings(MainBuildSetup.Instance.Current, null);
-                    OpenLuna(null, "Develop");
+                    AfterThisDraw(() =>
+                    {
+                        AdditionalActionOnBuild.ApplyBuildSettings(MainBuildSetup.Instance.Current, null);
+                        OpenLuna(null, "Develop");
+                    });
                 }
                 using (new EditorGUI.DisabledScope(!built))
                 {
                     if (StepButton("Play in Chrome", built ? "Serves the last Build Develop on port " + PlayablePort + " and opens it in Chrome" : "No Build Develop yet", false, true))
                     {
-                        PlayPlayable();
+                        AfterThisDraw(PlayPlayable);
                     }
                 }
             }
@@ -131,6 +134,15 @@ namespace UnityEssentials.BuildSetup
                     GUILayout.Label("→ last Build Develop: " + File.GetLastWriteTime(PlayableIndex).ToString("ddd d MMM HH:mm"), EditorStyles.miniLabel);
                 }
             }
+        }
+
+        /// runs an action once the inspector has finished drawing: opening a window (or applying a setup) in the middle
+        /// of a draw breaks its layout ("EndLayoutGroup: BeginLayoutGroup must be called first"), so the action waits
+        /// for the next editor tick and this draw stops here
+        private static void AfterThisDraw(Action action)
+        {
+            EditorApplication.delayCall += () => action();
+            GUIUtility.ExitGUI();
         }
 
         /// the Unity Playworks window, on a tab (EditorTabType) and/or a section (EditorSectionType) when the plugin
