@@ -174,3 +174,15 @@ public static void OpenStore()
 - Size breakdown: https://docs.lunalabs.io/docs/playable/optimise-your-builds/asset-size-breakdown
 - Error codes (LPxxxx): https://docs.lunalabs.io/docs/playable/code/error-codes/LP1028
 - Release notes: https://docs.lunalabs.io/docs/playable/release-notes
+
+## Traps met on 2026-12-04
+
+- **A scene copied into the project while the editor has it open** is reloaded the instant it is imported, before
+  the new materials / assets of the same copy are imported: the loaded scene keeps "missing" references and the
+  Luna build exports them as null (black screen, console: `Material not found in registry`, null `_soldier`).
+  Copy the assets first and the scene ten seconds later. `touch` does not help (same content hash, no reimport).
+- **`LunaCLI.Export`** (static, global namespace, in `EditorScripts.dll`) exists for `-executeMethod`, but in batch
+  mode it created an empty `LunaTemp/` and idled (tried on the clone, killed after 2 min). Build Develop stays a
+  click in the Playworks window.
+- The playable's dev server page (port 8100) may throw `Cannot read properties of undefined (reading
+  'StartupScene')` once or twice while the engine scripts are still loading; it recovers by itself.
