@@ -36,10 +36,11 @@ Raw files from Voodoo's Drive (https://drive.google.com/drive/folders/1PXNmyhhnw
 | Standardtower_ANIM | 1 | 2078 | 1439 | 3.9 x 6.9 x 4.2 | Same tower at another scale; **no clip found** with blend shapes off: check (blend-shape collapse? vertex cache?) |
 | Normie_Idle / Run_01 / Run_02 / Die | 0 | 0 | 0 | - | **Mixamo skeleton + 1 clip each, no mesh at all** |
 
-**The unit has no mesh in Voodoo's kit.** Plan: our own low-poly stickman (capsule body, ball head, 4 limbs,
-~100-150 triangles, like the game's faceless units), posed by the Mixamo run clip: the baker samples the bones per
-frame and places each limb along its bone, giving ~8 static frame meshes for the crowd renderer. Alternative: ask
-Voodoo for the Normie mesh (clarification questions are allowed): worth one email, Ugo's call.
+**The unit has no mesh in Voodoo's kit.** Ugo (2026-12-04): make it ourselves. Done: `Mob Control > Bake > Soldier
+run frames` (`SoldierBaker.cs`) poses a chunky stickman (body tube, round head, 4 bent limb tubes, no neck, no face)
+along the Mixamo bones of `Normie_Run_01` at 8 times of the 1.1 s clip: `Art/Models/Soldier_Run.asset`
+(`SoldierFrames`, 8 meshes, **114 vertices, 204 triangles each**, 1.1 m tall). Previews: `Docs/Images/soldier_crowd.png`,
+`soldier_run_frames.png`. 2D (sprites rendered from these frames) kept as the fallback if the 3D crowd is too slow.
 
 ## Size budget (5 MB hard, aim 3 MB)
 

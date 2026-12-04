@@ -10,10 +10,15 @@ about 300 lines, move the oldest entries word for word to `SESSION_HISTORY.md` (
 - Playworks account made (Ugo), plugin 7.2.0 downloaded from it, unzipped in `/Users/hed/GIT/Unity/Luna/`, in the
   manifest, compiles. Editor plugins added (Claude, Peek, SmartSceneView, TimeScale), compile in 6.0.
 - **Started 2026-12-04, due 2026-12-11.** Waiting on Ugo: log in to the plugin window (Tools > Playworks Plugin),
-  whether to ask Voodoo for the unit mesh (kit has none).
+  then Step 1. Soldier made (3D, baked frames).
 - Next: Step 1, the Luna spike (empty build on a phone, then 300 crowd units in one combined mesh).
 
 ---
+
+## 2026-12-04: our own soldier
+
+- Ugo: make the missing soldier ourselves (3D, 2D or both). Done 3D: SoldierBaker (tubes on the Normie run bones,
+  8 frames, 114 verts / 204 tris), baked in an APFS clone (Ugo's editor open). 2D sprites = fallback only.
 
 ## 2026-12-04: editor plugins
 

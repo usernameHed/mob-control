@@ -1,0 +1,392 @@
+using System.Collections.Generic;
+using System.IO;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using MobControl.Rendering;
+using UnityEngine;
+
+namespace MobControl.EditorTools
+{
+    /// <summary>
+    /// Builds the crowd's soldier. Voodoo's kit has the Normie run cycle (a Mixamo skeleton) but no mesh, so the body is
+    /// made here from a few low-poly tubes laid along the bones, posed at evenly spaced times of the clip. The result is
+    /// a handful of static meshes, one per frame: the crowd renderer copies them, so no skinning runs at play time
+    /// (hundreds of SkinnedMeshRenderers would sink a low-end phone, and Luna has no GPU skinning instancing anyway).
+    /// Batch (graphics needed for the preview): -executeMethod MobControl.EditorTools.SoldierBaker.Run
+    /// </summary>
+    public static class SoldierBaker
+    {
+        private const string CLIP_MODEL = "Assets/_MobControl/Art/Models/Normie_Run_01.fbx";
+        private const string OUTPUT = "Assets/_MobControl/Art/Models/Soldier_Run.asset";
+        private const string PREVIEW = "Logs/soldier_preview.png";
+
+        private const int FRAMES = 8;
+        // Height of a soldier in metres; the cannon is 2.3 m tall, units in the game reach about half of it.
+        private const float HEIGHT = 1.1f;
+        // Mob Control's units are chubby: thick limbs, a big round head, no neck, no hands.
+        private const float LIMB_RADIUS = 0.075f;
+        private const float BODY_RADIUS = 0.17f;
+        private const float HEAD_RADIUS = 0.2f;
+        // Five sides is the fewest that still reads round from the game's camera.
+        private const int LIMB_SIDES = 5;
+        private const int BODY_SIDES = 7;
+
+        [MenuItem("Mob Control/Bake/Soldier run frames")]
+        public static void Run()
+        {
+            GameObject model = AssetDatabase.LoadAssetAtPath<GameObject>(CLIP_MODEL);
+            AnimationClip clip = LoadClip(CLIP_MODEL);
+            if (model == null || clip == null)
+            {
+                Debug.LogError("[Soldier] Missing " + CLIP_MODEL + " or its clip");
+                return;
+            }
+
+            GameObject rig = Object.Instantiate(model);
+            Dictionary<string, Transform> bones = new Dictionary<string, Transform>();
+            foreach (Transform bone in rig.GetComponentsInChildren<Transform>())
+            {
+                // "mixamorig:LeftArm" -> "LeftArm"
+                string name = bone.name;
+                int colon = name.LastIndexOf(':');
+                bones[colon >= 0 ? name.Substring(colon + 1) : name] = bone;
+            }
+
+            Vector3[][] poses = new Vector3[FRAMES][];
+            AnimationMode.StartAnimationMode();
+            for (int f = 0; f < FRAMES; f++)
+            {
+                AnimationMode.BeginSampling();
+                AnimationMode.SampleAnimationClip(rig, clip, clip.length * f / FRAMES);
+                AnimationMode.EndSampling();
+                poses[f] = ReadJoints(bones);
+            }
+            AnimationMode.StopAnimationMode();
+            Object.DestroyImmediate(rig);
+
+            Mesh[] meshes = BuildMeshes(poses);
+            SaveMeshes(meshes);
+            WritePreview(meshes);
+            Debug.Log("[Soldier] " + FRAMES + " frames, " + meshes[0].vertexCount + " vertices, "
+                + (meshes[0].triangles.Length / 3) + " triangles each, clip " + clip.length.ToString("F2") + " s");
+        }
+
+        private static AnimationClip LoadClip(string path)
+        {
+            foreach (Object asset in AssetDatabase.LoadAllAssetsAtPath(path))
+            {
+                AnimationClip clip = asset as AnimationClip;
+                if (clip != null && !clip.name.StartsWith("__preview__"))
+                {
+                    return (clip);
+                }
+            }
+            return (null);
+        }
+
+        // The joints the body is made of, in a fixed order (see Joint).
+        private static readonly string[] JOINT_BONES =
+        {
+            "Hips", "Spine2", "Neck", "Head", "HeadTop_End",
+            "LeftArm", "LeftForeArm", "LeftHand", "RightArm", "RightForeArm", "RightHand",
+            "LeftUpLeg", "LeftLeg", "LeftFoot", "RightUpLeg", "RightLeg", "RightFoot",
+        };
+
+        private enum Joint
+        {
+            Hips, Chest, Neck, Head, HeadTop,
+            LShoulder, LElbow, LHand, RShoulder, RElbow, RHand,
+            LHip, LKnee, LFoot, RHip, RKnee, RFoot,
+        }
+
+        private static Vector3[] ReadJoints(Dictionary<string, Transform> bones)
+        {
+            Vector3[] joints = new Vector3[JOINT_BONES.Length];
+            for (int i = 0; i < joints.Length; i++)
+            {
+                Transform bone;
+                joints[i] = bones.TryGetValue(JOINT_BONES[i], out bone) ? bone.position : Vector3.zero;
+            }
+            return (joints);
+        }
+
+        private static Mesh[] BuildMeshes(Vector3[][] poses)
+        {
+            // One scale and one floor for every frame, so the run keeps its bounce; the hips' sideways and forward drift
+            // is removed per frame (the crowd moves the unit, the clip must run on the spot).
+            float height = poses[0][(int)Joint.HeadTop].y - Mathf.Min(poses[0][(int)Joint.LFoot].y, poses[0][(int)Joint.RFoot].y);
+            float scale = HEIGHT / Mathf.Max(height, 0.0001f);
+            float floor = float.MaxValue;
+            for (int f = 0; f < poses.Length; f++)
+            {
+                floor = Mathf.Min(floor, Mathf.Min(poses[f][(int)Joint.LFoot].y, poses[f][(int)Joint.RFoot].y));
+            }
+
+            Mesh[] meshes = new Mesh[poses.Length];
+            for (int f = 0; f < poses.Length; f++)
+            {
+                Vector3 hips = poses[f][(int)Joint.Hips];
+                Vector3[] p = new Vector3[poses[f].Length];
+                for (int i = 0; i < p.Length; i++)
+                {
+                    Vector3 j = poses[f][i];
+                    // the foot joint is the ankle: lower the floor by the limb's radius so feet touch the ground
+                    p[i] = new Vector3(j.x - hips.x, j.y - floor, j.z - hips.z) * scale + Vector3.up * LIMB_RADIUS;
+                }
+
+                MeshBuilder builder = new MeshBuilder();
+                // No neck: the head sits on the body along the neck's direction, as in the game.
+                Vector3 neckDirection = (p[(int)Joint.Head] - p[(int)Joint.Neck]).normalized;
+                Vector3 head = p[(int)Joint.Neck] + neckDirection * HEAD_RADIUS * 0.85f;
+                // The body starts a little above the hips so its round end does not swallow the thighs.
+                Vector3 bodyBottom = Vector3.Lerp(p[(int)Joint.Hips], p[(int)Joint.Neck], 0.2f);
+                builder.Tube(new[] { bodyBottom, p[(int)Joint.Neck] }, BODY_RADIUS, BODY_SIDES);
+                builder.Sphere(head, HEAD_RADIUS, 7, 5);
+                builder.Tube(new[] { p[(int)Joint.LShoulder], p[(int)Joint.LElbow], p[(int)Joint.LHand] }, LIMB_RADIUS, LIMB_SIDES);
+                builder.Tube(new[] { p[(int)Joint.RShoulder], p[(int)Joint.RElbow], p[(int)Joint.RHand] }, LIMB_RADIUS, LIMB_SIDES);
+                builder.Tube(new[] { p[(int)Joint.LHip], p[(int)Joint.LKnee], p[(int)Joint.LFoot] }, LIMB_RADIUS * 1.2f, LIMB_SIDES);
+                builder.Tube(new[] { p[(int)Joint.RHip], p[(int)Joint.RKnee], p[(int)Joint.RFoot] }, LIMB_RADIUS * 1.2f, LIMB_SIDES);
+
+                Mesh mesh = builder.ToMesh();
+                mesh.name = "Soldier_Run_" + f;
+                meshes[f] = mesh;
+            }
+            return (meshes);
+        }
+
+        private static void SaveMeshes(Mesh[] meshes)
+        {
+            // One asset holding every frame, so the renderer references a single file.
+            SoldierFrames frames = AssetDatabase.LoadAssetAtPath<SoldierFrames>(OUTPUT);
+            if (frames != null)
+            {
+                foreach (Object sub in AssetDatabase.LoadAllAssetRepresentationsAtPath(OUTPUT))
+                {
+                    Object.DestroyImmediate(sub, true);
+                }
+            }
+            else
+            {
+                frames = ScriptableObject.CreateInstance<SoldierFrames>();
+                AssetDatabase.CreateAsset(frames, OUTPUT);
+            }
+            for (int i = 0; i < meshes.Length; i++)
+            {
+                AssetDatabase.AddObjectToAsset(meshes[i], frames);
+            }
+            frames.Frames = meshes;
+            EditorUtility.SetDirty(frames);
+            AssetDatabase.SaveAssets();
+        }
+
+        /// <summary>Every frame side by side and a small crowd, from the game's camera angle, to judge the look.</summary>
+        private static void WritePreview(Mesh[] meshes)
+        {
+            if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null)
+            {
+                return;
+            }
+            EditorSettings.asyncShaderCompilation = false;
+            EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+
+            Material blue = new Material(Shader.Find("Universal Render Pipeline/Simple Lit"));
+            blue.SetColor("_BaseColor", new Color(0.15f, 0.42f, 1f));
+            Material red = new Material(blue);
+            red.SetColor("_BaseColor", new Color(1f, 0.25f, 0.25f));
+            Material ground = new Material(blue);
+            ground.SetColor("_BaseColor", new Color(0.62f, 0.66f, 0.74f));
+
+            GameObject floor = GameObject.CreatePrimitive(PrimitiveType.Plane);
+            floor.GetComponent<Renderer>().sharedMaterial = ground;
+            floor.transform.localScale = new Vector3(3f, 1f, 3f);
+
+            for (int i = 0; i < meshes.Length; i++)
+            {
+                Place(meshes[i], blue, new Vector3((i - (meshes.Length - 1) * 0.5f) * 0.9f, 0f, 3.5f), false);
+            }
+            // a small blue mob running up and a red one running down, frames mixed like the crowd will do
+            for (int i = 0; i < 40; i++)
+            {
+                float x = (i % 8 - 3.5f) * 0.55f + (i / 8 % 2) * 0.25f;
+                float z = -1.2f - (i / 8) * 0.6f;
+                Place(meshes[(i * 3) % meshes.Length], blue, new Vector3(x - 1.8f, 0f, z), false);
+                Place(meshes[(i * 5) % meshes.Length], red, new Vector3(x + 2.6f, 0f, z + 1.5f), true);
+            }
+
+            GameObject sunObject = new GameObject("Sun");
+            Light sun = sunObject.AddComponent<Light>();
+            sun.type = LightType.Directional;
+            sun.shadows = LightShadows.Soft;
+            sun.intensity = 0.9f;
+            sunObject.transform.rotation = Quaternion.Euler(55f, -30f, 0f);
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
+            RenderSettings.ambientLight = new Color(0.32f, 0.36f, 0.45f);
+
+            Camera camera = new GameObject("Camera").AddComponent<Camera>();
+            camera.clearFlags = CameraClearFlags.SolidColor;
+            camera.backgroundColor = new Color(0.55f, 0.78f, 0.98f);
+            camera.fieldOfView = 40f;
+            camera.transform.SetPositionAndRotation(new Vector3(0f, 6.5f, -9f), Quaternion.Euler(32f, 0f, 0f));
+
+            Directory.CreateDirectory("Logs");
+            Shoot(camera, PREVIEW);
+            // the run cycle seen from the side: the frame row, left to right is first to last frame
+            foreach (MeshRenderer unit in Object.FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None))
+            {
+                if (unit.name.StartsWith("Soldier_Run"))
+                {
+                    Object.DestroyImmediate(unit.gameObject);
+                }
+            }
+            camera.fieldOfView = 30f;
+            camera.transform.rotation = Quaternion.identity;
+            for (int i = 0; i < meshes.Length; i++)
+            {
+                Place(meshes[i], blue, new Vector3((i - (meshes.Length - 1) * 0.5f) * 0.9f, 0f, 3.5f), false).transform.rotation = Quaternion.Euler(0f, 90f, 0f);
+            }
+            camera.transform.position = new Vector3(0f, 0.6f, -6f);
+            Shoot(camera, PREVIEW.Replace(".png", "_side.png"));
+        }
+
+        private static void Shoot(Camera camera, string path)
+        {
+            RenderTexture target = new RenderTexture(1200, 800, 24);
+            camera.targetTexture = target;
+            camera.Render();
+            camera.Render();
+            RenderTexture.active = target;
+            Texture2D image = new Texture2D(target.width, target.height, TextureFormat.RGB24, false);
+            image.ReadPixels(new Rect(0, 0, target.width, target.height), 0, 0);
+            image.Apply();
+            RenderTexture.active = null;
+            camera.targetTexture = null;
+            File.WriteAllBytes(path, image.EncodeToPNG());
+        }
+
+        private static GameObject Place(Mesh mesh, Material material, Vector3 position, bool facingCamera)
+        {
+            GameObject unit = new GameObject(mesh.name);
+            unit.AddComponent<MeshFilter>().sharedMesh = mesh;
+            unit.AddComponent<MeshRenderer>().sharedMaterial = material;
+            unit.transform.SetPositionAndRotation(position, Quaternion.Euler(0f, facingCamera ? 180f : 0f, 0f));
+            return (unit);
+        }
+
+        /// <summary>Low-poly tubes and spheres into one vertex and index list.</summary>
+        private sealed class MeshBuilder
+        {
+            private readonly List<Vector3> _vertices = new List<Vector3>();
+            private readonly List<int> _triangles = new List<int>();
+
+            /// <summary>A tube through the points (one ring per point, shared at the joints so elbows and knees bend
+            /// without a gap), closed by a single tip vertex at each end.</summary>
+            public void Tube(Vector3[] points, float radius, int sides)
+            {
+                int first = _vertices.Count;
+                Vector3 axis = (points[points.Length - 1] - points[0]).normalized;
+                Vector3 side = Vector3.Cross(axis, Vector3.forward);
+                if (side.sqrMagnitude < 0.01f)
+                {
+                    side = Vector3.Cross(axis, Vector3.right);
+                }
+                for (int p = 0; p < points.Length; p++)
+                {
+                    // each ring faces the average direction of the segments around it
+                    Vector3 before = p > 0 ? points[p] - points[p - 1] : points[1] - points[0];
+                    Vector3 after = p < points.Length - 1 ? points[p + 1] - points[p] : before;
+                    Vector3 direction = (before.normalized + after.normalized).normalized;
+                    Vector3 u = Vector3.Cross(direction, side).normalized;
+                    Vector3 v = Vector3.Cross(direction, u).normalized;
+                    for (int s = 0; s < sides; s++)
+                    {
+                        float angle = s * Mathf.PI * 2f / sides;
+                        _vertices.Add(points[p] + (u * Mathf.Cos(angle) + v * Mathf.Sin(angle)) * radius);
+                    }
+                }
+                for (int p = 0; p < points.Length - 1; p++)
+                {
+                    for (int s = 0; s < sides; s++)
+                    {
+                        int a = first + p * sides + s;
+                        int b = first + p * sides + (s + 1) % sides;
+                        int c = a + sides;
+                        int d = b + sides;
+                        AddTriangle(a, c, b);
+                        AddTriangle(b, c, d);
+                    }
+                }
+                Vector3 startDirection = (points[0] - points[1]).normalized;
+                Vector3 endDirection = (points[points.Length - 1] - points[points.Length - 2]).normalized;
+                Cap(first, sides, points[0] + startDirection * radius, true);
+                Cap(first + (points.Length - 1) * sides, sides, points[points.Length - 1] + endDirection * radius, false);
+            }
+
+            public void Sphere(Vector3 centre, float radius, int sides, int rings)
+            {
+                int top = _vertices.Count;
+                _vertices.Add(centre + Vector3.up * radius);
+                for (int r = 1; r < rings; r++)
+                {
+                    float polar = Mathf.PI * r / rings;
+                    for (int s = 0; s < sides; s++)
+                    {
+                        float angle = s * Mathf.PI * 2f / sides;
+                        _vertices.Add(centre + new Vector3(Mathf.Sin(polar) * Mathf.Cos(angle), Mathf.Cos(polar), Mathf.Sin(polar) * Mathf.Sin(angle)) * radius);
+                    }
+                }
+                int bottom = _vertices.Count;
+                _vertices.Add(centre + Vector3.down * radius);
+                for (int s = 0; s < sides; s++)
+                {
+                    int next = (s + 1) % sides;
+                    AddTriangle(top, top + 1 + next, top + 1 + s);
+                    for (int r = 0; r < rings - 2; r++)
+                    {
+                        int a = top + 1 + r * sides + s;
+                        int b = top + 1 + r * sides + next;
+                        AddTriangle(a, b, a + sides);
+                        AddTriangle(b, b + sides, a + sides);
+                    }
+                    int last = top + 1 + (rings - 2) * sides;
+                    AddTriangle(bottom, last + s, last + next);
+                }
+            }
+
+            private void Cap(int ring, int sides, Vector3 tip, bool start)
+            {
+                int tipIndex = _vertices.Count;
+                _vertices.Add(tip);
+                for (int s = 0; s < sides; s++)
+                {
+                    int a = ring + s;
+                    int b = ring + (s + 1) % sides;
+                    if (start)
+                    {
+                        AddTriangle(tipIndex, a, b);
+                    }
+                    else
+                    {
+                        AddTriangle(tipIndex, b, a);
+                    }
+                }
+            }
+
+            private void AddTriangle(int a, int b, int c)
+            {
+                _triangles.Add(a);
+                _triangles.Add(b);
+                _triangles.Add(c);
+            }
+
+            public Mesh ToMesh()
+            {
+                Mesh mesh = new Mesh();
+                mesh.SetVertices(_vertices);
+                mesh.SetTriangles(_triangles, 0);
+                mesh.RecalculateNormals();
+                mesh.RecalculateBounds();
+                return (mesh);
+            }
+        }
+    }
+}

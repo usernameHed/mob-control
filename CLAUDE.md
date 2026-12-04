@@ -64,6 +64,8 @@ The Unity project is in `MobControl Unity Project/`. Run these from the reposito
 # compile check without the editor window (fails if the editor has the project open)
 "/Applications/Unity/Hub/Editor/6000.0.85f2/Unity.app/Contents/MacOS/Unity" -batchmode -quit -nographics \
   -projectPath "$PWD/MobControl Unity Project" -logFile -   # look for "error CS"
+# when Ugo has the editor open: batch in an APFS clone at the same depth (the Luna plugin path is relative), copy results back
+rm -rf ../.mcclone && mkdir ../.mcclone && cp -cR "MobControl Unity Project" ../.mcclone/clone && rm -rf ../.mcclone/clone/Temp
 # serve a Luna Develop build to a phone on the same Wi-Fi (Luna's own "Start server" also works)
 npx -y http-server "MobControl Unity Project/LunaTemp/stage4/develop" -p 8080   # then http://<Mac IP>:8080
 ```
