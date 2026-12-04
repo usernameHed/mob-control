@@ -16,8 +16,19 @@ about 300 lines, move the oldest entries word for word to `SESSION_HISTORY.md` (
   x2/x3 + sliding x2, red clumps every 2.4 s, champion at 3.5 s of hold, tower 900 HP falls at ~30 s, end card.
   Scene is generated: `Mob Control/Setup/Build playable scene` (re-run it after changing `GameSceneBuilder`).
   Not yet seen in Luna: Ugo's Build Develop + iPhone FPS and feel are the next measure.
+- **Scenery like the game (2026-12-04, 76f8688)**: `SceneryBuilder` + `SceneryMeshes` + `TextureFactory` + `Overlay.shader`:
+  textured sand and water, wavy shore with foam, palms, rocks, pots, pebbles, soft shadows, ~15 draw calls
+  (`Docs/Images/playable_look_v2.png`, iPhone 13 size). Ugo's order: look first, then gameplay and performance.
 
 ---
+
+## 2026-12-04: a broken build, then the beach
+
+- Ugo's Build Develop was black: the open scene had reloaded before the new materials were imported (missing refs
+  exported as null). Fixed by regenerating the scene, copied after the assets. Then: "make the background as close
+  as possible to the real one first, test at an iPhone resolution".
+- Done: scenery generated and combined per material; dry run at 1170x2532; HUD placed via the canvas rect.
+- Open: the first frame still places the HUD labels off in the batch harness (transient); to check in the Luna build.
 
 ## 2026-12-04: the full game loop
 
