@@ -57,6 +57,14 @@ about 300 lines, move the oldest entries word for word to `SESSION_HISTORY.md` (
 
 ---
 
+## 2026-12-05: soldier colours measured on the game
+
+- Ugo: big difference left on the soldiers, mainly colour, more shine. Then: "were you waiting for me?" (no: a session
+  end killed a clone build; rule saved: say at the top when anything waits on him, say what of mine runs).
+- Done (1b2eb09, 971c64a): Crowd.shader three-colour ramp (`_ShadeColor`, `_LightColor` from the team colour in
+  `CrowdGpuRenderer.SetColor`), spot + rim; 5 loops measured by pixel against the game's footage. Pairs updated on the page.
+- Open: soldier shape (rounder, limbs that read), tower and cannon meshes, tutorial hand polish, Build Develop + FPS tests.
+
 ## 2026-12-04: baked light, soldier pairs, a scene error
 
 - Ugo: more fake baked shadow and AO on every mesh (the soldier had none); soldier pairs in the audit; can I build myself.
