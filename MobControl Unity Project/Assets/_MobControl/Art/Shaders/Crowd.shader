@@ -93,8 +93,8 @@ Shader "MobControl/Crowd"
                 half light = saturate(dot(n, sun.direction)) * 0.5 + 0.5;
                 // bright and soft, as the game's toys: lit from the sun and from above, never dark
                 // light as brightness only: the warm sun colour would grey the team colour, the game keeps it pure
-                half3 lit = _BaseColor.rgb * (0.58 + 0.52 * light);
-                lit += _BaseColor.rgb * saturate(n.y) * 0.22;
+                half3 lit = _BaseColor.rgb * (0.5 + 0.44 * light);
+                lit += _BaseColor.rgb * saturate(n.y) * 0.12;
                 // the plastic toy sheen: a soft highlight toward the sun
                 half3 toCamera = -UNITY_MATRIX_V[2].xyz;
                 half3 halfway = normalize(sun.direction + toCamera);

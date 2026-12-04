@@ -33,7 +33,7 @@ namespace MobControl.Gameplay
         [LunaPlaygroundField("Giant hit points", 9, "Gameplay")]
         [SerializeField] private int _giantHp = 18;
         [LunaPlaygroundField("Champion charge (s of fire)", 10, "Gameplay")]
-        [SerializeField] private float _championCharge = 3.5f;
+        [SerializeField] private float _championCharge = 6f;
         [LunaPlaygroundField("Enemies through before defeat", 11, "Gameplay")]
         [SerializeField] private int _enemiesToLose = 20;
         // seconds at the start when reds reaching the cannon do not count toward losing
@@ -57,7 +57,7 @@ namespace MobControl.Gameplay
         [SerializeField] private bool _showFps = true;
 
         [LunaPlaygroundField("Blue team colour", 1, "Look")]
-        [SerializeField] private Color _blueColor = new Color(0.30f, 0.72f, 1f);
+        [SerializeField] private Color _blueColor = new Color(0.16f, 0.58f, 1f);
         [LunaPlaygroundField("Red team colour", 2, "Look")]
         [SerializeField] private Color _redColor = new Color(1f, 0.34f, 0.40f);
         [LunaPlaygroundField("End card title (win)", 3, "Look")]

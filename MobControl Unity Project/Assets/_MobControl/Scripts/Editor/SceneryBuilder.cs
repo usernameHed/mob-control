@@ -62,6 +62,7 @@ namespace MobControl.EditorTools
 
             Ground(root.transform, lit, overlay);
             Rails(laneHalfWidth, towerZ);
+            Islands();
             Random.InitState(2026);
             Palms();
             Rocks();
@@ -180,7 +181,7 @@ namespace MobControl.EditorTools
             {
                 { -1f, -3.9f, -2.0f, 0.35f, 1.05f }, { 1f, -4.6f, -1.9f, 0.30f, 1f }, { -1f, 5.5f, -1.2f, 0.3f, 0.9f }, { 1f, 21f, -0.8f, 0.25f, 1.0f },
                 { -1f, 28.7f, 0.3f, 0.2f, 1.1f }, { 1f, 29.5f, 0.2f, 0.2f, 1.05f }, { -1f, 38f, 0.8f, 0.15f, 1.2f }, { 1f, 40f, 0.6f, 0.15f, 1.15f },
-                { 1f, 11f, -0.5f, 0.3f, 0.7f }, { -1f, 17f, -0.5f, 0.2f, 0.8f }
+                { 1f, 1.5f, 0.3f, 0.3f, 0.7f }, { -1f, 19f, 0.6f, 0.2f, 0.8f }
             };
             for (int i = 0; i < spots.GetLength(0); i++)
             {
@@ -218,6 +219,21 @@ namespace MobControl.EditorTools
             }
         }
 
+        /// <summary>The game's grassy banks in the top corners, beside the tower: a sandy cliff, a green top.</summary>
+        private static void Islands()
+        {
+            Material cliff = PlainMaterial("IslandCliff", new Color(0.82f, 0.62f, 0.38f));
+            Material grass = PlainMaterial("IslandGrass", new Color(0.50f, 0.74f, 0.30f));
+            float[,] spots = { { -8.2f, 24.5f, 6.0f, 9.5f, 18f }, { 8.4f, 25.5f, 6.2f, 9f, -14f }, { -8.8f, 33f, 6f, 6f, 0f }, { 8.8f, 34f, 6f, 6f, 0f } };
+            for (int i = 0; i < spots.GetLength(0); i++)
+            {
+                Vector3 at = new Vector3(spots[i, 0], 0f, spots[i, 1]);
+                Quaternion turn = Quaternion.Euler(0f, spots[i, 4], 0f);
+                Add("IslandCliff", cliff, s_cylinder, Matrix4x4.TRS(at + Vector3.up * 0.18f, turn, new Vector3(spots[i, 2], 0.36f, spots[i, 3])));
+                Add("IslandGrass", grass, s_cylinder, Matrix4x4.TRS(at + Vector3.up * 0.4f, turn, new Vector3(spots[i, 2] * 0.92f, 0.06f, spots[i, 3] * 0.92f)));
+            }
+        }
+
         private static void Rocks()
         {
             Material tan = PlainMaterial("RockTan", ROCK_TAN);
@@ -226,9 +242,9 @@ namespace MobControl.EditorTools
             // (x, z, size, purple)
             float[,] spots =
             {
-                { -5.6f, 23.2f, 1.1f, 2f }, { -6.6f, 24.6f, 0.8f, 2f }, { -6.2f, 26.5f, 1.3f, 0f }, { 6.6f, 24f, 0.7f, 1f }, { 7.3f, 25.3f, 0.5f, 1f },
-                { 6.4f, 17.5f, 0.9f, 0f }, { 7.4f, 18.6f, 0.6f, 2f }, { -6.5f, 33f, 1.4f, 0f }, { 6.9f, 33f, 1.2f, 0f },
-                { -7f, 42f, 1.6f, 0f }, { 7.2f, 45f, 1.5f, 0f }, { -5.9f, 30f, 0.6f, 1f }, { 6.1f, 36.5f, 0.7f, 2f }
+                { -6.4f, 22.6f, 1.1f, 2f }, { -7.4f, 24.2f, 0.8f, 2f }, { -7.0f, 26.6f, 1.2f, 0f }, { 7.0f, 24f, 0.8f, 1f }, { 7.8f, 25.3f, 0.6f, 1f },
+                { 6.8f, 20.5f, 0.9f, 0f }, { 7.6f, 27.6f, 0.6f, 2f }, { -7.5f, 33f, 1.4f, 0f }, { 7.6f, 33f, 1.2f, 0f },
+                { -8f, 42f, 1.6f, 0f }, { 8.2f, 45f, 1.5f, 0f }, { -6.2f, 29.5f, 0.6f, 1f }, { 6.6f, 30.5f, 0.7f, 2f }
             };
             for (int i = 0; i < spots.GetLength(0); i++)
             {
@@ -239,19 +255,26 @@ namespace MobControl.EditorTools
                 int kind = (int)spots[i, 3];
                 string batch = kind == 0 ? "RockTan" : kind == 1 ? "RockPurple" : "RockBlue";
                 Material material = kind == 0 ? tan : kind == 1 ? purple : blue;
-                Add(batch, material, mesh, Matrix4x4.TRS(at + Vector3.up * size * 0.22f, turn, new Vector3(size, size * 0.8f, size * 0.9f)));
+                Add(batch, material, mesh, Matrix4x4.TRS(at + Vector3.up * (size * 0.22f + OnBank(at)), turn, new Vector3(size, size * 0.8f, size * 0.9f)));
                 Shadow(at + new Vector3(-0.25f * size, 0f, 0.08f * size), size * 2.4f, size * 2.1f);
             }
+        }
+
+        /// <summary>The height of the grassy bank under a point (0 off the banks).</summary>
+        private static float OnBank(Vector3 at)
+        {
+            return (Mathf.Abs(at.x) > 5.6f && at.z > 19f && at.z < 37f ? 0.43f : 0f);
         }
 
         private static void Pots()
         {
             Material clay = PlainMaterial("Clay", CLAY);
-            float[,] spots = { { -6.6f, 20.8f, 0.55f }, { -7.3f, 21.9f, 0.45f }, { -5.9f, 21.6f, 0.4f }, { 7.0f, 27.5f, 0.5f }, { 7.8f, 28.4f, 0.4f } };
+            float[,] spots = { { -6.9f, 21.4f, 0.55f }, { -7.6f, 22.5f, 0.45f }, { -6.3f, 22.4f, 0.4f }, { 7.2f, 27.0f, 0.5f }, { 8.0f, 28.0f, 0.4f } };
             for (int i = 0; i < spots.GetLength(0); i++)
             {
                 Vector3 at = new Vector3(spots[i, 0], 0f, spots[i, 1]);
                 float size = spots[i, 2];
+                at.y = OnBank(at);
                 Add("Clay", clay, s_sphere, Matrix4x4.TRS(at + Vector3.up * size * 0.5f, Quaternion.identity, new Vector3(size, size * 0.95f, size)));
                 Add("Clay", clay, s_cylinder, Matrix4x4.TRS(at + Vector3.up * size * 0.98f, Quaternion.identity, new Vector3(size * 0.62f, size * 0.05f, size * 0.62f)));
                 Shadow(at + new Vector3(-0.2f * size, 0f, 0.05f * size), size * 2.3f, size * 2f);

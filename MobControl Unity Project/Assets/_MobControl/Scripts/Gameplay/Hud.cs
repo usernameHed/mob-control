@@ -176,7 +176,7 @@ namespace MobControl.Gameplay
 
             // the meter rides beside the cannon
             Vector2 cannon = Project(cannonPosition);
-            _meter.anchoredPosition = new Vector2(cannon.x - 115f, cannon.y + 10f);
+            _meter.anchoredPosition = new Vector2(cannon.x - 150f, cannon.y + 10f);
             float fill = Mathf.Clamp01(meter);
             _meterFill.sizeDelta = new Vector2(_meterFill.sizeDelta.x, _meterHeight * fill);
             _meterFillImage.color = charged ? Color.Lerp(METER_READY, Color.white, 0.1f + 0.15f * Mathf.Sin(Time.time * 10f)) : METER_COLOR;
@@ -205,9 +205,10 @@ namespace MobControl.Gameplay
             // the hand presses on the cannon and slides left and right: hold, and drag
             float t = Time.time;
             // beside the cannon, lower right, as in the game: the cannon itself stays in sight
-            float slide = Mathf.Sin(t * 1.6f) * 120f;
-            float press = 0.5f + 0.5f * Mathf.Sin(t * 5f);
-            Vector2 hand = new Vector2(cannon.x + 190f + slide, cannon.y - 120f);
+            // the game's: the finger slides the whole rail, left and right, pressing at each end
+            float slide = Mathf.Sin(t * 1.4f) * 360f;
+            float press = Mathf.Clamp01(Mathf.Abs(Mathf.Sin(t * 1.4f)) * 1.4f - 0.4f);
+            Vector2 hand = new Vector2(slide + 40f, cannon.y - 40f);
             _hand.anchoredPosition = hand;
             float handScale = 1f - 0.12f * press;
             _hand.localScale = new Vector3(handScale, handScale, 1f);

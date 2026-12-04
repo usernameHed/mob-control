@@ -74,9 +74,9 @@ namespace MobControl.Crowd
             State = state;
             Gates = gates;
             LaneHalfWidth = laneHalfWidth;
-            // cell = a giant and a soldier side by side at the size used (giant 2.3 x 0.24 + 0.24 at scale 1): every
+            // cell = a champion and a soldier side by side (3.0 x 0.28 + 0.28 at scale 1, 1.12 m): every
             // contact stays within the 9 cells around a soldier
-            _grid = new CrowdGrid(-laneHalfWidth - 1f, laneHalfWidth + 1f, minZ - 2f, maxZ + 2f, 0.8f, state.Capacity);
+            _grid = new CrowdGrid(-laneHalfWidth - 1f, laneHalfWidth + 1f, minZ - 2f, maxZ + 2f, 1.15f, state.Capacity);
             _pushX = new float[state.Capacity];
             _pushZ = new float[state.Capacity];
             _previousZ = new float[state.Capacity];

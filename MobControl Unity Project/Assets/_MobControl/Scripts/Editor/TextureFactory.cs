@@ -27,6 +27,7 @@ namespace MobControl.EditorTools
             Water();
             SoftShadow();
             CannonGold();
+            TowerGame();
             GatePad();
             SoftRect();
             BeachShade();
@@ -36,6 +37,13 @@ namespace MobControl.EditorTools
             Import(FOLDER + "SoftShadow.png", TextureWrapMode.Clamp, false);
             Import(FOLDER + "Cannon_Gold.png", TextureWrapMode.Clamp, true);
             Import(FOLDER + "GatePad.png", TextureWrapMode.Clamp, false);
+            Import(FOLDER + "Tower_Game.png", TextureWrapMode.Clamp, true);
+            TextureImporter tower = AssetImporter.GetAtPath(FOLDER + "Tower_Game.png") as TextureImporter;
+            if (tower != null)
+            {
+                tower.maxTextureSize = 512;
+                tower.SaveAndReimport();
+            }
             Import(FOLDER + "SoftRect.png", TextureWrapMode.Clamp, false);
             Import(FOLDER + "BeachShade.png", TextureWrapMode.Clamp, false);
             TextureImporter gold = AssetImporter.GetAtPath(FOLDER + "Cannon_Gold.png") as TextureImporter;
@@ -183,6 +191,45 @@ namespace MobControl.EditorTools
             texture.SetPixels(pixels);
             texture.Apply();
             File.WriteAllBytes(FOLDER + "Cannon_Gold.png", texture.EncodeToPNG());
+            Object.DestroyImmediate(texture);
+        }
+
+        /// <summary>
+        /// The tower as the game paints it: the kit's tower is all red; the game's is a pale pinkish grey with red
+        /// trims. Large red areas are moved toward that grey, the darks and greys kept.
+        /// </summary>
+        private static void TowerGame()
+        {
+            string source = FOLDER + "Tower_Diffuse.png";
+            if (!File.Exists(source))
+            {
+                return;
+            }
+            Texture2D red = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+            red.LoadImage(File.ReadAllBytes(source));
+            Color[] pixels = red.GetPixels();
+            Color body = new Color(0.86f, 0.80f, 0.82f);
+            for (int i = 0; i < pixels.Length; i++)
+            {
+                Color c = pixels[i];
+                float h;
+                float s;
+                float v;
+                Color.RGBToHSV(c, out h, out s, out v);
+                bool isRed = (h < 0.05f || h > 0.94f) && s > 0.45f && v > 0.5f;
+                if (isRed)
+                {
+                    Color grey = body * Mathf.Lerp(0.85f, 1.05f, v);
+                    grey.a = c.a;
+                    pixels[i] = Color.Lerp(c, grey, 0.72f);
+                }
+            }
+            int size = red.width;
+            Object.DestroyImmediate(red);
+            Texture2D texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            texture.SetPixels(pixels);
+            texture.Apply();
+            File.WriteAllBytes(FOLDER + "Tower_Game.png", texture.EncodeToPNG());
             Object.DestroyImmediate(texture);
         }
 

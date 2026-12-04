@@ -180,7 +180,7 @@ namespace MobControl.EditorTools
             cannon.name = "Cannon";
             cannon.transform.position = Vector3.zero;
             // the game's cannon fills a third of the lane's width
-            cannon.transform.localScale = Vector3.one * 1.25f;
+            cannon.transform.localScale = Vector3.one * 1.05f;
             Material cannonMaterial = AssetDatabase.LoadAssetAtPath<Material>(MATERIALS + "Cannon.mat");
             List<Renderer> body = new List<Renderer>();
             Transform[] wheels = new Transform[0];
@@ -314,6 +314,14 @@ namespace MobControl.EditorTools
             // the game's tower stands about as tall as the lane is wide over three
             tower.transform.localScale = Vector3.one * 2.4f;
             Material towerMaterial = AssetDatabase.LoadAssetAtPath<Material>(MATERIALS + "Tower.mat");
+            // the game's colours (TextureFactory.TowerGame): pale pinkish grey, red trims
+            Texture2D gameTower = AssetDatabase.LoadAssetAtPath<Texture2D>(ROOT + "/Art/Textures/Tower_Game.png");
+            if (gameTower != null)
+            {
+                towerMaterial.SetTexture("_BaseMap", gameTower);
+                towerMaterial.SetTexture("_MainTex", gameTower);
+                EditorUtility.SetDirty(towerMaterial);
+            }
             Renderer[] renderers = tower.GetComponentsInChildren<Renderer>();
             for (int i = 0; i < renderers.Length; i++)
             {
@@ -659,11 +667,11 @@ namespace MobControl.EditorTools
             tutorialGroup.blocksRaycasts = false;
             Image ringImage = Panel(tutorial.GetComponent<RectTransform>(), "Ring", ring, Color.white, Vector2.zero, new Vector2(170f, 170f));
             Projected(ringImage.rectTransform);
-            Image handImage = Panel(tutorial.GetComponent<RectTransform>(), "Hand", hand, Color.white, Vector2.zero, new Vector2(260f, 260f));
+            Image handImage = Panel(tutorial.GetComponent<RectTransform>(), "Hand", hand, Color.white, Vector2.zero, new Vector2(380f, 380f));
             handImage.preserveAspect = true;
             Projected(handImage.rectTransform);
             // the game's own line, on a pale band across the screen under the cannon
-            Image band = Panel(tutorial.GetComponent<RectTransform>(), "Band", null, new Color(1f, 1f, 1f, 0.32f), new Vector2(0f, 250f), new Vector2(1400f, 150f));
+            Image band = Panel(tutorial.GetComponent<RectTransform>(), "Band", null, new Color(0.86f, 1f, 0.82f, 0.42f), new Vector2(0f, 250f), new Vector2(1400f, 150f));
             band.rectTransform.anchorMin = new Vector2(0.5f, 0f);
             band.rectTransform.anchorMax = new Vector2(0.5f, 0f);
             band.raycastTarget = false;
