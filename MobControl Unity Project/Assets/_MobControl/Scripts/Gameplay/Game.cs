@@ -78,6 +78,10 @@ namespace MobControl.Gameplay
         private float _tunnelPuffAt;
         private Obstacle _tunnel;
         private bool _popDone;
+        // development switches from the page's address: crowd=0 no crowd drawing, puffs=0 no bursts, sim=0 no simulation
+        private bool _drawCrowd = true;
+        private bool _drawPuffs = true;
+        private bool _runSim = true;
         private int _shots;
         private const float POP_TIME = 0.18f;
 
@@ -162,6 +166,13 @@ namespace MobControl.Gameplay
             _hud.Init(_towerHp, _showFps);
             _hud.SetGateLabels(_gates);
             _cameraBase = _camera.transform.position;
+            _drawCrowd = DevSwitches.Get("crowd", 1f) > 0.5f;
+            _drawPuffs = DevSwitches.Get("puffs", 1f) > 0.5f;
+            _runSim = DevSwitches.Get("sim", 1f) > 0.5f;
+            if (!_drawPuffs)
+            {
+                _puffs.gameObject.SetActive(false);
+            }
             _waveTimer = 7f;
 
             // the hook: enemies already on their way, so holding the screen is urgent from the first second
@@ -224,14 +235,18 @@ namespace MobControl.Gameplay
             }
 
             // two half steps when the frame is long: packed soldiers stay packed
-            if (dt > 0.025f)
+            if (_runSim)
             {
-                _sim.Step(dt * 0.5f, _time);
-                _sim.Step(dt * 0.5f, _time);
-            }
-            else
-            {
-                _sim.Step(dt, _time);
+                // a long frame gets two half steps: the crowd stays stable at 30 Hz
+                if (dt > 0.025f)
+                {
+                    _sim.Step(dt * 0.5f, _time);
+                    _sim.Step(dt * 0.5f, _time);
+                }
+                else
+                {
+                    _sim.Step(dt, _time);
+                }
             }
 
             for (int i = 0; i < _gates.Length; i++)
@@ -556,6 +571,10 @@ namespace MobControl.Gameplay
 
         private void Draw()
         {
+            if (!_drawCrowd)
+            {
+                return;
+            }
             CrowdState s = _state;
             int count = s.Count;
             float now = _time;

@@ -75,7 +75,8 @@ namespace MobControl.Playable
             if (Soldiers != _shownSoldiers)
             {
                 _shownSoldiers = Soldiers;
-                _infoLabel.text = Soldiers + " soldiers - " + Screen.width + " x " + Screen.height + "\n" + BuildStamp.Text;
+                string switches = DevSwitches.Summary();
+                _infoLabel.text = Soldiers + " soldiers - " + Screen.width + " x " + Screen.height + (switches.Length > 0 ? " " + switches : "") + "\n" + BuildStamp.Text;
             }
             _frames = 0;
             _elapsed = 0f;

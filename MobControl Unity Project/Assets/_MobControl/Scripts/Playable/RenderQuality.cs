@@ -21,12 +21,18 @@ namespace MobControl.Playable
 
         private void Awake()
         {
-            if (_sun != null && !_sunShadows)
+            // development: the page's address can override both (DevSwitches): ?pr=1&shadows=0&soft=0
+            bool shadows = DevSwitches.Get("shadows", _sunShadows ? 1f : 0f) > 0.5f;
+            if (_sun != null && !shadows)
             {
                 _sun.shadows = LightShadows.None;
             }
+            else if (_sun != null && DevSwitches.Get("soft", 1f) < 0.5f)
+            {
+                _sun.shadows = LightShadows.Hard;
+            }
 #if UNITY_LUNA
-            float ratio = Mathf.Clamp(_maxPixelRatio, 1f, 3f);
+            float ratio = Mathf.Clamp(DevSwitches.Get("pr", _maxPixelRatio), 1f, 3f);
             // Luna draws with PlayCanvas: its graphics device caps the canvas resolution (default 2).
             Bridge.Script.Write("try { pc.Application.getApplication().graphicsDevice.maxPixelRatio = ratio; } catch (e) { console.warn(e); }");
 #endif
