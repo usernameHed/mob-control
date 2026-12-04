@@ -109,7 +109,7 @@ namespace UnityEssentials.BuildSetup
                 }
                 using (new EditorGUI.DisabledScope(!built))
                 {
-                    if (StepButton("Play in Chrome", built ? "Serves the last Build Develop on port " + PlayablePort + " and opens it in Chrome" : "No Build Develop yet", false, true))
+                    if (StepButton("Play in Chrome", built ? "Opens the last Build Develop in Chrome, from the playable's server (port " + PhonePort + ": no cache, reloads itself on a new build)" : "No Build Develop yet", false, true))
                     {
                         AfterThisDraw(PlayPlayable);
                     }
@@ -120,8 +120,8 @@ namespace UnityEssentials.BuildSetup
             using (new EditorGUILayout.HorizontalScope())
             {
                 GUILayout.Label("Phone", s_stepStyle, GUILayout.Width(46f), GUILayout.Height(18f));
-                string url = phone == null ? null : "http://" + phone + ":" + PlayablePort + "/";
-                if (SelectableLink(url ?? "No network address found", "A phone on the same Wi-Fi opens this address (after Play in Chrome, or Luna's Start server). Click to select, then Cmd+C", "Copy", url != null))
+                string url = phone == null ? null : "http://" + phone + ":" + PhonePort + "/";
+                if (SelectableLink(url ?? "No network address found", "A phone on the same Wi-Fi opens this address (it can be saved to the home screen: it reloads itself on each new Build Develop). Click to select, then Cmd+C", "Copy", url != null))
                 {
                     EditorGUIUtility.systemCopyBuffer = url;
                 }
@@ -181,43 +181,155 @@ namespace UnityEssentials.BuildSetup
             }
         }
 
-        /// the last Build Develop on http://localhost:port (Luna's own server when it runs, else a Python one), in Chrome
+        /// the port of the playable's own server (Play in Chrome, the phone): next to Luna's Start server, not on it
+        private static int PhonePort => PlayablePort + 100;
+        private static Process s_phoneServer;
+
+        /// the last Build Develop in Chrome, through the playable's own server
         private static void PlayPlayable()
         {
-            int port = PlayablePort;
-            if (!IsPortUsed(port))
+            if (EnsurePlayableServer(true))
             {
-                try
-                {
-                    ProcessStartInfo start = new ProcessStartInfo(IsWindowsEditor ? "python" : "/usr/bin/env",
-                        (IsWindowsEditor ? string.Empty : "python3 ") + "-m http.server " + port + " --bind 0.0.0.0")
-                    {
-                        WorkingDirectory = PlayableFolder,
-                        UseShellExecute = false,
-                        CreateNoWindow = true,
-                        RedirectStandardOutput = true,
-                        RedirectStandardError = true,
-                    };
-                    Process process = Process.Start(start);
-                    //drained so the server never blocks on a full pipe
-                    process.OutputDataReceived += (_, __) => { };
-                    process.ErrorDataReceived += (_, __) => { };
-                    process.BeginOutputReadLine();
-                    process.BeginErrorReadLine();
-                    for (int i = 0; i < 30 && !IsPortUsed(port); i++)
-                    {
-                        System.Threading.Thread.Sleep(100);
-                    }
-                    Debug.Log("Play playable: " + PlayableFolder + " served on port " + port + " (Python process " + process.Id + ", stop it with: kill " + process.Id + ")");
-                }
-                catch (Exception exception)
-                {
-                    EditorUtility.DisplayDialog("Play playable", "No server on the port " + port + " and Python 3 could not start one (" + exception.Message + "): click Start server in the Unity Playworks window, then Play again.", "Ok");
-                    return;
-                }
+                OpenInChrome("http://localhost:" + PhonePort + "/");
             }
-            OpenInChrome("http://localhost:" + port + "/");
         }
+
+        /// Starts the playable's server when it is not running: it serves the Build Develop folder without any cache,
+        /// and its page at / wraps the build so a phone (or a home-screen shortcut, which iOS restores instead of
+        /// reloading) always shows the newest one: it reloads when it comes back to the screen and a newer build
+        /// exists, and shows an Update button meanwhile. True when the server answers
+        public static bool EnsurePlayableServer(bool showErrors)
+        {
+            int port = PhonePort;
+            string served = LocalServerFolder(port);
+            if (served != null && served != "another program")
+            {
+                return true;
+            }
+            if (served == "another program")
+            {
+                if (showErrors)
+                {
+                    EditorUtility.DisplayDialog("Play playable", "The port " + port + " is used by another program: free it, or change Playable Local Port in Launch in Prod > Settings (the server uses that port + 100).", "Ok");
+                }
+                return false;
+            }
+            try
+            {
+                string script = Path.Combine(ProjectDirectory, "Temp", "PlayableServer.py");
+                Directory.CreateDirectory(Path.GetDirectoryName(script));
+                File.WriteAllText(script, PLAYABLE_SERVER_SCRIPT);
+                ProcessStartInfo start = new ProcessStartInfo(IsWindowsEditor ? "python" : "/usr/bin/env",
+                    (IsWindowsEditor ? string.Empty : "python3 ") + Quote(script) + " " + Quote(PlayableFolder) + " " + port)
+                {
+                    UseShellExecute = false,
+                    CreateNoWindow = true,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true,
+                };
+                s_phoneServer = Process.Start(start);
+                //drained so the server never blocks on a full pipe
+                s_phoneServer.OutputDataReceived += (_, __) => { };
+                s_phoneServer.ErrorDataReceived += (_, __) => { };
+                s_phoneServer.BeginOutputReadLine();
+                s_phoneServer.BeginErrorReadLine();
+                for (int i = 0; i < 30 && !IsPortUsed(port); i++)
+                {
+                    System.Threading.Thread.Sleep(100);
+                }
+                Debug.Log("Playable server: " + PlayableFolder + " on port " + port + " (Python process " + s_phoneServer.Id + ")");
+                return true;
+            }
+            catch (Exception exception)
+            {
+                if (showErrors)
+                {
+                    EditorUtility.DisplayDialog("Play playable", "The playable's server could not start (Python 3 needed): " + exception.Message, "Ok");
+                }
+                return false;
+            }
+        }
+
+        /// whether the server started by this editor still runs (cheap: no network probe)
+        internal static bool PlayableServerRunning => s_phoneServer != null && !s_phoneServer.HasExited;
+
+        internal static bool PlayableBuilt => File.Exists(PlayableIndex);
+
+        //the playable's server: the build folder without cache, / = a page that keeps the newest build on screen,
+        ///__build = the time of the build, and the probe of Play's local server (so it is found and stopped the same way)
+        private const string PLAYABLE_SERVER_SCRIPT =
+@"import http.server, json, os, socketserver, sys, threading
+folder, port = os.path.abspath(sys.argv[1]), int(sys.argv[2])
+PROBE = '/__kugle_local_server'
+
+def build_time():
+    try:
+        return os.path.getmtime(os.path.join(folder, 'index.html'))
+    except OSError:
+        return 0
+
+PAGE = '''<!DOCTYPE html><html><head><meta charset='utf-8'>
+<meta name='viewport' content='width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover'>
+<meta name='apple-mobile-web-app-capable' content='yes'><meta name='mobile-web-app-capable' content='yes'>
+<title>Playable (dev)</title>
+<style>html,body{margin:0;height:100%;background:#000;overflow:hidden}iframe{border:0;width:100%;height:100%;display:block}
+#update{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);display:none;padding:12px 22px;border:0;border-radius:24px;
+background:#1f6feb;color:#fff;font:600 16px -apple-system,system-ui,sans-serif;box-shadow:0 4px 16px rgba(0,0,0,.4)}</style></head>
+<body><iframe id='game' src='/index.html?v=__BUILD__' allow='autoplay; fullscreen'></iframe>
+<button id='update'>New build: tap to update</button>
+<script>
+var loaded = __BUILD__;
+var button = document.getElementById('update');
+function reload() { location.replace('/?t=' + Date.now()); }
+function check(reloadIfNewer) {
+  fetch('/__build', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (b) {
+    if (b.time > loaded) { if (reloadIfNewer) { reload(); } else { button.style.display = 'block'; } }
+  }).catch(function () {});
+}
+button.onclick = reload;
+// a home-screen app is restored, not reloaded: check when it comes back, and every few seconds while on screen
+document.addEventListener('visibilitychange', function () { if (!document.hidden) { check(true); } });
+window.addEventListener('pageshow', function () { check(true); });
+setInterval(function () { if (!document.hidden) { check(false); } }, 4000);
+</script></body></html>'''
+
+class Handler(http.server.SimpleHTTPRequestHandler):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, directory=folder, **kwargs)
+    def end_headers(self):
+        self.send_header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0')
+        self.send_header('Pragma', 'no-cache')
+        self.send_header('Expires', '0')
+        super().end_headers()
+    def send_text(self, text, kind):
+        data = text.encode('utf-8')
+        self.send_response(200)
+        self.send_header('Content-Type', kind)
+        self.send_header('Content-Length', str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+    def do_GET(self):
+        path = self.path.split('?')[0]
+        if path == PROBE:
+            return self.send_text(folder, 'text/plain; charset=utf-8')
+        if path == PROBE + '/stop':
+            self.send_text('stopping', 'text/plain; charset=utf-8')
+            threading.Thread(target=self.server.shutdown).start()
+            return
+        if path == '/__build':
+            return self.send_text(json.dumps({'time': build_time()}), 'application/json')
+        if path == '/' or path == '':
+            return self.send_text(PAGE.replace('__BUILD__', repr(build_time())), 'text/html; charset=utf-8')
+        return super().do_GET()
+    def log_message(self, *args):
+        pass
+
+class Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
+    daemon_threads = True
+    allow_reuse_address = True
+
+Server(('0.0.0.0', port), Handler).serve_forever()
+";
 
         /// Chrome when installed (the browser the ad networks and their low-end Android users run), else the default one
         private static void OpenInChrome(string url)
@@ -273,6 +385,40 @@ namespace UnityEssentials.BuildSetup
                 //no network information on this computer
             }
             return null;
+        }
+    }
+
+    /// <summary>
+    /// Keeps the playable's server running while the current setup is a playable and a Build Develop exists, so the
+    /// phone's address (and its home-screen shortcut) works without pressing Play first. Checks every 5 seconds,
+    /// without touching the network while the server it started is still alive.
+    /// </summary>
+    [InitializeOnLoad]
+    internal static class PlayableServerKeeper
+    {
+        private static double s_nextCheck;
+
+        static PlayableServerKeeper()
+        {
+            //a batch run (build, test) must not leave a server behind
+            if (!Application.isBatchMode)
+            {
+                EditorApplication.update += Tick;
+            }
+        }
+
+        private static void Tick()
+        {
+            if (EditorApplication.timeSinceStartup < s_nextCheck)
+            {
+                return;
+            }
+            s_nextCheck = EditorApplication.timeSinceStartup + 5.0;
+            if (LaunchInProd.PlayableServerRunning || !LaunchInProd.IsPlayableSetup || !LaunchInProd.PlayableBuilt)
+            {
+                return;
+            }
+            LaunchInProd.EnsurePlayableServer(false);
         }
     }
 }
