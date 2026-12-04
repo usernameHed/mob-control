@@ -1,0 +1,47 @@
+# Claude in Unity (UnityEssentials - Claude chat)
+
+Claude's chat inside the Unity editor. Ask in plain words, show it a drawing, a picture or a file: Claude Code reads your
+project, edits the scripts, and checks its work in the editor (it recompiles, runs your tests, reads the console, plays the
+game). Editor only: nothing of it goes into your builds.
+
+## What you need
+- Unity 6 (6000.3 or newer).
+- Claude Code, Anthropic's command line tool, on this computer.
+- A Claude plan (Pro or Max), or an Anthropic API key (you pay for what you use).
+
+## Get started (once)
+1. Open the window: the Claude button on the main toolbar, or the menu Unity Essentials > Claude > Open (Ctrl/Cmd+Shift+K).
+2. The connect page walks you through three steps:
+   - **Install Claude Code**: "Install it for me" opens a terminal running Anthropic's own installer
+     (https://code.claude.com/docs/en/setup).
+   - **Choose how Claude is paid**: "Sign in to Claude" (a terminal runs `claude auth login`, your browser asks you to
+     allow it), or paste an API key (create one at https://platform.claude.com/settings/keys).
+   - **Start chatting**.
+3. On a first chat in a project, Claude offers to write a short `CLAUDE.md` about your project, so it knows it from then on.
+   Read it, then Apply (or skip).
+
+## Using it
+- Type and press Enter (Shift+Enter for a new line). Each conversation is a tab; the "+" by the tabs starts a new one.
+- **Pictures and files**: paste a picture (Ctrl/Cmd+V), drop files or videos anywhere on the chat, or use the "+" by the box.
+- **Draw** (✎): draw on your screen to show Claude where; it gets the drawing and what was under it.
+- **Record a clip** (●, Mac): films the Unity editor's window for up to a minute (click again to stop); the clip joins your
+  question like a dropped video. The first time, macOS asks to let "Unity Essentials Capture" record the screen.
+- **✦ panel**: what Claude knows and can do here: the files it reads, its skills, its connections (the Unity editor, the
+  editor bridge, builds, Chrome, MCP servers).
+- **Usage ring**: your plan's weekly use, the model and the effort Claude uses.
+- **Stop** (■) stops Claude at any time. Claude also sees the open scene, the selection and the console errors with each
+  question.
+- Settings: Project Settings > UnityEssentials > Claude (text size, let Claude run commands or only edit files).
+  Right-click the main toolbar to show, hide or move the Claude button.
+- To keep Claude from changing a project, put an empty file named `.claude-read-only` at its root: it then only reads.
+
+## Privacy
+Everything runs through your own Claude Code, with your own Claude account or API key. This package has no server: nothing
+is sent to us. Your questions and files go only where Claude Code itself sends them (Anthropic, under your account's
+terms). Your chats stay in this project's `Library` folder; an API key typed here is kept in this computer's editor
+preferences, never in the project.
+
+Claude edits files in your project: use version control (git) so you can always look at and undo its changes.
+
+## Support
+Unity Essentials, by UsernameHed: ask on the package's page on the Unity Asset Store.

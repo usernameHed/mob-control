@@ -8,11 +8,18 @@ about 300 lines, move the oldest entries word for word to `SESSION_HISTORY.md` (
 - Step 0 (setup) done on our side: docs, Unity 6000.0.85f2 (installed, Web module) project, URP 17.0.4, WebGL target,
   compiles clean, first scene laid out (`Docs/Images/setup_first_scene.png`). Ugo OK'd 6.0 LTS (2026-12-04).
 - Playworks account made (Ugo), plugin 7.2.0 downloaded from it, unzipped in `/Users/hed/GIT/Unity/Luna/`, in the
-  manifest, compiles. **Waiting on Ugo**: log in to the plugin window in Unity (Tools > Playworks Plugin), the start
-  date (7 days), whether to ask Voodoo for the unit mesh (kit has none).
+  manifest, compiles. Editor plugins added (Claude, Peek, SmartSceneView, TimeScale), compile in 6.0.
+- **Started 2026-12-04, due 2026-12-11.** Waiting on Ugo: log in to the plugin window (Tools > Playworks Plugin),
+  whether to ask Voodoo for the unit mesh (kit has none).
 - Next: Step 1, the Luna spike (empty build on a phone, then 300 crowd units in one combined mesh).
 
 ---
+
+## 2026-12-04: editor plugins
+
+- Ugo: start is today (due 12-11); "already open" was Claude's own editor (closed); add Burst's editor tools.
+- Done: Claude, Peek And Bookmark, SmartSceneView, TimeScale copied from UnityEssentials, made to compile in 6.0 there
+  (c86058d8: guards, old ToolbarExtender below 6.3), 0 errors here. Skipped Builds, Env, Scene Workflow (runtime code).
 
 ## 2026-12-04: Luna plugin installed
 

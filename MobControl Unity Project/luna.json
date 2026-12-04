@@ -80,7 +80,7 @@
             "externalSources": [],
             "externalJSLibraries": [],
             "scriptingDefines": [],
-            "msbuildVersion": "",
+            "msbuildVersion": "16.10",
             "monoVersion": "7.0.4",
             "dotnetVersion": ""
         },

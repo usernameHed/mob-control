@@ -1,0 +1,95 @@
+using System;
+using System.Collections.Generic;
+
+namespace UnityEssentials.Claude
+{
+    // The guest mode's own shapes: what is kept on disk for a guest's conversations, and the few fields read from Claude
+    // Code's `--output-format stream-json` lines (JsonUtility ignores every other field).
+
+    /// <summary>A guest conversation: its questions in order (the first is the root), Claude Code's session to resume,
+    /// the message kept for when Claude is done, the pinned messages</summary>
+    [Serializable]
+    public class GuestConversation
+    {
+        public string session = "";
+        public bool hidden;
+        public KeptNext next = new KeptNext();
+        public List<PinInfo> pins = new List<PinInfo>();
+        public List<Ask> asks = new List<Ask>();
+    }
+
+    /// <summary>Everything a guest's chat keeps, one file in the project's Library (never in git)</summary>
+    [Serializable]
+    public class GuestFile
+    {
+        public List<GuestConversation> conversations = new List<GuestConversation>();
+        public List<GuestRun> runs = new List<GuestRun>(); // answers still being written, read on after a script reload
+    }
+
+    /// <summary>An answer Claude Code is still writing: which question, its shell, how far its file was read</summary>
+    [Serializable]
+    public class GuestRun
+    {
+        public string askId;
+        public int pid;
+        public long offset;
+    }
+
+    /// <summary>One line of Claude Code's stream-json output: the session, an answer's blocks, or the final result</summary>
+    [Serializable]
+    public class CliLine
+    {
+        public string type;       // system, assistant, user, result, rate_limit_event
+        public string subtype;
+        public string session_id;
+        public string model;      // on the system "init" line
+        public string result;     // on the "result" line: the answer's text, or the error
+        public bool is_error;
+        public CliMessage message;
+    }
+
+    /// <summary>An assistant message: its blocks, in order</summary>
+    [Serializable]
+    public class CliMessage
+    {
+        public List<CliBlock> content = new List<CliBlock>();
+    }
+
+    /// <summary>One block of an assistant message: thinking, text or a tool call</summary>
+    [Serializable]
+    public class CliBlock
+    {
+        public string type;     // thinking, text, tool_use
+        public string text;
+        public string thinking;
+        public string name;
+        public CliInput input;
+    }
+
+    /// <summary>The fields of a tool call worth showing in one line</summary>
+    [Serializable]
+    public class CliInput
+    {
+        public string file_path;
+        public string pattern;
+        public string path;
+        public string command;
+        public string description;
+    }
+
+    /// <summary>PATCH /api/asks/:root body</summary>
+    [Serializable]
+    public class GuestTitleBody
+    {
+        public string title;
+    }
+
+    /// <summary>PUT /api/asks/:root/pins body</summary>
+    [Serializable]
+    public class GuestPinBody
+    {
+        public string id;
+        public string side;
+        public bool on;
+    }
+}

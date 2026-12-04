@@ -1,0 +1,383 @@
+/* Unity's own editor colours (its theme variables): the chat looks like the rest of the editor, light skin included.
+   Claude's orange stays for the send button and the mark. Each var() carries the dark skin's value as a fallback. */
+
+.claude-root { flex-grow: 1; background-color: var(--unity-colors-window-background, #383838); color: var(--unity-colors-default-text, #d2d2d2); font-size: 13px; }
+.claude-root Label { color: var(--unity-colors-default-text, #d2d2d2); white-space: normal; }
+
+/* ---- sign in ---- */
+.signin { flex-grow: 1; align-items: center; justify-content: center; padding: 24px; }
+.signin-mark { margin-bottom: 14px; }
+.signin-title { font-size: 18px; -unity-font-style: bold; margin-bottom: 6px; }
+.signin-text { color: var(--unity-colors-label-text, #a0a0a0); -unity-text-align: middle-center; max-width: 360px; margin-bottom: 16px; }
+.signin-error { color: rgb(242, 180, 90); -unity-text-align: middle-center; max-width: 380px; margin-top: 10px; }
+.signin-code { flex-direction: row; align-items: center; margin-top: 10px; }
+.code-field { width: 120px; }
+
+Button { background-color: var(--unity-colors-button-background, #585858); border-color: var(--unity-colors-default-border, #232323); color: var(--unity-colors-default-text, #d2d2d2); border-radius: 8px; padding: 4px 10px; }
+Button:hover { background-color: var(--unity-colors-button-background-hover, #676767); }
+Button.primary { background-color: var(--unity-colors-highlight-background, #2c5d87); color: #ffffff; border-width: 0; padding: 7px 16px; -unity-font-style: bold; }
+Button.primary:hover { background-color: var(--unity-colors-highlight-background-hover, #3a72a5); }
+
+/* ---- chat ---- */
+.chat { flex-grow: 1; flex-direction: column; }
+.head { flex-direction: row; align-items: flex-end; flex-shrink: 0; height: 38px; padding: 6px 6px 0 10px; background-color: rgba(0, 0, 0, 0.28); border-bottom-width: 1px; border-color: var(--unity-colors-window-background, #383838); }
+.icon-button { width: 26px; height: 26px; padding: 0; margin-left: 4px; flex-shrink: 0; border-radius: 999px; background-color: rgba(0, 0, 0, 0); border-width: 0; color: var(--unity-colors-label-text, #a0a0a0); font-size: 15px; -unity-text-align: middle-center; }
+.icon-button:hover { background-color: var(--unity-colors-button-background, #585858); color: var(--unity-colors-default-text, #d2d2d2); }
+.state { color: #7bc96f; font-size: 11px; margin: 0 6px; flex-shrink: 0; white-space: nowrap; }
+.state-off { color: var(--unity-colors-label-text, #a0a0a0); }
+
+.body { flex-grow: 1; flex-shrink: 1; min-height: 0; }
+/* the side margins on each message, not on the scroll's content: text in a padded content container was measured
+   without the padding and its wrapped lines spilled out of their bubbles */
+.body > .unity-scroll-view__content-viewport > .unity-scroll-view__content-container { padding: 12px 0 16px 0; }
+.empty-mark { align-self: center; margin: 56px 0 0 0; }
+.empty { color: var(--unity-colors-label-text, #a0a0a0); -unity-text-align: middle-center; margin: 16px 16px 0 21px; }
+.empty-started { margin-bottom: 24px; } /* the hint above a started conversation: room before its first question */
+
+.turn { margin: 0 16px 18px 21px; }
+.q-row { flex-direction: row; justify-content: flex-end; }
+.q { flex-shrink: 1; max-width: 300px; background-color: var(--unity-colors-button-background, #585858); border-radius: 12px; border-bottom-right-radius: 4px; padding: 8px 12px; margin-bottom: 8px; }
+.q-pics { flex-direction: row; flex-wrap: wrap; justify-content: flex-end; margin-bottom: 6px; }
+.q-pics .pic { margin-left: 6px; border-radius: 8px; }
+
+.steps { margin-bottom: 6px; border-left-width: 2px; border-color: var(--unity-colors-default-border, #232323); padding-left: 8px; }
+.steps > Toggle Label, .think > Toggle Label { color: var(--unity-colors-label-text, #a0a0a0); -unity-font-style: italic; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.steps > #unity-content { margin-left: 4px; }
+.think-text { color: var(--unity-colors-label-text, #a0a0a0); font-size: 12px; }
+.tool { color: var(--unity-colors-label-text, #a0a0a0); font-size: 12px; margin: 1px 0; }
+.step-text Label { color: var(--unity-colors-label-text, #a0a0a0); }
+.note { color: var(--unity-colors-label-text, #a0a0a0); font-size: 12px; -unity-font-style: italic; margin: 4px 0; }
+.note-error { color: rgb(255, 107, 107); }
+.working { flex-direction: row; align-items: center; margin-top: 4px; }
+.working Label { color: var(--unity-colors-label-text, #a0a0a0); margin-left: 8px; font-size: 12px; }
+
+/* ---- markdown ---- */
+.md { margin: 2px 0; }
+.md-p { margin: 0 0 8px 0; }
+.md-h1 { font-size: 18px; margin: 10px 0 6px 0; }
+.md-h2 { font-size: 16px; margin: 10px 0 6px 0; }
+.md-h3, .md-h4 { font-size: 14px; margin: 8px 0 4px 0; }
+.md-li { flex-direction: row; margin-bottom: 3px; }
+.md-li-mark { color: var(--unity-colors-label-text, #a0a0a0); width: 18px; -unity-text-align: upper-right; margin-right: 6px; flex-shrink: 0; }
+.md-li-text { flex-grow: 1; flex-shrink: 1; }
+.md-quote { color: var(--unity-colors-label-text, #a0a0a0); border-left-width: 2px; border-color: var(--unity-colors-default-border, #232323); padding-left: 10px; margin: 0 0 8px 0; }
+.md-code { background-color: rgba(0, 0, 0, 0.22); border-radius: 8px; padding: 8px 10px; margin: 2px 0 10px 0; border-width: 1px; border-color: var(--unity-colors-default-border, #232323); }
+.md-code-text { font-size: 12px; white-space: normal; color: var(--unity-colors-default-text, #d2d2d2); }
+/* a command's "Open in Terminal": the file chip's look (.file-chip), under the code on its right */
+.md-code-run { align-self: flex-end; margin: 6px 0 0 0; padding: 4px 10px; border-radius: 10px; border-width: 0; font-size: 11px; background-color: var(--unity-colors-button-background, #585858); color: var(--unity-colors-default-text, #d2d2d2); }
+.md-code-run:hover { background-color: var(--unity-colors-button-background-hover, #676767); }
+.md-table { border-width: 1px; border-color: var(--unity-colors-default-border, #232323); border-radius: 6px; margin: 2px 0 10px 0; }
+.md-tr { flex-direction: row; border-bottom-width: 1px; border-color: var(--unity-colors-default-border, #232323); }
+.md-th { background-color: rgba(0, 0, 0, 0.12); }
+.md-th Label { -unity-font-style: bold; }
+.md-td { flex-grow: 1; flex-basis: 0; padding: 4px 8px; font-size: 12px; }
+
+.pic { border-radius: 8px; margin: 4px 0 8px 0; background-color: var(--unity-colors-button-background, #585858); min-height: 40px; min-width: 40px; cursor: link; }
+/* a dark 2 px outline: a screenshot stands apart from the chat around it */
+.pic-ready { border-width: 2px; border-color: rgba(0, 0, 0, 0.6); }
+.pic-ready { background-color: rgba(0, 0, 0, 0); min-height: 0; min-width: 0; }
+.pic-missing { border-width: 1px; border-color: var(--unity-colors-default-border, #232323); }
+
+/* ---- the box to ask ---- */
+.composer { flex-shrink: 0; padding: 8px 12px 10px 17px; border-top-width: 1px; border-color: var(--unity-colors-default-border, #232323); background-color: var(--unity-colors-toolbar-background, #3c3c3c); }
+.pics { flex-direction: row; flex-wrap: wrap; }
+.pic-chip { margin: 0 6px 6px 0; }
+.pic-remove { position: absolute; top: 0; right: 0; width: 18px; height: 18px; padding: 0; border-radius: 999px; background-color: rgba(0, 0, 0, 0.6); border-width: 0; font-size: 11px; }
+.field { flex-direction: row; align-items: center; min-height: 40px; background-color: var(--unity-colors-input_field-background, #2a2a2a); border-width: 1px; border-color: var(--unity-colors-default-border, #232323); border-radius: 12px; padding: 4px; }
+.field-focus { border-color: var(--unity-colors-input_field-border-focus, #3a79bb); }
+.input { flex-grow: 1; flex-shrink: 1; min-width: 0; margin: 0 4px; }
+.input > #unity-text-input { background-color: rgba(0, 0, 0, 0); border-width: 0; color: var(--unity-colors-default-text, #d2d2d2); font-size: 13px; padding: 6px 0 6px 4px; min-height: 28px; max-height: 180px; white-space: normal; }
+/* the text wraps short of the scroll view's edge: the caret after the last letter of a full line was drawn past it and clipped */
+.input .unity-text-element--inner-input-field-component { padding-right: 4px; }
+/* the hint in the empty box: fainter than typed text */
+.input > #unity-text-input.unity-base-text-field__input--placeholder, .input .unity-base-text-field__input--placeholder { color: rgba(210, 210, 210, 0.35); }
+.send { width: 30px; height: 30px; padding: 0; border-radius: 999px; background-color: rgb(217, 119, 87); border-width: 0; color: rgb(255, 255, 255); font-size: 16px; -unity-font-style: bold; }
+.send:hover { background-color: rgb(230, 140, 110); }
+.stop { width: 30px; height: 30px; padding: 0; border-radius: 999px; background-color: var(--unity-colors-button-background-hover, #676767); border-width: 0; color: var(--unity-colors-default-text, #d2d2d2); font-size: 11px; margin-right: 4px; }
+.options { flex-direction: row; margin-top: 6px; }
+.options DropdownField { margin: 0 6px 0 0; }
+.options .unity-base-popup-field__input { background-color: rgba(0, 0, 0, 0); border-width: 0; color: var(--unity-colors-label-text, #a0a0a0); font-size: 11px; }
+
+.earlier { align-self: center; margin: 0 0 14px 0; background-color: rgba(0, 0, 0, 0); color: var(--unity-colors-label-text, #a0a0a0); border-color: var(--unity-colors-default-border, #232323); border-radius: 999px; font-size: 11px; }
+.earlier:hover { color: var(--unity-colors-default-text, #d2d2d2); }
+.options { flex-shrink: 0; }
+
+/* ---- conversation tabs, like Chrome's (as the owner dashboard's tabs) ---- */
+.tabs { flex-direction: row; align-items: flex-end; flex-grow: 0; flex-shrink: 1; min-width: 0; overflow: hidden; padding: 0 8px; margin: 0 -8px; }
+.ctab { flex-direction: row; align-items: center; flex-grow: 0; flex-shrink: 1; flex-basis: 190px; min-width: 48px; max-width: 190px; height: 30px; padding: 0 4px 0 12px; border-top-left-radius: 9px; border-top-right-radius: 9px; color: var(--unity-colors-label-text, #a0a0a0); }
+.ctab:hover { background-color: rgba(255, 255, 255, 0.06); }
+.ctab-on, .ctab-on:hover { background-color: var(--unity-colors-window-background, #383838); }
+.ctab-on > .ctab-title { color: var(--unity-colors-default-text, #d2d2d2); }
+.ctab-sep { border-left-width: 1px; border-color: rgba(255, 255, 255, 0.12); }
+.ctab-title { flex-grow: 1; flex-shrink: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; -unity-text-align: middle-left; color: var(--unity-colors-label-text, #a0a0a0); font-size: 12px; margin: 0; padding: 0; }
+.ctab-x { width: 18px; height: 18px; padding: 0; margin: 0 0 0 2px; border-width: 0; border-radius: 999px; background-color: rgba(0, 0, 0, 0); color: var(--unity-colors-label-text, #a0a0a0); font-size: 13px; -unity-text-align: middle-center; opacity: 0; flex-shrink: 0; }
+.ctab-on > .ctab-x, .ctab:hover > .ctab-x { opacity: 0.8; }
+.ctab-x:hover { background-color: rgba(255, 255, 255, 0.12); opacity: 1; }
+.ctab-edit { flex-grow: 1; margin: 0; }
+.tab-plus { align-self: center; margin: 0 0 4px 6px; }
+.spacer { flex-grow: 1; }
+.head > .state, .head > .icon-button { align-self: center; margin-bottom: 4px; }
+
+/* ---- a file sent with a question (dashboard .ask-file) ---- */
+.file-chip { flex-direction: row; align-items: center; max-width: 260px; margin: 0 0 6px 6px; padding: 6px 10px; border-radius: 10px; background-color: var(--unity-colors-button-background, #585858); cursor: link; }
+.file-chip:hover { background-color: var(--unity-colors-button-background-hover, #676767); }
+.file-icon { margin-right: 8px; color: rgb(217, 119, 87); }
+.file-name { flex-shrink: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.file-size { margin-left: 8px; flex-shrink: 0; font-size: 11px; color: var(--unity-colors-label-text, #a0a0a0); }
+
+/* ---- a picture or a video shown big inside the window (dashboard PicsView) ---- */
+.mv { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background-color: rgba(0, 0, 0, 0.94); justify-content: center; align-items: center; }
+.mv-image { position: absolute; left: 16px; top: 44px; right: 16px; bottom: 16px; }
+.mv-wait { color: var(--unity-colors-label-text, #a0a0a0); }
+.mv-bar { position: absolute; left: 0; top: 0; right: 0; height: 40px; flex-direction: row; align-items: center; padding: 0 8px 0 14px; }
+.mv-count { color: var(--unity-colors-label-text, #a0a0a0); font-size: 12px; }
+.mv-button, .mv-side { width: 30px; height: 30px; padding: 0; margin-left: 4px; border-radius: 999px; border-width: 0; background-color: rgba(255, 255, 255, 0.08); color: #ffffff; font-size: 15px; -unity-text-align: middle-center; }
+.mv-button:hover, .mv-side:hover { background-color: rgba(255, 255, 255, 0.2); }
+.mv-side { position: absolute; width: 36px; height: 36px; font-size: 22px; margin: 0; }
+.mv-prev { left: 10px; }
+.mv-next { right: 10px; }
+
+/* ---- a message kept for when Claude is done (dashboard .ask-waiting) ---- */
+.waiting-turn .q { opacity: 0.85; }
+.kept-meta { flex-direction: row; justify-content: flex-end; align-items: center; margin-top: -2px; }
+.kept-send { background-color: rgba(0, 0, 0, 0); border-width: 0; color: var(--unity-colors-label-text, #a0a0a0); font-size: 11px; padding: 2px 8px; }
+.kept-send:hover { color: var(--unity-colors-default-text, #d2d2d2); background-color: rgba(255, 255, 255, 0.06); }
+.kept-armed, .kept-armed:hover { background-color: rgb(217, 119, 87); color: #ffffff; -unity-font-style: bold; }
+.kept-x { width: 20px; height: 20px; padding: 0; margin-left: 2px; border-radius: 999px; border-width: 0; background-color: rgba(0, 0, 0, 0); color: var(--unity-colors-label-text, #a0a0a0); font-size: 12px; }
+.kept-x:hover { background-color: rgba(255, 255, 255, 0.12); }
+
+/* ---- the chat's pictures in a film strip under the one shown big (as a photo app's, dashboard .iv-thumbs) ---- */
+.mv-with-strip > .mv-image { bottom: 84px; }
+.mv-seek-row { display: none; position: absolute; left: 0; right: 0; bottom: 0; height: 44px; flex-direction: row; align-items: center; padding: 0 8px; background-color: rgb(0, 0, 0); }
+.mv-with-video > .mv-seek-row { display: flex; }
+.mv-with-video { background-color: rgb(0, 0, 0); }
+.mv-with-video > .mv-image { bottom: 44px; left: 0; right: 0; }
+.mv-with-video.mv-with-strip > .mv-seek-row { bottom: 68px; }
+.mv-with-video.mv-with-strip > .mv-image { bottom: 112px; }
+.mv-icon { width: 34px; height: 34px; flex-shrink: 0; border-radius: 17px; }
+.mv-icon:hover { background-color: rgba(255, 255, 255, 0.14); }
+.mv-time { color: rgba(255, 255, 255, 0.85); font-size: 11px; min-width: 38px; -unity-text-align: middle-center; }
+.mv-seek { flex-grow: 1; height: 24px; margin: 0 4px; }
+.mv-volume { width: 64px; height: 24px; margin: 0 6px 0 0; flex-shrink: 0; }
+.mv-with-strip > .mv-side { top: 40%; }
+.mv-note { display: none; position: absolute; left: 16px; right: 16px; top: 48%; bottom: 16px; padding: 8px 10px; border-radius: 8px; background-color: rgba(255, 255, 255, 0.06); }
+.mv-with-note > .mv-note { display: flex; }
+.mv-with-note > .mv-image { bottom: 54%; }
+.mv-with-note.mv-with-strip > .mv-note { bottom: 84px; }
+.mv-with-note > .mv-side { top: 22%; }
+.drawing-chip { margin-left: 6px; max-width: 200px; }
+.drawing-frame { border-radius: 8px; overflow: hidden; }
+.drawing-badge { position: absolute; left: 4px; top: 4px; padding: 1px 6px; border-radius: 999px; background-color: rgba(0, 0, 0, 0.7); color: #ffffff; font-size: 10px; -unity-font-style: bold; }
+.drawing-caption { font-size: 11px; color: var(--unity-colors-label-text, #c8c8c8); margin-top: 3px; white-space: normal; max-width: 200px; }
+.ms { position: absolute; left: 0; right: 0; bottom: 12px; height: 60px; }
+.ms-scroll { flex-grow: 1; }
+.ms-row { flex-direction: row; align-items: center; padding: 2px 12px; }
+.ms-thumb { flex-shrink: 0; border-radius: 6px; border-width: 2px; border-color: rgba(0, 0, 0, 0); overflow: hidden; opacity: 0.55; background-color: var(--unity-colors-button-background, #585858); }
+.ms-thumb:hover { opacity: 0.85; }
+.ms-on, .ms-on:hover { opacity: 1; border-color: rgb(217, 119, 87); }
+.ms-ready { background-color: rgba(0, 0, 0, 0); }
+.ms-missing { border-color: var(--unity-colors-default-border, #232323); }
+.ms-image { flex-grow: 1; }
+.ms-play { position: absolute; left: 0; top: 0; right: 0; bottom: 0; -unity-text-align: middle-center; color: #ffffff; font-size: 16px; }
+.ms-fade { position: absolute; top: 2px; width: 28px; margin: 0; padding: 0; border-width: 0; border-radius: 0; background-color: rgba(0, 0, 0, 0.75); color: #ffffff; font-size: 20px; -unity-text-align: middle-center; }
+.ms-fade:hover { background-color: rgba(0, 0, 0, 0.9); }
+.ms-left { left: 0; }
+.ms-right { right: 0; }
+
+/* ---- the project shown, and the list to pick another (dashboard ProjectPick); this Unity project's own in green ---- */
+.proj-slot { flex-shrink: 1; min-width: 0; }
+.proj-chip { flex-direction: row; align-items: center; height: 26px; padding: 0 8px 0 4px; border-radius: 13px; max-width: 220px; background-color: rgba(255, 255, 255, 0.06); cursor: link; }
+.proj-chip:hover { background-color: rgba(255, 255, 255, 0.08); }
+.proj-chip .proj-name { -unity-font-style: bold; font-size: 13px; margin-left: 5px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; flex-shrink: 1; min-width: 0; }
+.proj-arrow { font-size: 10px; margin-left: 3px; color: var(--unity-colors-label-text, #a0a0a0); }
+.claude-root .proj-here .proj-name { color: rgb(79, 209, 139); }
+.proj-logo { border-radius: 5px; overflow: hidden; justify-content: center; align-items: center; flex-shrink: 0; }
+.proj-initials { color: #ffffff; -unity-font-style: bold; -unity-text-align: middle-center; margin: 0; padding: 0; }
+.proj-backdrop { position: absolute; left: 0; top: 0; right: 0; bottom: 0; }
+.proj-list { position: absolute; width: 260px; max-height: 70%; padding: 4px; border-radius: 10px; border-width: 1px; border-color: var(--unity-colors-default-border, #232323); background-color: var(--unity-colors-window-background, #383838); }
+.proj-row { flex-direction: row; align-items: center; padding: 6px 8px; border-radius: 8px; cursor: link; }
+.proj-row:hover { background-color: rgba(255, 255, 255, 0.06); }
+.proj-row .proj-name { flex-grow: 1; flex-shrink: 1; margin-left: 9px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.proj-on { background-color: rgba(255, 255, 255, 0.08); }
+.proj-row.proj-here { border-left-width: 3px; border-color: rgb(79, 209, 139); }
+.claude-root .proj-row.proj-here .proj-name { -unity-font-style: bold; }
+.proj-tick { color: var(--unity-colors-highlight-background, #4c7eff); margin-left: 6px; }
+
+/* the bar above the tabs (dashboard .ask-head): the project on the left, the Mac's state and the menu on the right */
+.top-bar { flex-direction: row; align-items: center; flex-shrink: 0; height: 36px; padding: 0 6px 0 10px; background-color: var(--unity-colors-toolbar-background, #3c3c3c); border-bottom-width: 1px; border-color: var(--unity-colors-default-border, #232323); }
+.top-bar > .state, .top-bar > .icon-button { align-self: center; margin-bottom: 0; }
+.head { height: 34px; padding-top: 4px; }
+
+/* ---- nothing read yet: the mark spinning and what is happening, over the empty chat ---- */
+.waiting { position: absolute; left: 0; right: 0; top: 0; bottom: 0; align-items: center; justify-content: center; padding: 0 24px; }
+.claude-root .waiting-text { margin-top: 12px; color: var(--unity-colors-label-text, #a0a0a0); white-space: normal; -unity-text-align: middle-center; }
+
+/* ---- scrolled up: back to the end (dashboard .ask-to-end) ---- */
+.body-box { flex-grow: 1; flex-shrink: 1; min-height: 0; }
+.body-box > .body { flex-grow: 1; }
+.to-end { position: absolute; bottom: 12px; left: 50%; translate: -50% 0; flex-direction: row; align-items: center; height: 32px; padding: 0 10px 0 8px; border-radius: 16px; border-width: 1px; border-color: var(--unity-colors-default-border, #232323); background-color: var(--unity-colors-toolbar-background, #3c3c3c); cursor: link; }
+.to-end:hover { background-color: var(--unity-colors-button-background-hover, #676767); }
+.to-end-arrow { margin-left: 4px; font-size: 14px; color: var(--unity-colors-label-text, #a0a0a0); }
+.to-end-ready { border-color: rgb(217, 119, 87); }
+.to-end-ready > .to-end-arrow { color: rgb(217, 119, 87); }
+
+/* ---- the plan, the model, the effort and the context (dashboard ContextRing) ---- */
+.usage-ring { flex-shrink: 0; margin: 0 4px 0 8px; cursor: link; }
+.usage-panel { position: absolute; width: 330px; padding: 10px 12px 12px 12px; border-radius: 10px; border-width: 1px; border-color: var(--unity-colors-default-border, #232323); background-color: var(--unity-colors-window-background, #383838); }
+.usage-head { flex-direction: row; justify-content: space-between; margin-bottom: 4px; }
+.usage-head > Label { color: var(--unity-colors-label-text, #a0a0a0); font-size: 12px; }
+.claude-root .usage-link { color: var(--unity-colors-default-text, #d2d2d2); -unity-font-style: bold; cursor: link; }
+.usage-row { flex-direction: row; justify-content: space-between; margin-top: 4px; }
+.claude-root .usage-dim { color: var(--unity-colors-label-text, #a0a0a0); font-size: 12px; }
+.usage-gauge { height: 4px; margin: 4px 0 6px 0; border-radius: 2px; background-color: rgba(255, 255, 255, 0.1); overflow: hidden; }
+.usage-fill { height: 100%; background-color: var(--unity-colors-highlight-background, #4c7eff); }
+.usage-chips { flex-direction: row; margin-top: 10px; }
+.usage-chip { flex-grow: 1; flex-basis: 0; margin: 0 3px; height: 26px; border-radius: 13px; background-color: rgba(255, 255, 255, 0.06); border-width: 1px; border-color: rgba(0, 0, 0, 0); }
+.usage-chip-on, .usage-chip-on:hover { border-color: var(--unity-colors-highlight-background, #4c7eff); background-color: rgba(76, 126, 255, 0.18); }
+.claude-root .usage-note { color: var(--unity-colors-label-text, #a0a0a0); font-size: 12px; margin-top: 5px; }
+
+/* ---- pinned messages (dashboard .ask-pinned): the bar under the tabs, the mark on a pinned message ---- */
+.pin-bar { flex-direction: row; align-items: center; flex-shrink: 0; margin: 6px 16px 2px 21px; padding: 4px 4px 4px 10px; border-left-width: 3px; border-color: var(--unity-colors-highlight-background, #4c7eff); border-top-right-radius: 8px; border-bottom-right-radius: 8px; background-color: rgba(255, 255, 255, 0.05); }
+.pin-main { flex-grow: 1; flex-shrink: 1; min-width: 0; cursor: link; }
+.claude-root .pin-title { color: var(--unity-colors-highlight-background, #4c7eff); font-size: 11px; -unity-font-style: bold; }
+.claude-root .pin-words { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.q.pinned, .answer.pinned { border-left-width: 3px; border-color: var(--unity-colors-highlight-background, #4c7eff); }
+.answer.pinned { padding-left: 8px; }
+.pin-flash { background-color: rgba(76, 126, 255, 0.18); }
+
+/* the pins' list, in the project list's look */
+.pin-list { width: 320px; }
+.claude-root .pin-list-head { color: var(--unity-colors-label-text, #a0a0a0); font-size: 11px; margin: 2px 8px 4px 8px; }
+.pin-row { align-items: flex-start; }
+.claude-root .pin-who { width: 44px; flex-shrink: 0; font-size: 11px; -unity-font-style: bold; color: var(--unity-colors-highlight-background, #4c7eff); margin-top: 1px; }
+.claude-root .pin-row-words { flex-grow: 1; flex-shrink: 1; min-width: 0; font-size: 12px; white-space: normal; max-height: 48px; overflow: hidden; }
+.pin-unpin { width: 20px; height: 20px; padding: 0; margin: 0 0 0 4px; border-radius: 10px; border-width: 0; background-color: rgba(0, 0, 0, 0); color: var(--unity-colors-label-text, #a0a0a0); flex-shrink: 0; }
+.pin-unpin:hover { background-color: rgba(255, 255, 255, 0.12); }
+
+/* ---- clearer layers ("it all looks the same"), in the box's own language: near black for what floats or
+   frames, the editor's grey for the page, blue for what is chosen, orange for Claude ----
+   frame: the top bar and the tab strip, one dark block; the open tab cuts into it in the page's grey */
+.top-bar { background-color: rgb(28, 28, 28); border-bottom-width: 0; }
+.head { background-color: rgb(28, 28, 28); border-bottom-width: 0; }
+.ctab { color: rgb(140, 140, 140); }
+.ctab:hover { background-color: rgba(255, 255, 255, 0.07); }
+.proj-chip { background-color: rgba(255, 255, 255, 0.08); }
+/* what floats over the chat: near black, a clear edge */
+.pin-bar { background-color: rgb(34, 34, 34); border-top-width: 1px; border-right-width: 1px; border-bottom-width: 1px; border-top-color: rgba(255, 255, 255, 0.1); border-right-color: rgba(255, 255, 255, 0.1); border-bottom-color: rgba(255, 255, 255, 0.1); margin-top: 8px; }
+.to-end { background-color: rgb(34, 34, 34); border-color: rgba(255, 255, 255, 0.25); }
+.to-end-arrow { color: rgb(230, 230, 230); }
+.proj-list, .usage-panel { background-color: rgb(34, 34, 34); border-color: rgba(255, 255, 255, 0.16); }
+.proj-on { background-color: rgba(76, 126, 255, 0.18); }
+/* a picture in the chat sits in a black frame: a screenshot of this window is never taken for the window */
+.pic-ready { background-color: rgb(14, 14, 14); padding: 4px; border-width: 1px; border-color: rgba(255, 255, 255, 0.12); border-radius: 8px; }
+
+/* a file on its way up, in the box until it has its address */
+.file-going { height: 32px; color: var(--unity-colors-label-text, #a0a0a0); -unity-font-style: italic; }
+.pic-chip > .file-chip { margin: 0 10px 0 0; padding-right: 16px; } /* the remove cross sits on its corner, not on its size */
+
+/* a closed tab narrows to nothing while the one beside it is already open (Chrome) */
+.ctab { transition-property: flex-basis, max-width, min-width, opacity, padding-left, padding-right; transition-duration: 0.18s; transition-timing-function: ease-out; }
+.ctab-closing { flex-basis: 0; max-width: 0; min-width: 0; opacity: 0; padding-left: 0; padding-right: 0; }
+/* the copy that follows the pointer while a tab is dragged: opaque, over the row */
+.ctab-ghost { position: absolute; background-color: var(--unity-colors-window-background, #383838); transition-duration: 0s; }
+
+/* setting the project up for Claude: the button and its note, under the empty chat's hint or at the end of a proposal */
+.setup-card { align-items: center; margin: 14px 16px 6px 21px; }
+.setup-note { color: rgb(140, 140, 140); -unity-text-align: middle-center; font-size: 11px; margin-top: 8px; }
+/* Unity's tools the setup adds (ProjectTools): a line each, a tick once there, as the connect page's steps */
+.setup-tools { width: 100%; max-width: 420px; margin-top: 8px; padding: 6px 10px; border-radius: 10px; background-color: rgba(255, 255, 255, 0.04); }
+.setup-tool { flex-direction: row; align-items: flex-start; padding: 4px 0; }
+.claude-root .setup-tool-mark { width: 16px; -unity-text-align: upper-center; -unity-font-style: bold; color: var(--unity-colors-label-text, #a0a0a0); }
+.claude-root .setup-tool-off { color: rgb(220, 150, 80); }
+.setup-tool-text { flex-grow: 1; flex-shrink: 1; margin-left: 4px; }
+.setup-tool-head { flex-direction: row; align-items: center; }
+.claude-root .setup-tool-title { -unity-font-style: bold; font-size: 12px; flex-grow: 1; }
+.claude-root .setup-tool-state { color: var(--unity-colors-label-text, #a0a0a0); font-size: 11px; }
+.claude-root .setup-tool-note { color: var(--unity-colors-label-text, #a0a0a0); font-size: 11px; white-space: normal; }
+
+/* a video or a GIF with a still of itself: the still on top, its kind on it, the name and size under it */
+/* a still on top, then the name and the size each on its line: a wrapped row grew past the chip's edge
+   (a long name was offset) */
+.file-chip-thumb { flex-direction: column; align-items: flex-start; max-width: 150px; padding: 6px; }
+.file-chip-thumb > .file-name { max-width: 100%; }
+.file-chip-thumb > .file-size { margin-left: 0; }
+.file-chip-thumb > .file-icon { display: none; }
+.file-still { width: 100%; margin-bottom: 4px; align-items: flex-start; }
+.file-thumb { border-radius: 6px; }
+.file-kind { position: absolute; left: 6px; bottom: 6px; padding: 1px 6px; border-radius: 6px; background-color: rgba(0, 0, 0, 0.65); color: #ffffff; font-size: 10px; -unity-font-style: bold; }
+
+/* the connect page: three steps a beginner follows by clicking */
+.signin-scroll { flex-grow: 1; }
+.signin-scroll .signin { padding: 24px 18px; }
+.step { width: 100%; max-width: 420px; margin-top: 14px; padding: 10px 12px; border-radius: 10px; background-color: rgba(255, 255, 255, 0.04); }
+.step-head { flex-direction: row; align-items: center; }
+.step-number { width: 20px; height: 20px; border-radius: 10px; margin-right: 8px; -unity-text-align: middle-center; -unity-font-style: bold; font-size: 11px; background-color: rgba(255, 255, 255, 0.12); }
+.claude-root .step-title { -unity-font-style: bold; flex-grow: 1; }
+.claude-root .step-state { color: var(--unity-colors-label-text, #a0a0a0); font-size: 11px; white-space: normal; }
+.claude-root .step-done { color: rgb(79, 209, 139); }
+.claude-root .step-sub { color: var(--unity-colors-label-text, #a0a0a0); margin-top: 8px; }
+.step-row { flex-direction: row; flex-wrap: wrap; align-items: center; margin-top: 6px; }
+.claude-root .step-link { color: rgb(122, 170, 255); margin: 0 10px 0 4px; cursor: link; }
+.step-link:hover { -unity-font-style: bold; }
+.key-field { flex-grow: 1; min-width: 140px; }
+.owner-box { width: 100%; max-width: 420px; margin-top: 18px; padding-top: 12px; border-top-width: 1px; border-color: rgba(255, 255, 255, 0.1); align-items: center; }
+
+/* what Claude knows and can do here: the panel of the top bar's button */
+.knows-panel { position: absolute; width: 340px; max-height: 80%; padding: 10px 12px 12px 12px; border-radius: 10px; border-width: 1px; border-color: rgba(255, 255, 255, 0.16); background-color: rgb(34, 34, 34); }
+.claude-root .knows-section { color: var(--unity-colors-label-text, #a0a0a0); font-size: 11px; -unity-font-style: bold; margin: 10px 0 3px 0; }
+.knows-row { flex-direction: row; align-items: center; padding: 3px 4px; border-radius: 6px; }
+.knows-row.knows-click { cursor: link; }
+.knows-row.knows-click:hover { background-color: rgba(255, 255, 255, 0.06); }
+.knows-dot { width: 7px; height: 7px; border-radius: 4px; margin-right: 8px; flex-shrink: 0; background-color: rgb(110, 110, 110); }
+.knows-dot.knows-on { background-color: rgb(79, 209, 139); }
+.knows-text { flex-grow: 1; flex-shrink: 1; }
+.claude-root .knows-name { white-space: normal; }
+.claude-root .knows-about { color: var(--unity-colors-label-text, #a0a0a0); font-size: 11px; white-space: normal; }
+.claude-root .knows-help { margin-top: 10px; }
+
+/* the pictures and videos an answer names, under it: a still each, a click opens it big */
+.file-previews { flex-direction: row; flex-wrap: wrap; margin-top: 8px; }
+.file-preview { margin: 0 8px 8px 0; border-radius: 8px; overflow: hidden; background-color: rgba(0, 0, 0, 0.35); cursor: link; border-width: 1px; border-color: rgba(255, 255, 255, 0.1); }
+.file-preview:hover { border-color: rgba(217, 119, 87, 0.9); }
+.file-preview-still { height: 120px; min-width: 160px; align-items: center; justify-content: center; }
+.file-preview-play { position: absolute; width: 40px; height: 40px; border-radius: 20px; background-color: rgba(0, 0, 0, 0.55); color: #ffffff; font-size: 18px; -unity-text-align: middle-center; }
+.claude-root .file-preview-name { font-size: 11px; color: var(--unity-colors-label-text, #a0a0a0); padding: 4px 8px; max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* files dragged over the chat: where they go */
+.drop-zone { position: absolute; left: 6px; top: 6px; right: 6px; bottom: 6px; border-width: 2px; border-radius: 12px; border-color: rgb(79, 209, 139); background-color: rgba(79, 209, 139, 0.12); align-items: center; justify-content: center; }
+.claude-root .drop-zone-text { color: rgb(120, 230, 165); font-size: 15px; -unity-font-style: bold; padding: 8px 16px; border-radius: 8px; background-color: rgba(0, 0, 0, 0.55); }
+.knows-tiles { flex-direction: row; flex-wrap: wrap; margin: 2px -3px 0 -3px; }
+.knows-tile { flex-direction: row; align-items: center; width: 47%; margin: 3px; padding: 6px 8px; border-radius: 8px; background-color: rgba(255, 255, 255, 0.06); border-width: 1px; border-color: rgba(255, 255, 255, 0.08); }
+.knows-tile.knows-click { cursor: link; }
+.claude-root .knows-tile-name { flex-shrink: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.knows-chips { flex-direction: row; flex-wrap: wrap; margin-top: 2px; }
+.claude-root .knows-chip { margin: 2px 4px 2px 0; padding: 2px 8px; border-radius: 10px; font-size: 11px; background-color: rgba(255, 255, 255, 0.07); cursor: link; }
+.knows-chip:hover { background-color: rgba(255, 255, 255, 0.14); }
+
+/* Click to talk (ClaudeTalk.cs): grey like its neighbours while off, red only while it listens (as in the dashboard's
+   chat), with the voice's dots and a stop square; "..." while the last words are written */
+.talk { flex-direction: row; align-items: center; justify-content: center; }
+.talk-icon { width: 16px; height: 16px; color: var(--unity-colors-label-text, #a0a0a0); }
+.talk:hover .talk-icon { color: var(--unity-colors-default-text, #d2d2d2); }
+/* wider than tall while it listens: a radius of half the height keeps it a pill (999px, the round button's, is shrunk per axis
+   once the button widens, and the pill turned into an oval) */
+.talk-on, .record-on { width: auto; padding: 0 9px 0 8px; border-radius: 13px; background-color: rgba(255, 107, 107, 0.18); }
+.talk-on:hover, .record-on:hover { background-color: rgba(255, 107, 107, 0.28); }
+.talk-dots { flex-direction: row; align-items: center; height: 18px; }
+.talk-dot { width: 2px; height: 3px; margin: 0 1px; border-radius: 1px; background-color: rgb(255, 107, 107); }
+.talk-stop { width: 8px; height: 8px; margin-left: 6px; border-radius: 2px; background-color: rgb(255, 107, 107); }
+.talk-writing { color: rgb(255, 107, 107); font-size: 13px; margin: 0; padding: 0 4px; -unity-text-align: middle-center; }
+.talk-notice { flex-direction: row; align-items: flex-start; margin: 0 10px 6px; padding: 6px 4px 6px 10px; border-radius: 8px; background-color: rgba(255, 107, 107, 0.12); border-width: 1px; border-color: rgba(255, 107, 107, 0.35); }
+.talk-notice-text { flex-grow: 1; flex-shrink: 1; white-space: normal; font-size: 11px; color: var(--unity-colors-default-text, #d2d2d2); margin: 0; padding: 0; }
+/* the notice's own button, when the problem has a fix (the microphone: open Unity again): the file chip's look */
+.talk-notice-action { margin: 0 0 0 8px; padding: 3px 9px; border-radius: 10px; border-width: 0; font-size: 11px; background-color: var(--unity-colors-button-background, #585858); color: var(--unity-colors-default-text, #d2d2d2); flex-shrink: 0; align-self: center; }
+.talk-notice-action:hover { background-color: var(--unity-colors-button-background-hover, #676767); }
+.talk-notice-close { width: 20px; height: 20px; margin: 0 0 0 6px; padding: 0; border-width: 0; border-radius: 10px; background-color: rgba(0, 0, 0, 0); color: var(--unity-colors-label-text, #a0a0a0); font-size: 14px; }
+.talk-notice-close:hover { background-color: rgba(255, 255, 255, 0.1); }
+.talk-again { width: 18px; height: 18px; margin: 0 2px; padding: 0; border-width: 0; border-radius: 9px; background-color: rgba(255, 107, 107, 0.25); color: rgb(255, 107, 107); font-size: 11px; -unity-font-style: bold; align-self: center; }
+
+/* Record a clip (ClaudeChatWindow.Record.cs): a small grey dot by the drawing's button, the talk's red pill with the seconds
+   while it films */
+.record { font-size: 11px; }
+.record:hover { color: rgb(255, 107, 107); }
+.record-on { color: rgb(255, 107, 107); font-size: 12px; -unity-font-style: bold; }

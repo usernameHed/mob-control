@@ -1,7 +1,7 @@
 # BRIEF: Voodoo, "Playable Ads Chapter - Technical Case Study"
 
 Summary of the Google Doc Voodoo sent (the doc and its JSON copy stay local in `_Claude/brief/`, git-ignored).
-Received 2026-12-04. **7 days from the agreed start** (due about 2026-12-11; confirm the exact start with Ugo).
+Received and started 2026-12-04 (Ugo). **Due 2026-12-11** (7 days).
 Answers go to the Talent Acquisition Manager. Clarification questions are allowed during the 7 days.
 
 The role: "Playable chapter" lead: ideate and handle production, organise team processes and production, coach

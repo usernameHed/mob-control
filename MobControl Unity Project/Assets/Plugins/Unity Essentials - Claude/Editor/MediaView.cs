@@ -1,0 +1,877 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.UIElements;
+using UnityEngine.Video;
+
+namespace UnityEssentials.Claude
+{
+    /// <summary>
+    /// A picture or a video of the chat shown big inside the window, as the dashboard's PicsView: previewed in
+    /// Unity first, the browser only for links and artifacts. Left and right go through every picture and video of
+    /// the chat, Escape or a click beside it closes it, ↗ opens it in the browser. The wheel zooms where the mouse is, a drag
+    /// moves the zoomed picture, a double-click zooms in or back.
+    /// </summary>
+    public class MediaView : VisualElement
+    {
+        /// <summary>The class every previewable element of the chat carries, its address in userData</summary>
+        public const string MediaClass = "media";
+        public const string VideoClass = "media-video";
+
+        private readonly List<VisualElement> _items;
+        private readonly Image _image = new Image { scaleMode = ScaleMode.ScaleToFit, pickingMode = PickingMode.Ignore };
+        private readonly Label _count = new Label(), _wait = new Label("Loading...");
+        private readonly MediaIcon _play = new MediaIcon(MediaIcon.Shape.Pause), _sound = new MediaIcon(MediaIcon.Shape.Sound);
+        private static bool s_muted; // the sound button's choice, kept for the next video
+        private static float s_volume = 1f;
+        private VideoSound _soundtrack; // the sound on a Mac, played beside the picture (the VideoPlayer plays none in edit mode)
+        private string _soundFor;
+        private readonly SeekBar _volume = new SeekBar(Color.white) { tooltip = "Volume" };
+        private readonly MediaStrip _strip;
+        private readonly ScrollView _note = new ScrollView(); // a drawing's note (DrawingChip), under its picture
+        private readonly VisualElement _seekRow = new VisualElement(); // a video's time bar, under it
+        private readonly SeekBar _seek = new SeekBar(new Color(1f, 0f, 0.2f));
+        private readonly Label _time = new Label(), _length = new Label();
+        private double _seekedAt = -1; // when the person last moved the bar: the playing time does not pull it back meanwhile
+        private int _redraw;           // frames still to draw after a seek while paused
+        private int _at;
+        private VideoPlayer _video;
+        private RenderTexture _frames;
+        private const float MAX_ZOOM = 8f;
+        private float _zoom = 1f;
+        private Vector2 _pan;          // the picture's shift from its centred place, in this view's points
+        private bool _panning, _panned;
+        private Vector2 _panFrom;
+
+        /// <summary>Opens the element clicked among its group: every picture and video of the chat, or every one waiting
+        /// in the box to be sent (to go through what Enter will send)</summary>
+        public static void Open(VisualElement clicked)
+        {
+            VisualElement root = clicked, group = null;
+            while (root.hierarchy.parent != null && !root.ClassListContains("claude-root"))
+            {
+                if (group == null && (root.ClassListContains("body") || root.ClassListContains("pics")))
+                {
+                    group = root;
+                }
+                root = root.hierarchy.parent;
+            }
+            List<VisualElement> items = group != null ? group.Query(className: MediaClass).ToList() : new List<VisualElement> { clicked };
+            MediaView view = new MediaView(items, Math.Max(0, items.IndexOf(clicked)));
+            root.Add(view);
+            view.Focus();
+        }
+
+        /// <summary>A picture or a video of this computer, named in an answer, opened in the viewer over the chat</summary>
+        public static void OpenFile(VisualElement from, string path)
+        {
+            VisualElement root = from;
+            while (root.hierarchy.parent != null && !root.ClassListContains("claude-root"))
+            {
+                root = root.hierarchy.parent;
+            }
+            VisualElement item = new VisualElement { userData = path };
+            item.AddToClassList(MediaClass);
+            if (MarkdownView.IsVideo(path))
+            {
+                item.AddToClassList(VideoClass);
+            }
+            MediaView view = new MediaView(new List<VisualElement> { item }, 0);
+            root.Add(view);
+            view.Focus();
+        }
+
+        private MediaView(List<VisualElement> items, int at)
+        {
+            _items = items;
+            AddToClassList("mv");
+            focusable = true;
+            style.overflow = Overflow.Hidden; // a zoomed picture stays inside the view
+            _image.AddToClassList("mv-image");
+            Add(_image);
+            _wait.AddToClassList("mv-wait");
+            Add(_wait);
+            _note.AddToClassList("mv-note");
+            Add(_note);
+            // a video's own bar at the bottom, as the dashboard's player (the familiar red video-site look): play, time,
+            // the red bar to move in it, length, sound
+            _seekRow.AddToClassList("mv-seek-row");
+            _play.tooltip = "Play or pause (Space)";
+            _play.RegisterCallback<ClickEvent>(_ => TogglePlay());
+            _seekRow.Add(_play);
+            _time.AddToClassList("mv-time");
+            _seekRow.Add(_time);
+            _seek.AddToClassList("mv-seek");
+            _seek.Moved += Seek;
+            _seekRow.Add(_seek);
+            _length.AddToClassList("mv-time");
+            _seekRow.Add(_length);
+            _sound.tooltip = "Sound on or off";
+            _sound.RegisterCallback<ClickEvent>(_ => ToggleSound());
+            _sound.Set(s_muted ? MediaIcon.Shape.Muted : MediaIcon.Shape.Sound);
+            _seekRow.Add(_sound);
+            _volume.AddToClassList("mv-volume");
+            _volume.SetValueWithoutNotify(s_volume);
+            _volume.Moved += v =>
+            {
+                s_volume = v;
+                if (s_muted && v > 0f)
+                {
+                    ToggleSound(); // moving the volume up turns the sound back on
+                }
+                ApplySound();
+            };
+            _seekRow.Add(_volume);
+            Add(_seekRow);
+
+            VisualElement bar = new VisualElement();
+            bar.AddToClassList("mv-bar");
+            _count.AddToClassList("mv-count");
+            bar.Add(_count);
+            bar.Add(new VisualElement { style = { flexGrow = 1 } });
+            BarButton(bar, "↗", DashboardClient.LocalPath(Src) != null ? "Open it" : "Open it in the browser", () => DashboardClient.OpenSent(Src));
+            BarButton(bar, "×", "Close (Escape)", Close);
+            Add(bar);
+            if (items.Count > 1)
+            {
+                SideButton("‹", "mv-prev", () => Step(-1));
+                SideButton("›", "mv-next", () => Step(1));
+                _strip = new MediaStrip(items, Show);
+                Add(_strip);
+                AddToClassList("mv-with-strip");
+            }
+
+            // a click beside the picture closes it; on it, a video plays or pauses and a double-click zooms a picture in or
+            // back; the end of a drag is not a click
+            RegisterCallback<ClickEvent>(e =>
+            {
+                if (e.target != this)
+                {
+                    return;
+                }
+                if (_panned)
+                {
+                    _panned = false;
+                    return;
+                }
+                if (!_image.worldBound.Contains(e.position))
+                {
+                    Close();
+                }
+                else if (_video != null)
+                {
+                    TogglePlay();
+                }
+                else if (e.clickCount == 2)
+                {
+                    ZoomAt(this.WorldToLocal(e.position), _zoom > 1f ? 1f : 2.5f);
+                }
+            });
+            RegisterCallback<WheelEvent>(e =>
+            {
+                ZoomAt(this.WorldToLocal(e.mousePosition), _zoom * Mathf.Exp(-e.delta.y * 0.05f));
+                e.StopPropagation(); // the chat under it does not scroll
+            });
+            RegisterCallback<PointerDownEvent>(e =>
+            {
+                if (e.button != 0 || _zoom <= 1f || e.target != this || !_image.worldBound.Contains(e.position))
+                {
+                    return;
+                }
+                _panning = true;
+                _panned = false;
+                _panFrom = e.position;
+                this.CapturePointer(e.pointerId);
+            });
+            RegisterCallback<PointerMoveEvent>(e =>
+            {
+                if (!_panning)
+                {
+                    return;
+                }
+                Vector2 delta = (Vector2)e.position - _panFrom;
+                _panFrom = e.position;
+                _panned |= delta.sqrMagnitude > 0f;
+                _pan += delta;
+                ApplyZoom();
+            });
+            RegisterCallback<PointerUpEvent>(e =>
+            {
+                if (_panning)
+                {
+                    _panning = false;
+                    this.ReleasePointer(e.pointerId);
+                }
+            });
+            RegisterCallback<KeyDownEvent>(e =>
+            {
+                if (e.keyCode == KeyCode.Escape)
+                {
+                    Close();
+                }
+                // on a video the arrows move 5 s in it, as YouTube's; the ‹ › buttons still go to the next one
+                else if (e.keyCode == KeyCode.LeftArrow)
+                {
+                    if (!SkipBy(-5))
+                    {
+                        Step(-1);
+                    }
+                }
+                else if (e.keyCode == KeyCode.RightArrow)
+                {
+                    if (!SkipBy(5))
+                    {
+                        Step(1);
+                    }
+                }
+                else if (e.keyCode == KeyCode.Space)
+                {
+                    TogglePlay();
+                }
+                else
+                {
+                    return;
+                }
+                e.StopPropagation();
+            }, TrickleDown.TrickleDown);
+            RegisterCallback<DetachFromPanelEvent>(_ => StopVideo());
+            Show(at);
+        }
+
+        private string Src { get { return (_items[_at].userData as string ?? ""); } }
+
+        private Button BarButton(VisualElement bar, string text, string tip, Action click)
+        {
+            Button b = new Button(click) { text = text, tooltip = tip };
+            b.AddToClassList("mv-button");
+            bar.Add(b);
+            return (b);
+        }
+
+        private void SideButton(string text, string cls, Action click)
+        {
+            Button b = new Button(click) { text = text };
+            b.AddToClassList("mv-side");
+            b.AddToClassList(cls);
+            Add(b);
+        }
+
+        private void Step(int by)
+        {
+            if (_items.Count > 1)
+            {
+                Show((_at + by + _items.Count) % _items.Count);
+            }
+        }
+
+        /// <summary>Zoomed to <paramref name="zoom"/>, the point under <paramref name="at"/> (in this view) staying where it is</summary>
+        private void ZoomAt(Vector2 at, float zoom)
+        {
+            zoom = Mathf.Clamp(zoom, 1f, MAX_ZOOM);
+            Vector2 centre = _image.layout.center;
+            // the picture point under the mouse is centre + pan + zoom * (q - centre): keep it there with the new zoom
+            Vector2 fromCentre = at - centre;
+            _pan = fromCentre - (zoom / _zoom) * (fromCentre - _pan);
+            _zoom = zoom;
+            ApplyZoom();
+        }
+
+        private void ApplyZoom()
+        {
+            if (_zoom <= 1f)
+            {
+                _zoom = 1f;
+                _pan = Vector2.zero;
+            }
+            // never pushed further than its own edges: some of it always fills the view
+            Vector2 slack = _image.layout.size * (_zoom - 1f) * 0.5f;
+            _pan = new Vector2(Mathf.Clamp(_pan.x, -slack.x, slack.x), Mathf.Clamp(_pan.y, -slack.y, slack.y));
+            _image.style.scale = new Scale(new Vector3(_zoom, _zoom, 1f));
+            _image.style.translate = new Translate(_pan.x, _pan.y);
+        }
+
+        private void Show(int at)
+        {
+            StopVideo();
+            _zoom = 1f; // each picture opens whole
+            ApplyZoom();
+            _at = at;
+            _image.image = null;
+            _wait.text = "Loading...";
+            _wait.style.display = DisplayStyle.Flex;
+            _count.text = _items.Count > 1 ? $"{at + 1} / {_items.Count}" : "";
+            _strip?.Select(at);
+            ShowNote(DrawingChip.NoteOf(Src));
+            bool video = _items[at].ClassListContains(VideoClass);
+            EnableInClassList("mv-with-video", video);
+            _seek.SetValueWithoutNotify(0f);
+            _time.text = _length.text = "";
+            string src = Src;
+            if (video)
+            {
+                PlayVideo(src);
+            }
+            else
+            {
+                Pictures.Load(src, tex =>
+                {
+                    if (Src != src)
+                    {
+                        return; // moved on meanwhile
+                    }
+                    _image.image = tex;
+                    _wait.style.display = DisplayStyle.None;
+                    Pictures.Animate(_image, src);
+                }, () =>
+                {
+                    if (Src == src)
+                    {
+                        _wait.text = "Not available offline";
+                    }
+                }, this);
+            }
+            // the ones before and after fetched already, so the next arrow shows its picture at once
+            foreach (int near in new[] { at - 1, at + 1 })
+            {
+                if (near >= 0 && near < _items.Count && !_items[near].ClassListContains(VideoClass))
+                {
+                    Pictures.Load(_items[near].userData as string ?? "", _ => { }, () => { });
+                }
+            }
+        }
+
+        /// <summary>A drawing shows what was read from it under the picture; any other picture takes the whole view</summary>
+        private void ShowNote(string note)
+        {
+            EnableInClassList("mv-with-note", note != null);
+            _note.Clear();
+            if (note == null)
+            {
+                return;
+            }
+            string src = Src;
+            DrawingChip.Load(note, text =>
+            {
+                if (Src == src)
+                {
+                    _note.Clear();
+                    _note.Add(MarkdownView.Render(text));
+                }
+            });
+        }
+
+        // ---- Video: a VideoPlayer on a hidden object, its frames drawn in the Image ----
+
+        private async void PlayVideo(string src)
+        {
+            string path;
+            try
+            {
+                path = await MediaFiles.Local(src);
+                // a file already on this computer comes back at once, while the viewer is still being built: wait until it is
+                // on screen, else it gave up ("Loading..." forever)
+                await System.Threading.Tasks.Task.Yield();
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning($"Claude: the video {src} could not be read: {e.GetBaseException().Message}");
+                if (Src == src)
+                {
+                    _wait.text = "Not available offline";
+                }
+                return;
+            }
+            if (Src != src || panel == null)
+            {
+                return;
+            }
+            GameObject host = new GameObject("Claude video preview") { hideFlags = HideFlags.HideAndDontSave };
+            _video = host.AddComponent<VideoPlayer>();
+            _video.playOnAwake = false;
+            _video.isLooping = true;
+            _video.source = VideoSource.Url;
+            _video.url = path;
+            // the frames read from the player (APIOnly): drawing into a render texture made only once prepared left the
+            // player never prepared in edit mode
+            _video.renderMode = VideoRenderMode.APIOnly;
+            // its sound straight to the speakers; the track turned on by hand, a URL's player plays none otherwise
+            _video.audioOutputMode = VideoSound.Supported ? VideoAudioOutputMode.None : VideoAudioOutputMode.Direct;
+            if (!VideoSound.Supported)
+            {
+                _video.controlledAudioTrackCount = 1;
+                _video.EnableAudioTrack(0, true);
+            }
+            ApplySound();
+            OpenSoundtrack(path);
+            _video.loopPointReached += p =>
+            {
+                if (p == _video)
+                {
+                    _soundtrack?.Play(0); // round again from the start
+                }
+            };
+            _video.prepareCompleted += p =>
+            {
+                if (p != _video)
+                {
+                    return;
+                }
+                _image.image = p.texture;
+                _wait.style.display = DisplayStyle.None;
+                _soundtrack?.Play(p.time);
+                if (!VideoSound.Supported && EditorUtility.audioMasterMute)
+                {
+                    // the Game view's Mute Audio silences every sound of the editor, this one too: shown muted, the sound
+                    // button turns it off (else the video seems to have no sound at all)
+                    _sound.Set(MediaIcon.Shape.Muted);
+                    _sound.tooltip = "Unity's audio is muted (Game view > Mute Audio): click to turn the sound on";
+                }
+                p.Play();
+            };
+            _video.errorReceived += (p, message) =>
+            {
+                if (p == _video)
+                {
+                    _wait.text = "This video does not play here: ↗ opens it";
+                }
+            };
+            _video.Prepare();
+            EditorApplication.update -= Tick;
+            EditorApplication.update += Tick;
+        }
+
+        // outside Play mode the player only advances when the editor runs its player loop
+        private void Tick()
+        {
+            if (_video == null)
+            {
+                EditorApplication.update -= Tick;
+                return;
+            }
+            // preparing too: outside Play mode, Prepare() never finished without the player loop ("Loading..."
+            // forever)
+            if (_video.isPlaying || !_video.isPrepared || _redraw > 0)
+            {
+                _redraw--;
+                EditorApplication.QueuePlayerLoopUpdate();
+                if (_video.texture != null && _image.image != _video.texture)
+                {
+                    _image.image = _video.texture;
+                    _wait.style.display = DisplayStyle.None; // its frames are coming: whatever said "Loading..." is past
+                }
+                _image.MarkDirtyRepaint();
+                ShowTime();
+            }
+        }
+
+        /// <summary>The bar and "0:12 / 1:10" follow the video, except just after the person moved the bar</summary>
+        private void ShowTime()
+        {
+            double length = _video.length;
+            if (!_video.isPrepared || length <= 0)
+            {
+                return;
+            }
+            if (EditorApplication.timeSinceStartup - _seekedAt > 0.4)
+            {
+                _seek.SetValueWithoutNotify((float)(_video.time / length));
+            }
+            _time.text = Clock(_video.time);
+            _length.text = Clock(length);
+        }
+
+        private static string Clock(double seconds)
+        {
+            int s = Mathf.Max(0, (int)seconds);
+            return ($"{s / 60}:{s % 60:00}");
+        }
+
+        /// <summary>The bar moved by the person: the video jumps there, and shows that frame even when paused</summary>
+        private void Seek(float at)
+        {
+            if (_video == null || !_video.isPrepared || _video.length <= 0)
+            {
+                return;
+            }
+            _seekedAt = EditorApplication.timeSinceStartup;
+            _video.time = at * _video.length;
+            if (_video.isPlaying)
+            {
+                _soundtrack?.Play(_video.time);
+            }
+            else
+            {
+                _soundtrack?.Seek(_video.time);
+            }
+            _redraw = 10;
+            _time.text = Clock(_video.time);
+        }
+
+        /// <summary>A video shown: <paramref name="seconds"/> later or earlier in it; false for a picture</summary>
+        private bool SkipBy(double seconds)
+        {
+            if (_video == null)
+            {
+                return (false);
+            }
+            if (_video.isPrepared && _video.length > 0)
+            {
+                double at = Math.Max(0, Math.Min(_video.length - 0.1, _video.time + seconds));
+                _seek.SetValueWithoutNotify((float)(at / _video.length));
+                Seek((float)(at / _video.length));
+            }
+            return (true);
+        }
+
+                private void TogglePlay()
+        {
+            if (_video == null || !_video.isPrepared)
+            {
+                return;
+            }
+            if (_video.isPlaying)
+            {
+                _video.Pause();
+                _soundtrack?.Pause();
+            }
+            else
+            {
+                _video.Play();
+                _soundtrack?.Play(_video.time);
+            }
+            _play.Set(_video.isPlaying ? MediaIcon.Shape.Pause : MediaIcon.Shape.Play);
+            _redraw = 2;
+        }
+
+        private void ToggleSound()
+        {
+            if (!VideoSound.Supported && EditorUtility.audioMasterMute)
+            {
+                EditorUtility.audioMasterMute = false; // the editor's own mute was what kept it silent
+                s_muted = false;
+            }
+            else
+            {
+                s_muted = !s_muted;
+            }
+            _sound.Set(s_muted ? MediaIcon.Shape.Muted : MediaIcon.Shape.Sound);
+            _sound.tooltip = "Sound on or off";
+            ApplySound();
+        }
+
+        private void ApplySound()
+        {
+            _soundtrack?.Volume(s_muted ? 0f : s_volume);
+            if (_video == null)
+            {
+                return;
+            }
+            _video.SetDirectAudioMute(0, s_muted);
+            _video.SetDirectAudioVolume(0, s_volume);
+        }
+
+        /// <summary>The soundtrack's player started beside the picture, then set where the picture is</summary>
+        private async void OpenSoundtrack(string path)
+        {
+            _soundFor = path;
+            VideoSound sound = await VideoSound.Open(path);
+            if (sound == null)
+            {
+                return;
+            }
+            if (_video == null || _soundFor != path)
+            {
+                sound.Dispose(); // the viewer moved on meanwhile
+                return;
+            }
+            _soundtrack = sound;
+            ApplySound();
+            if (_video.isPlaying)
+            {
+                _soundtrack.Play(_video.time);
+            }
+            else
+            {
+                _soundtrack.Seek(_video.time);
+            }
+        }
+
+        private void StopVideo()
+        {
+            EditorApplication.update -= Tick;
+            _soundtrack?.Dispose();
+            _soundtrack = null;
+            _soundFor = null;
+            if (_video != null)
+            {
+                UnityEngine.Object.DestroyImmediate(_video.gameObject);
+            }
+            _video = null;
+            if (_frames != null)
+            {
+                _frames.Release();
+                UnityEngine.Object.DestroyImmediate(_frames);
+            }
+            _frames = null;
+            _play.Set(MediaIcon.Shape.Pause);
+        }
+
+        private void Close()
+        {
+            StopVideo();
+            RemoveFromHierarchy();
+        }
+
+    }
+
+    /// <summary>A thin bar with a round knob, drawn (Unity's slider does not take the YouTube look without its parts
+    /// drifting apart): the played part in its colour, a click or a drag anywhere on it moves to that point</summary>
+    public class SeekBar : VisualElement
+    {
+        private readonly Color _color;
+        private float _value;
+        private bool _dragging;
+        public event Action<float> Moved;
+
+        public SeekBar(Color color)
+        {
+            _color = color;
+            AddToClassList("mv-bar-line");
+            generateVisualContent += Draw;
+            RegisterCallback<PointerDownEvent>(e =>
+            {
+                _dragging = true;
+                this.CapturePointer(e.pointerId);
+                MoveTo(e.localPosition.x);
+                e.StopPropagation();
+            });
+            RegisterCallback<PointerMoveEvent>(e =>
+            {
+                if (_dragging)
+                {
+                    MoveTo(e.localPosition.x);
+                }
+            });
+            RegisterCallback<PointerUpEvent>(e =>
+            {
+                _dragging = false;
+                this.ReleasePointer(e.pointerId);
+                e.StopPropagation();
+            });
+            RegisterCallback<ClickEvent>(e => e.StopPropagation()); // a click on the bar is not a click on the video
+        }
+
+        public void SetValueWithoutNotify(float value)
+        {
+            value = Mathf.Clamp01(value);
+            if (!Mathf.Approximately(value, _value))
+            {
+                _value = value;
+                MarkDirtyRepaint();
+            }
+        }
+
+        private void MoveTo(float x)
+        {
+            float r = Knob;
+            SetValueWithoutNotify((x - r) / Mathf.Max(1f, contentRect.width - 2f * r));
+            Moved?.Invoke(_value);
+        }
+
+        private float Knob { get { return (6f); } }
+
+        private void Draw(MeshGenerationContext ctx)
+        {
+            Rect r = contentRect;
+            float y = r.center.y, left = Knob, right = r.width - Knob, at = Mathf.Lerp(left, right, _value);
+            Painter2D p = ctx.painter2D;
+            p.lineCap = LineCap.Round;
+            p.lineWidth = 3f;
+            p.strokeColor = new Color(1f, 1f, 1f, 0.3f);
+            p.BeginPath();
+            p.MoveTo(new Vector2(left, y));
+            p.LineTo(new Vector2(right, y));
+            p.Stroke();
+            if (at > left)
+            {
+                p.strokeColor = _color;
+                p.BeginPath();
+                p.MoveTo(new Vector2(left, y));
+                p.LineTo(new Vector2(at, y));
+                p.Stroke();
+            }
+            p.fillColor = _color;
+            p.BeginPath();
+            p.Arc(new Vector2(at, y), Knob, 0f, 360f);
+            p.Fill();
+        }
+    }
+
+    /// <summary>A white play, pause or sound icon drawn as shapes (the editor font has no such glyphs), a round hover
+    /// behind it, as the dashboard player's buttons</summary>
+    public class MediaIcon : VisualElement
+    {
+        public enum Shape { Play, Pause, Sound, Muted }
+        private Shape _shape;
+
+        public MediaIcon(Shape shape)
+        {
+            _shape = shape;
+            AddToClassList("mv-icon");
+            generateVisualContent += Draw;
+        }
+
+        public void Set(Shape shape)
+        {
+            if (_shape != shape)
+            {
+                _shape = shape;
+                MarkDirtyRepaint();
+            }
+        }
+
+        private void Draw(MeshGenerationContext ctx)
+        {
+            Painter2D p = ctx.painter2D;
+            Vector2 c = contentRect.center;
+            float s = Mathf.Min(contentRect.width, contentRect.height) * 0.22f;
+            p.fillColor = Color.white;
+            p.strokeColor = Color.white;
+            p.lineWidth = s * 0.28f;
+            p.lineCap = LineCap.Round;
+            switch (_shape)
+            {
+                case Shape.Play:
+                    p.BeginPath();
+                    p.MoveTo(c + new Vector2(-s * 0.75f, -s));
+                    p.LineTo(c + new Vector2(s, 0));
+                    p.LineTo(c + new Vector2(-s * 0.75f, s));
+                    p.ClosePath();
+                    p.Fill();
+                    break;
+                case Shape.Pause:
+                    foreach (float x in new[] { -s * 0.45f, s * 0.45f })
+                    {
+                        p.BeginPath();
+                        p.MoveTo(c + new Vector2(x, -s * 0.9f));
+                        p.LineTo(c + new Vector2(x, s * 0.9f));
+                        p.Stroke();
+                    }
+                    break;
+                default:
+                    p.BeginPath(); // the speaker
+                    p.MoveTo(c + new Vector2(-s, -s * 0.35f));
+                    p.LineTo(c + new Vector2(-s * 0.5f, -s * 0.35f));
+                    p.LineTo(c + new Vector2(0, -s * 0.85f));
+                    p.LineTo(c + new Vector2(0, s * 0.85f));
+                    p.LineTo(c + new Vector2(-s * 0.5f, s * 0.35f));
+                    p.LineTo(c + new Vector2(-s, s * 0.35f));
+                    p.ClosePath();
+                    p.Fill();
+                    p.BeginPath();
+                    if (_shape == Shape.Sound)
+                    {
+                        p.Arc(c + new Vector2(s * 0.1f, 0), s * 0.6f, -50f, 50f);
+                    }
+                    else
+                    {
+                        p.MoveTo(c + new Vector2(s * 0.35f, -s * 0.4f));
+                        p.LineTo(c + new Vector2(s * 1.05f, s * 0.4f));
+                        p.MoveTo(c + new Vector2(s * 1.05f, -s * 0.4f));
+                        p.LineTo(c + new Vector2(s * 0.35f, s * 0.4f));
+                    }
+                    p.Stroke();
+                    break;
+            }
+        }
+    }
+
+    /// <summary>
+    /// A sent file copied once into Library/UnityEssentials.Claude/media: a VideoPlayer reads a path, and the dashboard
+    /// gives a file only with the session cookie, which a VideoPlayer cannot send
+    /// </summary>
+    internal static class MediaFiles
+    {
+        private static readonly string Folder = ClaudePaths.In("media");
+
+        public static async System.Threading.Tasks.Task<string> Local(string src)
+        {
+            string own = DashboardClient.LocalPath(src);
+            if (own != null && File.Exists(own))
+            {
+                return (own); // already on this computer: read where it is
+            }
+#if !UNITYESSENTIALS_CLAUDE_STORE
+            string name = SentFile.Parse(src)?.name ?? Path.GetFileName(new Uri(new Uri(DashboardClient.BaseUrl), src).AbsolutePath);
+#else
+            string name = SentFile.Parse(src)?.name ?? Path.GetFileName(new Uri(new Uri("http://localhost"), src).AbsolutePath);
+#endif
+            string id = Hash128.Compute(src).ToString();
+            string path = Path.GetFullPath(Path.Combine(Folder, id + Path.GetExtension(name)));
+            if (File.Exists(path))
+            {
+                try
+                {
+                    File.SetLastWriteTimeUtc(path, DateTime.UtcNow); // seen now: CacheCleaner removes the longest unseen first
+                }
+                catch (Exception) { }
+                return (path);
+            }
+            // written as it comes, off the main thread: a video of hundreds of MB is never held whole in memory
+            Directory.CreateDirectory(Folder);
+            await DashboardClient.DownloadTo(src, path);
+            return (path);
+        }
+    }
+
+    /// <summary>A file sent with a question: its address carries its name, type and size (dashboard shared/ask.ts fileOf)</summary>
+    public class SentFile
+    {
+        public string name, type;
+        public long size;
+
+        public bool IsVideo { get { return (type.StartsWith("video/")); } }
+        public bool IsPicture { get { return (type.StartsWith("image/")); } }
+
+        public static SentFile Parse(string src)
+        {
+            if (string.IsNullOrEmpty(src) || !src.StartsWith("/api/upload/"))
+            {
+                return (null);
+            }
+            int q = src.IndexOf('?');
+            if (q < 0)
+            {
+                return (null);
+            }
+            SentFile f = new SentFile { name = "file", type = "application/octet-stream" };
+            foreach (string pair in src.Substring(q + 1).Split('&'))
+            {
+                int eq = pair.IndexOf('=');
+                if (eq < 0)
+                {
+                    continue;
+                }
+                string key = pair.Substring(0, eq), value = Uri.UnescapeDataString(pair.Substring(eq + 1));
+                if (key == "n")
+                {
+                    f.name = value;
+                }
+                else if (key == "t")
+                {
+                    f.type = value;
+                }
+                else if (key == "s")
+                {
+                    long.TryParse(value, out f.size);
+                }
+            }
+            return (f);
+        }
+
+        /// <summary>"2.4 MB", as the dashboard's chips</summary>
+        public string Weight { get { return (size >= 1_000_000 ? $"{size / 1e6:0.#} MB" : size >= 1000 ? $"{size / 1e3:0} KB" : $"{size} B"); } }
+    }
+}

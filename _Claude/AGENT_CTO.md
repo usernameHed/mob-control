@@ -80,8 +80,11 @@ The Unity project is in `MobControl Unity Project/` (Ugo's layout: never at the 
 | `Tests/Editor/` | Edit-mode tests of the crowd maths |
 
 No assembly definitions at first (fewer things for Luna to trip on [?]); add them only if compile times hurt.
-Ugo's Unity Essentials plugins: none yet (the Claude window needs Unity 6.3+); later only editor-only ones (they live in `Editor` folders, so Luna ignores them), in
-`Assets/Plugins/Unity Essentials - <Name>/`. Any runtime plugin code must be listed in Luna's Code Exclusions.
+Ugo's Unity Essentials plugins (Ugo, 2026-12-04: editor tools only, nothing in the playable): Claude (window, Cmd+Shift+K,
+no toolbar button before 6.3), Peek And Bookmark, SmartSceneView, TimeScale, in `Assets/Plugins/Unity Essentials - <Name>/`.
+All editor-only assemblies. Made to compile in 6.0 in UnityEssentials (commit c86058d8: `UNITY_6000_3_OR_NEWER` guards,
+the pre-6.3 ToolbarExtender restored); change them there, then copy. If Luna's build trips on them, add `Assets/Plugins/`
+to the plugin window's Code Exclusions. Not copied: Builds, Env, Scene Workflow (runtime code, no use in a playable).
 
 ## Rules
 

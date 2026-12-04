@@ -1,0 +1,197 @@
+// Pinned messages: the pin menu, the bar under the tabs and the list of all pins.
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.RegularExpressions;
+using System.Threading.Tasks;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.UIElements;
+
+namespace UnityEssentials.Claude
+{
+    public partial class ClaudeChatWindow
+    {
+        // ---- Pinned messages (as Telegram and Discord; the same pins as the dashboard's) ----
+
+        private bool IsPinned(string id, string side)
+        {
+            return (_pins.Any(p => p.id == id && p.side == side));
+        }
+
+        /// <summary>Right-click on a question or an answer: Pin or Unpin, beside the text's own Copy</summary>
+        private void PinMenu(VisualElement target, Ask ask, string side, string words)
+        {
+            target.AddManipulator(new ContextualMenuManipulator(e =>
+            {
+                if (IsLocal(ask) || string.IsNullOrEmpty(_root))
+                {
+                    return;
+                }
+                bool pinned = IsPinned(ask.id, side);
+                e.menu.AppendAction(pinned ? "Unpin" : "Pin", action => { _ = PinMessage(ask.id, side, !pinned, words); });
+            }));
+        }
+
+        private void MarkPinned(VisualElement turn, string id)
+        {
+            foreach (VisualElement bubble in turn.Query(className: "q").ToList())
+            {
+                bubble.EnableInClassList("pinned", IsPinned(id, "q"));
+            }
+            turn.Q(className: "answer")?.EnableInClassList("pinned", IsPinned(id, "a"));
+        }
+
+        /// <summary>At once here, then the server's list (every device reads it with the conversation); put back as it
+        /// was when the server refuses</summary>
+        private async Task PinMessage(string id, string side, bool on, string words)
+        {
+            string root = _root;
+            List<PinInfo> before = new List<PinInfo>(_pins);
+            _pins.RemoveAll(p => p.id == id && p.side == side);
+            if (on)
+            {
+                _pins.Add(new PinInfo { id = id, side = side, at = ClaudeText.NowMs(), text = Regex.Replace(words ?? "", @"\s+", " ").Trim() });
+            }
+            _pinAt = -1;
+            RenderPins();
+            try
+            {
+                List<PinInfo> now = await DashboardClient.Pin(root, id, side, on);
+                if (root == _root)
+                {
+                    _pins = now;
+                    RenderPins();
+                }
+            }
+            catch (Exception e)
+            {
+                if (root == _root)
+                {
+                    _pins = before;
+                    RenderPins();
+                }
+                Debug.LogWarning($"Claude chat: {(on ? "not pinned" : "not unpinned")}: {Reason(e)}");
+            }
+        }
+
+        /// <summary>The bar under the tabs, as Telegram's: the newest pin; a click goes to it, the next click to the one
+        /// before; the pin button lists them all, each to go to or unpin</summary>
+        private void RenderPins()
+        {
+            if (_pinBar == null)
+            {
+                return;
+            }
+            foreach (KeyValuePair<string, VisualElement> view in _turnViews)
+            {
+                MarkPinned(view.Value, view.Key);
+            }
+            _pinBar.Clear();
+            _pinBar.style.display = _pins.Count > 0 && !string.IsNullOrEmpty(_root) ? DisplayStyle.Flex : DisplayStyle.None;
+            if (_pins.Count == 0)
+            {
+                return;
+            }
+            int i = _pinAt < 0 || _pinAt >= _pins.Count ? _pins.Count - 1 : _pinAt;
+            PinInfo pin = _pins[i];
+            VisualElement main = new VisualElement { tooltip = "Go to the pinned message" };
+            main.AddToClassList("pin-main");
+            Label title = new Label(_pins.Count > 1 ? $"Pinned message {i + 1} of {_pins.Count}" : "Pinned message");
+            title.AddToClassList("pin-title");
+            main.Add(title);
+            Label words = new Label(PinWords(pin));
+            words.AddToClassList("pin-words");
+            main.Add(words);
+            main.RegisterCallback<ClickEvent>(_ =>
+            {
+                JumpTo(pin);
+                _pinAt = (i - 1 + _pins.Count) % _pins.Count;
+                RenderPins();
+            });
+            _pinBar.Add(main);
+            Button list = new Button { text = "≡", tooltip = "All pinned messages" };
+            list.AddToClassList("icon-button");
+            list.clicked += () => OpenPinList(list);
+            _pinBar.Add(list);
+        }
+
+        /// <summary>Every pin in a list under its button, as the project list: the newest first, a click goes
+        /// to it, the cross unpins it; a click beside it or Escape closes it</summary>
+        private void OpenPinList(VisualElement button)
+        {
+            VisualElement root = rootVisualElement;
+            VisualElement backdrop = new VisualElement { focusable = true };
+            backdrop.AddToClassList("proj-backdrop");
+            ScrollView box = new ScrollView(ScrollViewMode.Vertical) { horizontalScrollerVisibility = ScrollerVisibility.Hidden };
+            box.AddToClassList("proj-list");
+            box.AddToClassList("pin-list");
+            box.style.right = Mathf.Max(6, root.worldBound.xMax - button.worldBound.xMax);
+            box.style.top = button.worldBound.yMax - root.worldBound.y + 4;
+            Label head = new Label(_pins.Count == 1 ? "1 pinned message" : $"{_pins.Count} pinned messages");
+            head.AddToClassList("pin-list-head");
+            box.Add(head);
+            foreach (PinInfo p in Enumerable.Reverse(_pins))
+            {
+                PinInfo one = p;
+                VisualElement row = new VisualElement();
+                row.AddToClassList("proj-row");
+                row.AddToClassList("pin-row");
+                Label who = new Label(one.side == "q" ? "You" : "Claude");
+                who.AddToClassList("pin-who");
+                row.Add(who);
+                Label words = new Label(PinWords(one));
+                words.AddToClassList("pin-row-words");
+                row.Add(words);
+                Button unpin = new Button(() => { _ = PinMessage(one.id, one.side, false, one.text); backdrop.RemoveFromHierarchy(); }) { text = "×", tooltip = "Unpin" };
+                unpin.AddToClassList("pin-unpin");
+                row.Add(unpin);
+                row.RegisterCallback<ClickEvent>(e => { if (e.target == unpin) return; backdrop.RemoveFromHierarchy(); JumpTo(one); });
+                box.Add(row);
+            }
+            backdrop.Add(box);
+            backdrop.RegisterCallback<ClickEvent>(e => { if (e.target == backdrop) backdrop.RemoveFromHierarchy(); });
+            backdrop.RegisterCallback<KeyDownEvent>(e => { if (e.keyCode == KeyCode.Escape) { backdrop.RemoveFromHierarchy(); e.StopPropagation(); } });
+            root.Add(backdrop);
+            backdrop.Focus();
+        }
+
+        private static string PinWords(PinInfo p)
+        {
+            string t = Regex.Replace(p.text ?? "", @"!\[[^\]]*\]\([^)]*\)", "");
+            t = Regex.Replace(t, @"\[([^\]]+)\]\([^)]*\)", "$1");
+            t = Regex.Replace(t, @"[*_`#>]", "").Trim();
+            return (t.Length > 0 ? t : p.side == "q" ? "A question" : "An answer");
+        }
+
+        /// <summary>The pinned message brought into view and lit a moment; loaded first when it is further up</summary>
+        private void JumpTo(PinInfo pin)
+        {
+            int index = _thread.FindIndex(a => a.id == pin.id);
+            if (index < 0)
+            {
+                return;
+            }
+            if (index < _thread.Count - _shown)
+            {
+                _shown = _thread.Count - index;
+                RenderThread(scrollToEnd: false);
+            }
+            _stick = false;
+            _body.schedule.Execute(() =>
+            {
+                if (!_turnViews.TryGetValue(pin.id, out VisualElement turn))
+                {
+                    return;
+                }
+                VisualElement target = pin.side == "q" ? turn.Q(className: "q") ?? turn : turn.Q(className: "answer") ?? turn;
+                _body.ScrollTo(target);
+                RememberReadPlace(_body.verticalScroller.value);
+                RenderToEnd();
+                target.AddToClassList("pin-flash");
+                target.schedule.Execute(() => target.RemoveFromClassList("pin-flash")).ExecuteLater(1200);
+            }).ExecuteLater(60);
+        }
+    }
+}

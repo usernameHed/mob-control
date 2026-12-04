@@ -33,7 +33,7 @@ receives is the list in `BRIEF.md`. So these files can be practical; the deliver
 5. **Written exercises** with clear opinions and numbers (Ugo's voice, short).
 6. Only then extras (champion variety, a second stage, A/B hook variant).
 
-## Timeline (7 days from the agreed start; confirm the start date and the due date with Ugo)
+## Timeline: started 2026-12-04 (Ugo), **due 2026-12-11**
 
 - Day 1: setup (this repo, Unity 6.0 LTS, Luna account and plugin), assets imported and optimised, Luna spike:
   an empty scene built and run on a phone, then the crowd renderer at 300 units on the phone.
