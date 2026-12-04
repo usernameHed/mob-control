@@ -17,6 +17,13 @@ namespace MobControl.EditorTools
             // The editor compiles shaders in the background and draws a placeholder meanwhile: wait for the real ones.
             EditorSettings.asyncShaderCompilation = false;
             EditorSceneManager.OpenScene("Assets/_MobControl/Scenes/Playable.unity");
+            RenderOpenScene();
+        }
+
+        /// <summary>Renders the scene as it is now, objects made by code included (a dry run of the gameplay).</summary>
+        public static void RenderOpenScene()
+        {
+            EditorSettings.asyncShaderCompilation = false;
             Camera camera = Camera.main;
             RenderTexture target = new RenderTexture(540, 960, 24);
             camera.targetTexture = target;

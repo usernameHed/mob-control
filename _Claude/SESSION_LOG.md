@@ -9,11 +9,17 @@ about 300 lines, move the oldest entries word for word to `SESSION_HISTORY.md` (
   compiles clean, first scene laid out (`Docs/Images/setup_first_scene.png`). Ugo OK'd 6.0 LTS (2026-12-04).
 - Playworks account made (Ugo), plugin 7.2.0 downloaded from it, unzipped in `/Users/hed/GIT/Unity/Luna/`, in the
   manifest, compiles. Editor plugins added (Claude, Peek, SmartSceneView, TimeScale), compile in 6.0.
-- **Started 2026-12-04, due 2026-12-11.** Waiting on Ugo: log in to the plugin window (Tools > Playworks Plugin),
-  then Step 1. Soldier made (3D, baked frames).
-- Next: Step 1, the Luna spike (empty build on a phone, then 300 crowd units in one combined mesh).
+- **Started 2026-12-04, due 2026-12-11.** Ugo logged in to the Playworks plugin. Soldier made (3D, baked frames).
+- Step 1 code ready (crowd renderer + crowd test + FPS). Next: Ugo adds the test (menu), Build Develop, FPS on Mac,
+  phone, CPU x6; Playground counts up until it drops: that is the soldier budget.
 
 ---
+
+## 2026-12-04: Step 1 crowd test
+
+- Ugo logged in to Playworks, asked to set up the playable. Done: luna.json (shadows, Plugins excluded, name),
+  CrowdRenderer (one mesh per team), CrowdSpike + FpsCounter (Playground counts), menu to add them. Clone dry run:
+  450 soldiers, 2 draw calls. Luna build not run yet (needs Ugo's editor).
 
 ## 2026-12-04: our own soldier
 

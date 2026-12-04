@@ -15,6 +15,12 @@ wait for his OK. The Luna part of each step is written so Ugo learns the tool (s
 
 ## Step 1: Luna spike (the riskiest thing first)
 
+Built 2026-12-04: `CrowdRenderer` (a team in one mesh, 16-bit indices, up to 570 soldiers), `Spike/CrowdSpike` (blue
+up, red down, looping; counts are Playground fields), `Spike/FpsCounter`, menu `Mob Control > Setup > Add crowd test
+to scene`. Dry run in a clone: 450 soldiers, 2 draw calls, no error (`Docs/Images/spike_450_soldiers_editor.png`).
+To do with Ugo: Build Develop, read FPS on the Mac, on his phone, with Chrome CPU x6; raise the counts in the Playground.
+
+
 - An empty-ish scene: ground, camera, one light, a cube that moves. Build Develop, open on the Mac, then on a phone.
 - Then the crowd renderer alone: 300 units of the baked run mesh in one combined mesh, moving up the lane.
   Measure FPS on the phone (and Chrome CPU 6x throttle) for Plan A (CPU-combined mesh) and, if needed, Plan B

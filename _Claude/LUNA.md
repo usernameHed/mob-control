@@ -58,6 +58,12 @@ prefer arrays over `List`, avoid passing big structs around (they are copied eac
 
 ## Settings for this project (once)
 
+Where they live (checked 2026-12-04): **`MobControl Unity Project/luna.json`** (committed). The plugin window edits it;
+we can too, with the window closed (it may write its own copy back). Set so far: scene `Playable.unity`, realtime
+shadows on, `Assets/Plugins/` excluded from code and assets (Ugo's editor tools), application name "Mob Control".
+Window tabs in 7.2.0: Settings (Basic, Advanced, Ad Network, Account), Assets, Code, Runtime Analysis, Build & upload,
+Size breakdown, Plugin Updates; **Build Develop** at the bottom left.
+
 In the Playworks Plugin window (https://docs.lunalabs.io/docs/playable/playable-setup/settings/set-optimal-settings):
 - Basic: scenes = `Assets/_MobControl/Scenes/Playable.unity` only; it is the startup scene.
 - Advanced: **WebGL 2** (required with Unity 6), realtime shadows on (one directional light), static batching on,
