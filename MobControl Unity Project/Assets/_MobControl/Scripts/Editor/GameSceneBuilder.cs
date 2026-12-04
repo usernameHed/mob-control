@@ -30,9 +30,9 @@ namespace MobControl.EditorTools
 
         private static readonly Color SAND = new Color(0.98f, 0.84f, 0.50f);
         private static readonly Color WATER = new Color(0.46f, 0.90f, 0.86f);
-        private static readonly Color PAD_TOP = new Color(0.47f, 0.80f, 1f);
-        private static readonly Color PAD_RIM = new Color(0.78f, 0.93f, 1f);
-        private static readonly Color PAD_BASE = new Color(0.10f, 0.22f, 0.52f);
+        private static readonly Color PAD_TOP = new Color(0.36f, 0.70f, 1f);
+        private static readonly Color PAD_RIM = new Color(0.70f, 0.92f, 1f);
+        private static readonly Color PAD_BASE = new Color(0.08f, 0.17f, 0.45f);
         private static readonly Color INK = new Color(0.13f, 0.11f, 0.20f);
         private static readonly Color BEAM = new Color(0.86f, 0.74f, 0.56f);
         private static readonly Color PIPE = new Color(0.46f, 0.80f, 0.24f);
@@ -186,8 +186,23 @@ namespace MobControl.EditorTools
                 body.Add(renderer);
             }
             Cannon component = cannon.AddComponent<Cannon>();
+            // the gold glow under the charged cannon: our soft disc, gold, shown by the cannon when charged
+            Material glowMaterial = Material("ChargeGlow", Shader.Find("MobControl/Overlay"), new Color(1f, 0.96f, 0.6f, 0.95f));
+            glowMaterial.SetTexture("_MainTex", AssetDatabase.LoadAssetAtPath<Texture2D>(ROOT + "/Art/Textures/SoftShadow.png"));
+            GameObject glow = new GameObject("Charge Glow");
+            glow.transform.SetParent(cannon.transform, false);
+            glow.transform.localPosition = new Vector3(0f, 0.03f, 0f);
+            glow.transform.localScale = new Vector3(3.6f, 1f, 3.6f);
+            glow.AddComponent<MeshFilter>().sharedMesh = SceneryBuilder.GroundQuad();
+            MeshRenderer glowRenderer = glow.AddComponent<MeshRenderer>();
+            glowRenderer.sharedMaterial = glowMaterial;
+            glowRenderer.shadowCastingMode = ShadowCastingMode.Off;
+            glowRenderer.receiveShadows = false;
+
             SerializedObject serialized = new SerializedObject(component);
             serialized.FindProperty("_camera").objectReferenceValue = camera;
+            serialized.FindProperty("_goldTexture").objectReferenceValue = AssetDatabase.LoadAssetAtPath<Texture2D>(ROOT + "/Art/Textures/Cannon_Gold.png");
+            serialized.FindProperty("_glow").objectReferenceValue = glowRenderer;
             SerializedProperty list = serialized.FindProperty("_body");
             list.arraySize = body.Count;
             for (int i = 0; i < body.Count; i++)
@@ -313,12 +328,21 @@ namespace MobControl.EditorTools
             GameObject root = new GameObject(name);
             root.transform.position = at;
             float width = halfWidth * 2f;
-            GameObject under = Flat("Base", PrimitiveType.Cube, s_padBase, at + new Vector3(0f, 0.05f, 0f), new Vector3(width + 0.3f, 0.1f, 1.5f));
+            // a navy tray, a pale glowing panel lighter at the back, a navy lip in front, two navy posts at the back
+            GameObject under = Flat("Base", PrimitiveType.Cube, s_padBase, at + new Vector3(0f, 0.06f, 0f), new Vector3(width + 0.2f, 0.12f, 1.25f));
             under.transform.SetParent(root.transform, true);
-            GameObject frame = Flat("Rim", PrimitiveType.Cube, rim, at + new Vector3(0f, 0.12f, 0f), new Vector3(width + 0.1f, 0.14f, 1.3f));
-            frame.transform.SetParent(root.transform, true);
-            GameObject face = Flat("Top", PrimitiveType.Cube, top, at + new Vector3(0f, 0.21f, 0f), new Vector3(width - 0.2f, 0.1f, 1.05f));
+            GameObject face = Flat("Top", PrimitiveType.Cube, top, at + new Vector3(0f, 0.14f, -0.12f), new Vector3(width - 0.1f, 0.06f, 0.82f));
             face.transform.SetParent(root.transform, true);
+            GameObject back = Flat("Glow", PrimitiveType.Cube, rim, at + new Vector3(0f, 0.15f, 0.42f), new Vector3(width - 0.1f, 0.06f, 0.28f));
+            back.transform.SetParent(root.transform, true);
+            GameObject lip = Flat("Lip", PrimitiveType.Cube, s_padBase, at + new Vector3(0f, 0.13f, -0.6f), new Vector3(width + 0.2f, 0.14f, 0.1f));
+            lip.transform.SetParent(root.transform, true);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                GameObject post = Flat("Post", PrimitiveType.Cube, s_padBase, at + new Vector3(side * (halfWidth + 0.02f), 0.32f, 0.38f), new Vector3(0.2f, 0.62f, 0.42f));
+                post.transform.rotation = Quaternion.Euler(0f, 0f, side * -8f);
+                post.transform.SetParent(root.transform, true);
+            }
             Gate gate = root.AddComponent<Gate>();
             gate.Multiply = multiply;
             gate.HalfWidth = halfWidth;
@@ -439,12 +463,17 @@ namespace MobControl.EditorTools
             serialized.FindProperty("_towerLabel").objectReferenceValue = hp;
 
             // the champion meter beside the cannon
-            Image meter = Panel(canvasRect, "Meter", rounded, new Color(0.10f, 0.09f, 0.16f, 0.85f), Vector2.zero, new Vector2(54f, 200f));
+            // the champion meter beside the cannon: a white capsule, dark inside, a lightning bolt over the fill
+            Image meter = Panel(canvasRect, "Meter", rounded, Color.white, Vector2.zero, new Vector2(66f, 214f));
             Projected(meter.rectTransform);
-            Image fill = Panel(meter.rectTransform, "Fill", rounded, new Color(0.35f, 0.75f, 1f), new Vector2(0f, 8f), new Vector2(36f, 184f));
+            Image inside = Panel(meter.rectTransform, "Inside", rounded, new Color(0.16f, 0.14f, 0.24f, 1f), Vector2.zero, new Vector2(48f, 196f));
+            Image fill = Panel(meter.rectTransform, "Fill", rounded, new Color(0.35f, 0.75f, 1f), new Vector2(0f, 12f), new Vector2(40f, 190f));
             fill.rectTransform.anchorMin = new Vector2(0.5f, 0f);
             fill.rectTransform.anchorMax = new Vector2(0.5f, 0f);
             fill.rectTransform.pivot = new Vector2(0.5f, 0f);
+            Image bolt = Panel(meter.rectTransform, "Bolt", AssetDatabase.LoadAssetAtPath<Sprite>(ROOT + "/UI/Bolt.png"), new Color(0.14f, 0.12f, 0.22f, 0.9f), new Vector2(0f, -10f), new Vector2(46f, 46f));
+            bolt.raycastTarget = false;
+            inside.raycastTarget = false;
             Text release = Label(canvasRect, "Release", font, 40, new Color(1f, 0.85f, 0.2f), "RELEASE!", Vector2.zero, new Vector2(300f, 60f));
             release.rectTransform.SetParent(meter.rectTransform, false);
             release.rectTransform.anchoredPosition = new Vector2(0f, 140f);
@@ -465,9 +494,20 @@ namespace MobControl.EditorTools
             Image handImage = Panel(tutorial.GetComponent<RectTransform>(), "Hand", hand, Color.white, Vector2.zero, new Vector2(260f, 260f));
             handImage.preserveAspect = true;
             Projected(handImage.rectTransform);
-            Text hint = Label(tutorial.GetComponent<RectTransform>(), "Hint", font, 78, Color.white, "HOLD & DRAG", new Vector2(0f, 190f), new Vector2(900f, 110f));
+            // the game's own line, on a pale band across the screen under the cannon
+            Image band = Panel(tutorial.GetComponent<RectTransform>(), "Band", null, new Color(1f, 1f, 1f, 0.32f), new Vector2(0f, 250f), new Vector2(1400f, 150f));
+            band.rectTransform.anchorMin = new Vector2(0.5f, 0f);
+            band.rectTransform.anchorMax = new Vector2(0.5f, 0f);
+            band.raycastTarget = false;
+            Text hint = Label(tutorial.GetComponent<RectTransform>(), "Hint", font, 96, Color.white, "Hold to Shoot", new Vector2(0f, 250f), new Vector2(1000f, 130f));
             hint.rectTransform.anchorMin = new Vector2(0.5f, 0f);
             hint.rectTransform.anchorMax = new Vector2(0.5f, 0f);
+            Outline hintOutline = hint.GetComponent<Outline>();
+            hintOutline.effectColor = new Color(0.20f, 0.12f, 0.32f, 1f);
+            hintOutline.effectDistance = new Vector2(5f, -5f);
+            Shadow hintShadow = hint.gameObject.AddComponent<Shadow>();
+            hintShadow.effectColor = new Color(0.20f, 0.12f, 0.32f, 1f);
+            hintShadow.effectDistance = new Vector2(0f, -9f);
             serialized.FindProperty("_tutorial").objectReferenceValue = tutorialGroup;
             serialized.FindProperty("_hand").objectReferenceValue = handImage.rectTransform;
             serialized.FindProperty("_ring").objectReferenceValue = ringImage.rectTransform;

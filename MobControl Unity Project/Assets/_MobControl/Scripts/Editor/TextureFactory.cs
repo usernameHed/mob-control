@@ -26,10 +26,18 @@ namespace MobControl.EditorTools
             Sand();
             Water();
             SoftShadow();
+            CannonGold();
             AssetDatabase.Refresh();
             Import(FOLDER + "Sand.png", TextureWrapMode.Repeat, true);
             Import(FOLDER + "Water.png", TextureWrapMode.Repeat, true);
             Import(FOLDER + "SoftShadow.png", TextureWrapMode.Clamp, false);
+            Import(FOLDER + "Cannon_Gold.png", TextureWrapMode.Clamp, true);
+            TextureImporter gold = AssetImporter.GetAtPath(FOLDER + "Cannon_Gold.png") as TextureImporter;
+            if (gold != null)
+            {
+                gold.maxTextureSize = 512;
+                gold.SaveAndReimport();
+            }
             Debug.Log("[Textures] Sand, Water, SoftShadow written");
         }
 
@@ -126,6 +134,47 @@ namespace MobControl.EditorTools
                 }
             }
             Save(size, pixels, FOLDER + "SoftShadow.png");
+        }
+
+        /// <summary>
+        /// The cannon as it looks charged in the game: every coloured pixel of its blue texture turned gold (hue moved,
+        /// a little brighter), the black tyres and greys kept. Read from the PNG file itself, so the import settings
+        /// of the blue texture do not matter.
+        /// </summary>
+        private static void CannonGold()
+        {
+            string source = FOLDER + "Cannon_Diffuse.png";
+            if (!File.Exists(source))
+            {
+                return;
+            }
+            Texture2D blue = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+            blue.LoadImage(File.ReadAllBytes(source));
+            Color[] pixels = blue.GetPixels();
+            for (int i = 0; i < pixels.Length; i++)
+            {
+                Color c = pixels[i];
+                float h;
+                float s;
+                float v;
+                Color.RGBToHSV(c, out h, out s, out v);
+                // the tyres are near black with a blue cast: dark pixels stay as they are
+                if (s > 0.25f && v > 0.35f)
+                {
+                    // blue (0.55-0.65) to the game's orange gold; the lighter the pixel, the more yellow
+                    float hue = Mathf.Lerp(0.085f, 0.125f, v);
+                    Color gold = Color.HSVToRGB(hue, Mathf.Clamp01(s * 1.05f), Mathf.Clamp01(v * 1.05f + 0.03f));
+                    gold.a = c.a;
+                    pixels[i] = gold;
+                }
+            }
+            int size = blue.width;
+            Object.DestroyImmediate(blue);
+            Texture2D texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            texture.SetPixels(pixels);
+            texture.Apply();
+            File.WriteAllBytes(FOLDER + "Cannon_Gold.png", texture.EncodeToPNG());
+            Object.DestroyImmediate(texture);
         }
 
         private static void Save(int size, Color[] pixels, string path)

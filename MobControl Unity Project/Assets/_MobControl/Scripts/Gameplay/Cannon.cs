@@ -11,8 +11,10 @@ namespace MobControl.Gameplay
     {
         [SerializeField] private Camera _camera = null;
         [SerializeField] private Renderer[] _body = new Renderer[0];
-        [SerializeField] private Color _bodyColor = new Color(0.16f, 0.45f, 1f);
-        [SerializeField] private Color _chargedColor = new Color(1f, 0.78f, 0.15f);
+        // the texture is already blue: white keeps it as drawn
+        [SerializeField] private Color _bodyColor = Color.white;
+        [SerializeField] private Texture _goldTexture = null;
+        [SerializeField] private Renderer _glow = null;
 
         public float LaneHalfWidth = 4.2f;
         public float X;
@@ -31,9 +33,14 @@ namespace MobControl.Gameplay
         private float _dragStartX;
         private float _kick;
         private float _shake;
-        private float _gold;
         private Material _material;
         private int _baseColorId;
+        private int _baseMapId;
+        private Texture _blueTexture;
+        private bool _isGold;
+        private float _flash;
+        private Material _glowMaterial;
+        private Color _glowColor;
 
         private void Awake()
         {
@@ -44,7 +51,16 @@ namespace MobControl.Gameplay
                 _body[i].sharedMaterial = _material;
             }
             _baseColorId = Shader.PropertyToID("_BaseColor");
+            _baseMapId = Shader.PropertyToID("_BaseMap");
+            _blueTexture = _material.GetTexture(_baseMapId);
             _material.SetColor(_baseColorId, _bodyColor);
+            if (_glow != null)
+            {
+                _glowMaterial = new Material(_glow.sharedMaterial);
+                _glow.sharedMaterial = _glowMaterial;
+                _glowColor = _glowMaterial.GetColor(_baseColorId);
+                _glow.gameObject.SetActive(false);
+            }
         }
 
         private void Start()
@@ -95,23 +111,37 @@ namespace MobControl.Gameplay
         {
             _kick = Mathf.Max(0f, _kick - dt * 9f);
             _shake = Mathf.Max(0f, _shake - dt * 2.5f);
-            float gold = Charged ? 1f : 0f;
-            _gold = Mathf.MoveTowards(_gold, gold, dt * 5f);
+            _flash = Mathf.Max(0f, _flash - dt * 4f);
 
             float wobble = Mathf.Sin(Time.time * 40f) * _shake * 0.25f;
             transform.position = new Vector3(X + wobble, 0f, 0f);
             // a squash on each shot: shorter and wider, back in a tenth of a second
             float k = _kick * _kick;
             transform.localScale = new Vector3(1f + 0.10f * k, 1f - 0.08f * k, 1f - 0.06f * k);
-            if (_gold > 0f || Charged)
+            // charged: the cannon turns gold at once in a white flash, as in the game, and glows
+            if (Charged != _isGold && _goldTexture != null)
             {
-                Color colour = Color.Lerp(_bodyColor, _chargedColor, _gold);
-                // the ready cannon throbs
-                if (Charged)
+                _isGold = Charged;
+                _material.SetTexture(_baseMapId, _isGold ? _goldTexture : _blueTexture);
+                _flash = 1f;
+                if (_glow != null)
                 {
-                    colour = Color.Lerp(colour, Color.white, 0.15f + 0.15f * Mathf.Sin(Time.time * 10f));
+                    _glow.gameObject.SetActive(_isGold);
                 }
-                _material.SetColor(_baseColorId, colour);
+            }
+            if (_flash > 0f || _isGold)
+            {
+                float throb = _isGold ? 0.08f + 0.08f * Mathf.Sin(Time.time * 10f) : 0f;
+                // HDR-free brightening: past white the colour multiplies the texture up
+                float bright = 1f + _flash * 0.9f + throb;
+                _material.SetColor(_baseColorId, new Color(_bodyColor.r * bright, _bodyColor.g * bright, _bodyColor.b * bright, 1f));
+            }
+            if (_isGold && _glow != null)
+            {
+                float pulse = 0.5f + 0.5f * Mathf.Sin(Time.time * 8f);
+                float scale = 3.4f + 0.5f * pulse;
+                _glow.transform.localScale = new Vector3(scale, 1f, scale);
+                _glowMaterial.SetColor(_baseColorId, new Color(_glowColor.r, _glowColor.g, _glowColor.b, _glowColor.a * (0.55f + 0.45f * pulse)));
             }
         }
     }

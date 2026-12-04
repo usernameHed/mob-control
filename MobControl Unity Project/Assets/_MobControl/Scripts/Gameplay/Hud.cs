@@ -31,8 +31,8 @@ namespace MobControl.Gameplay
         [SerializeField] private RectTransform _endButton = null;
         [SerializeField] private GameObject _fpsRoot = null;
 
-        private static readonly Color METER_COLOR = new Color(0.35f, 0.75f, 1f);
-        private static readonly Color METER_READY = new Color(1f, 0.82f, 0.2f);
+        private static readonly Color METER_COLOR = new Color(0.20f, 0.60f, 1f);
+        private static readonly Color METER_READY = new Color(1f, 0.74f, 0.08f);
 
         private string[] _hpTexts;
         private int _shownHp = -1;
@@ -167,7 +167,7 @@ namespace MobControl.Gameplay
             _meter.anchoredPosition = new Vector2(cannon.x - 115f, cannon.y + 10f);
             float fill = Mathf.Clamp01(meter);
             _meterFill.sizeDelta = new Vector2(_meterFill.sizeDelta.x, _meterHeight * fill);
-            _meterFillImage.color = charged ? Color.Lerp(METER_READY, Color.white, 0.3f + 0.3f * Mathf.Sin(Time.time * 10f)) : METER_COLOR;
+            _meterFillImage.color = charged ? Color.Lerp(METER_READY, Color.white, 0.1f + 0.15f * Mathf.Sin(Time.time * 10f)) : METER_COLOR;
             float pulse = charged ? 1f + 0.06f * Mathf.Sin(Time.time * 10f) : 1f;
             _meter.localScale = new Vector3(pulse, pulse, 1f);
             _release.alpha = Mathf.MoveTowards(_release.alpha, charged ? 1f : 0f, dt * 6f);
@@ -192,12 +192,15 @@ namespace MobControl.Gameplay
             }
             // the hand presses on the cannon and slides left and right: hold, and drag
             float t = Time.time;
-            float slide = Mathf.Sin(t * 1.6f) * 150f;
+            // beside the cannon, lower right, as in the game: the cannon itself stays in sight
+            float slide = Mathf.Sin(t * 1.6f) * 120f;
             float press = 0.5f + 0.5f * Mathf.Sin(t * 5f);
-            _hand.anchoredPosition = new Vector2(cannon.x + 40f + slide, cannon.y - 20f);
+            Vector2 hand = new Vector2(cannon.x + 190f + slide, cannon.y - 120f);
+            _hand.anchoredPosition = hand;
             float handScale = 1f - 0.12f * press;
             _hand.localScale = new Vector3(handScale, handScale, 1f);
-            _ring.anchoredPosition = new Vector2(cannon.x + slide, cannon.y + 40f);
+            // the ring is where the fingertip presses
+            _ring.anchoredPosition = hand + new Vector2(-22f, 90f);
             float ringScale = 0.6f + 0.9f * press;
             _ring.localScale = new Vector3(ringScale, ringScale, 1f);
             _ringImage.color = new Color(1f, 1f, 1f, 1f - press);

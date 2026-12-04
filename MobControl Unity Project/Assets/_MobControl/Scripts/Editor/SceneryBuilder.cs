@@ -287,7 +287,14 @@ namespace MobControl.EditorTools
             return (mesh);
         }
 
-        /// <summary>A unit quad on the ground (x and z from -0.5 to 0.5), facing up, for the decals.</summary>
+        /// <summary>The saved ground quad, for decals made outside the scenery (the cannon's glow).</summary>
+        public static Mesh GroundQuad()
+        {
+            return (SceneryMeshes.Save(QuadMesh()));
+        }
+
+        /// <summary>A unit quad on the ground (x and z from -0.5 to 0.5), facing up, with white vertex colours (the
+        /// overlay shader multiplies by them; Unity's own quad has none).</summary>
         private static Mesh QuadMesh()
         {
             Mesh mesh = new Mesh();

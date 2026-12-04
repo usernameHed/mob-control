@@ -26,7 +26,11 @@ about 300 lines, move the oldest entries word for word to `SESSION_HISTORY.md` (
   `Docs/Images/playable_look_v3.png`. Original recording: dashboard upload up_3i1p681a0v17013x2e563l4c626e21.
 - **On the iPhone (Ugo, 18:14)**: the level renders. Then (fe0ef11): chunkier soldiers with a dark camera-facing edge
   (Crowd.shader), size 0.62, brighter team colours, soldiers slide along walls, dark plate under the FPS numbers
-  (`Docs/Images/playable_look_v4.png`). Next: pads with the game's frame, cannon gold swap, soldiers count HUD, balance.
+  (`Docs/Images/playable_look_v4.png`).
+- **Cannon, meter, pads, tutorial like the game (2026-12-04)**: charged cannon swaps to a baked gold texture
+  (`Cannon_Gold.png`, tyres kept dark) with a white flash and a pulsing glow; meter = white capsule + bolt, blue then
+  gold; pads = navy tray, glowing panel, back posts; "Hold to Shoot" on a pale band, hand lower right of the cannon.
+  `Docs/Images/playable_look_v5.png`. Next: balance and feel (Ugo's order), then FPS on the phone.
 
 ---
 

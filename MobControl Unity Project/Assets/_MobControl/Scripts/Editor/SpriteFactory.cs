@@ -19,10 +19,12 @@ namespace MobControl.EditorTools
             Hand();
             Ring();
             RoundedRect();
+            Bolt();
             AssetDatabase.Refresh();
             Import(FOLDER + "Hand.png", Vector4.zero);
             Import(FOLDER + "Ring.png", Vector4.zero);
             Import(FOLDER + "RoundedRect.png", new Vector4(28f, 28f, 28f, 28f));
+            Import(FOLDER + "Bolt.png", Vector4.zero);
             Debug.Log("[Sprites] Hand, Ring, RoundedRect written");
         }
 
@@ -132,6 +134,50 @@ namespace MobControl.EditorTools
                 colour = new Color(0f, 0f, 0f, 1f);
             }
             return (new Color(colour.r, colour.g, colour.b, alpha));
+        }
+
+        /// <summary>The meter's lightning bolt: a white zigzag polygon, soft edged.</summary>
+        private static void Bolt()
+        {
+            int size = 64;
+            Vector2[] shape =
+            {
+                new Vector2(0.62f, 0.95f), new Vector2(0.26f, 0.46f), new Vector2(0.48f, 0.46f),
+                new Vector2(0.36f, 0.05f), new Vector2(0.76f, 0.58f), new Vector2(0.53f, 0.58f)
+            };
+            Texture2D texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            Color[] pixels = new Color[size * size];
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    Vector2 p = new Vector2((x + 0.5f) / size, (y + 0.5f) / size);
+                    float d = PolygonDistance(p, shape);
+                    float a = Mathf.Clamp01(0.5f - d * size);
+                    pixels[y * size + x] = new Color(1f, 1f, 1f, a);
+                }
+            }
+            Save(texture, pixels, FOLDER + "Bolt.png");
+        }
+
+        /// <summary>Signed distance to a polygon: negative inside.</summary>
+        private static float PolygonDistance(Vector2 p, Vector2[] v)
+        {
+            float d = float.MaxValue;
+            bool inside = false;
+            for (int i = 0, j = v.Length - 1; i < v.Length; j = i, i++)
+            {
+                Vector2 e = v[j] - v[i];
+                Vector2 w = p - v[i];
+                Vector2 b = w - e * Mathf.Clamp01(Vector2.Dot(w, e) / Vector2.Dot(e, e));
+                d = Mathf.Min(d, b.sqrMagnitude);
+                if ((v[i].y > p.y) != (v[j].y > p.y) && p.x < (v[j].x - v[i].x) * (p.y - v[i].y) / (v[j].y - v[i].y) + v[i].x)
+                {
+                    inside = !inside;
+                }
+            }
+            float distance = Mathf.Sqrt(d);
+            return (inside ? -distance : distance);
         }
 
         private static float Ellipse(float x, float y, float cx, float cy, float rx, float ry)
