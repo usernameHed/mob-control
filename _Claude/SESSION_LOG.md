@@ -37,7 +37,10 @@ about 300 lines, move the oldest entries word for word to `SESSION_HISTORY.md` (
   decal (darker toward both shores) + wet sand band; lighter, scrolling water (`WaterFlow`); toy sheen (Simple Lit
   specular 0.32, crowd shader gloss); sun shadow 0.42. Pipe = `Obstacle.Tunnel`: soldiers enter at its mouth, run
   through hidden at double speed, come out the far end (`CrowdSim.SetTunnel`). End card tap reloads the scene in
-  the editor, `InstallFullGame` in Luna. `Docs/Images/playable_look_v6.png`. Next: balance and feel, FPS on the phone.
+  the editor, `InstallFullGame` in Luna. `Docs/Images/playable_look_v6.png`.
+- **Reference clips per element (2026-12-04)**: from Ugo's 112 s recording (`_Claude/brief/reference/elements/`,
+  untracked): turret move/shoot/champion, tower still + hit, pipe enter/leave, soldiers path (+ curved-pipe level),
+  pads still + pass, fight/cancel, beach, plants, rocks, walls. Ugo's plan: polish feature by feature from these.
 
 ---
 
