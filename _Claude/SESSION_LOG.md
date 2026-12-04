@@ -57,6 +57,14 @@ about 300 lines, move the oldest entries word for word to `SESSION_HISTORY.md` (
 
 ---
 
+## 2026-12-04: baked light, soldier pairs, a scene error
+
+- Ugo: more fake baked shadow and AO on every mesh (the soldier had none); soldier pairs in the audit; can I build myself.
+- Done (376e5f9): `AoBaker` + `Toy.shader` on every prop, soldier AO in `SoldierMeshData.Ao` + Crowd.shader; Game skips
+  deleted points (his scene lost "Through the x10": NRE every frame); builder drops that point too. Soldier pairs on the page.
+- Not possible: Luna's `LunaCLI.Export` idles in batch and in a GUI editor (and quits the editor when done): Build Develop stays his.
+- Open: soldiers still flat vs the game (bright cyan-white top, pink shade on red, arms/legs); new tower and cannon meshes.
+
 ## 2026-12-04: audit vs the game, Ugo's list
 
 - Ugo: per-feature comparison GIFs from his editor video vs the reference (+ tutorial hand); cannon/tower/soldier/
