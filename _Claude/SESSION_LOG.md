@@ -41,6 +41,9 @@ about 300 lines, move the oldest entries word for word to `SESSION_HISTORY.md` (
 - **Reference clips per element (2026-12-04)**: from Ugo's 112 s recording (`_Claude/brief/reference/elements/`,
   untracked): turret move/shoot/champion, tower still + hit, pipe enter/leave, soldiers path (+ curved-pipe level),
   pads still + pass, fight/cancel, beach, plants, rocks, walls. Ugo's plan: polish feature by feature from these.
+- **Review page anywhere (2026-12-04)**: https://dashboard.belfiore.me/mobcontrol/ (private dashboard area, Ugo's
+  sign-in): the clips per element, our latest dry run, and a Play button that opens our Luna build (`play/iframe.html`).
+  `tools/publish-review.sh` re-uploads page + clips + the last Build Develop: run it after each Build Develop.
 
 ---
 

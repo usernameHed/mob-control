@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mob Control review</title>
+<style>
+  :root { --bg: #12101c; --card: #1d1a2b; --line: #2e2a42; --text: #ece9f6; --dim: #a29dba; --blue: #3b8cff; --gold: #ffc21f; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+  header { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 12px; padding: calc(10px + env(safe-area-inset-top)) 16px 10px;
+           background: rgba(18, 16, 28, .92); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+  header h1 { flex: 1; margin: 0; font-size: 18px; }
+  .play { display: inline-flex; align-items: center; gap: 8px; padding: 10px 20px; border-radius: 999px; background: var(--gold); color: #1b1300;
+          font-weight: 800; text-decoration: none; box-shadow: 0 4px 14px rgba(255, 194, 31, .35); }
+  .play:active { transform: scale(.96); }
+  main { max-width: 1100px; margin: 0 auto; padding: 16px; }
+  nav { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 20px; }
+  nav a { padding: 4px 12px; border: 1px solid var(--line); border-radius: 999px; color: var(--dim); text-decoration: none; font-size: 14px; }
+  section { margin: 0 0 28px; padding: 16px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; scroll-margin-top: 70px; }
+  h2 { margin: 0 0 4px; font-size: 20px; }
+  p { margin: 0 0 12px; color: var(--dim); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+  figure { margin: 0; }
+  figure img { display: block; width: 100%; height: auto; border-radius: 10px; background: #000; cursor: zoom-in; }
+  figcaption { margin-top: 4px; font-size: 13px; color: var(--dim); }
+  .tag { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--blue); }
+  dialog { padding: 0; border: 0; background: transparent; max-width: 100vw; max-height: 100vh; }
+  dialog::backdrop { background: rgba(0, 0, 0, .9); }
+  dialog img { display: block; max-width: 96vw; max-height: 94vh; border-radius: 8px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Mob Control review</h1>
+  <a class="play" href="play/iframe.html">▶ Play</a>
+</header>
+<main>
+  <nav>
+    <a href="#compare">Ours vs game</a><a href="#turret">Turret</a><a href="#tower">Tower</a><a href="#pipe">Pipe</a>
+    <a href="#soldiers">Soldiers</a><a href="#pads">x2 x3</a><a href="#beach">Beach</a><a href="#plants">Plants</a>
+    <a href="#rocks">Rocks</a><a href="#walls">Walls</a>
+  </nav>
+
+  <section id="compare">
+    <span class="tag">Where we are</span>
+    <h2>Ours vs the game</h2>
+    <p>Left: our latest editor dry run at iPhone size, eight moments of the 30 s loop. Right: the real game at the same layout.</p>
+    <div class="grid">
+      <figure><img src="ref/ours_v6.png" alt="Our playable, eight frames" loading="lazy" decoding="async"><figcaption>Ours, latest pass</figcaption></figure>
+      <figure><img src="ref/game_frame.png" alt="The game" loading="lazy" decoding="async"><figcaption>The game</figcaption></figure>
+    </div>
+  </section>
+
+  <section id="turret">
+    <span class="tag">1-2</span>
+    <h2>Turret: move, shoot, champion</h2>
+    <p>Rolls on a grey rail and tilts toward the drag. A yellow muzzle flash and a recoil on each burst. Charged: gold, white speed streaks on the sand when the champion leaves. Meter: glossy white capsule with a bolt.</p>
+    <div class="grid">
+      <figure><img src="ref/turret_move.gif" alt="Turret moving" loading="lazy" decoding="async"><figcaption>Moving</figcaption></figure>
+      <figure><img src="ref/turret_shoot.gif" alt="Turret shooting" loading="lazy" decoding="async"><figcaption>Shooting</figcaption></figure>
+      <figure><img src="ref/turret_champion.gif" alt="Champion shot" loading="lazy" decoding="async"><figcaption>Champion</figcaption></figure>
+      <figure><img src="ref/turret_still.png" alt="Turret close-up" loading="lazy" decoding="async"><figcaption>Close-up</figcaption></figure>
+    </div>
+  </section>
+
+  <section id="tower">
+    <span class="tag">3</span>
+    <h2>Enemy tower</h2>
+    <p>Red cap, grey body, the hit points on a black plate on the tower itself; cracks and smoke when hit, the number counts down.</p>
+    <div class="grid">
+      <figure><img src="ref/tower_still.png" alt="Tower" loading="lazy" decoding="async"><figcaption>Still</figcaption></figure>
+      <figure><img src="ref/tower_hit.gif" alt="Tower hit" loading="lazy" decoding="async"><figcaption>Taking the stream</figcaption></figure>
+    </div>
+  </section>
+
+  <section id="pipe">
+    <span class="tag">4</span>
+    <h2>Pipe: enter and leave</h2>
+    <p>Dark open mouths with a lighter ring; soldiers vanish in and burst out the far end.</p>
+    <div class="grid">
+      <figure><img src="ref/pipe_enter_leave.gif" alt="Soldiers through the pipe" loading="lazy" decoding="async"><figcaption>Through the pipe</figcaption></figure>
+      <figure><img src="ref/pipe_still.png" alt="Pipe" loading="lazy" decoding="async"><figcaption>Still</figcaption></figure>
+    </div>
+  </section>
+
+  <section id="soldiers">
+    <span class="tag">5</span>
+    <h2>Soldiers and their path</h2>
+    <p>Straight up, slide along a wall, then drift back toward the centre or the next gate: very simple pathing. The blob stays tight. Round head, round body, stubby arms, strong outline. Blue meets red: a white star burst.</p>
+    <div class="grid">
+      <figure><img src="ref/soldiers_path.gif" alt="Soldiers on the lane" loading="lazy" decoding="async"><figcaption>Whole lane</figcaption></figure>
+      <figure><img src="ref/soldiers_curved_pipe.gif" alt="Curved pipe level" loading="lazy" decoding="async"><figcaption>Curved-pipe level</figcaption></figure>
+      <figure><img src="ref/soldiers_closeup.png" alt="Soldier close-up" loading="lazy" decoding="async"><figcaption>Close-up</figcaption></figure>
+      <figure><img src="ref/fight_cancel.gif" alt="Blue meets red" loading="lazy" decoding="async"><figcaption>Fight and cancel</figcaption></figure>
+    </div>
+  </section>
+
+  <section id="pads">
+    <span class="tag">6</span>
+    <h2>x2, x3 pads</h2>
+    <p>Navy frame with raised corner posts, a glass-blue panel lit from inside, white number with a navy outline; sparkle and scale punch when crossed.</p>
+    <div class="grid">
+      <figure><img src="ref/pads_still.png" alt="Pads" loading="lazy" decoding="async"><figcaption>Still</figcaption></figure>
+      <figure><img src="ref/pads_pass.gif" alt="Soldiers crossing a pad" loading="lazy" decoding="async"><figcaption>Crossing</figcaption></figure>
+    </div>
+  </section>
+
+  <section id="beach">
+    <span class="tag">7</span>
+    <h2>Beach and water</h2>
+    <p>Sand with soft wave ridges, long blurred palm shadows, a warm dark band near the shore, white foam, light turquoise water.</p>
+    <div class="grid">
+      <figure><img src="ref/beach_full.png" alt="Full frame" loading="lazy" decoding="async"><figcaption>Full frame</figcaption></figure>
+      <figure><img src="ref/beach_top.png" alt="Top" loading="lazy" decoding="async"><figcaption>Top of the lane</figcaption></figure>
+      <figure><img src="ref/beach_bottom.png" alt="Bottom" loading="lazy" decoding="async"><figcaption>Bottom of the lane</figcaption></figure>
+    </div>
+  </section>
+
+  <section id="plants">
+    <span class="tag">8</span>
+    <h2>Plants</h2>
+    <p>Ringed curved trunks, fronds in two greens with a rib, small orange and green ground plants.</p>
+    <div class="grid">
+      <figure><img src="ref/plants_top_left.png" alt="Palms top left" loading="lazy" decoding="async"><figcaption>Top left</figcaption></figure>
+      <figure><img src="ref/plants_bottom.png" alt="Palms bottom" loading="lazy" decoding="async"><figcaption>Bottom</figcaption></figure>
+    </div>
+  </section>
+
+  <section id="rocks">
+    <span class="tag">9</span>
+    <h2>Rocks</h2>
+    <p>Sand-coloured boulders with a flat top and a lighter edge, blue-grey coral, orange pots, pebbles in five colours.</p>
+    <div class="grid">
+      <figure><img src="ref/rocks_left.png" alt="Rocks left" loading="lazy" decoding="async"><figcaption>Left</figcaption></figure>
+      <figure><img src="ref/rocks_right.png" alt="Rocks right" loading="lazy" decoding="async"><figcaption>Right</figcaption></figure>
+    </div>
+  </section>
+
+  <section id="walls">
+    <span class="tag">10</span>
+    <h2>Walls</h2>
+    <p>Tan beams with a lighter top face, rounded ends, a hard shadow on the sand along one side.</p>
+    <div class="grid">
+      <figure><img src="ref/walls.png" alt="Walls" loading="lazy" decoding="async"><figcaption>Beams and pipe</figcaption></figure>
+    </div>
+  </section>
+</main>
+<dialog id="zoom"><img alt=""></dialog>
+<script>
+  // a tap on a picture shows it big; a tap anywhere closes it
+  const zoom = document.getElementById('zoom');
+  const big = zoom.querySelector('img');
+  document.addEventListener('click', (e) => {
+    const img = e.target.closest('figure img');
+    if (img) { big.src = img.src; big.alt = img.alt; zoom.showModal(); return; }
+    if (zoom.open) zoom.close();
+  });
+</script>
+</body>
+</html>
