@@ -1,0 +1,18 @@
+{
+    "name": "UnityEssentials.BuildSetup.ExternalFileReference.Editor",
+    "rootNamespace": "",
+    "references": [
+        "GUID:450e6f872dd9bc446b43f7f3f5463b7a"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

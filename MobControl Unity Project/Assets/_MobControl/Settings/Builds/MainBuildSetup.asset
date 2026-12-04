@@ -1,0 +1,93 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f3d8f09a8c98bd54a95c925cc697e210, type: 3}
+  m_Name: MainBuildSetup
+  m_EditorClassIdentifier: 
+  CurrentIndex: 0
+  BuildsSetups:
+  - {fileID: 11400000, guid: 4c40816cbe7414fe7aa57ac9faf0479b, type: 2}
+  ImportantSettings: []
+  Stores:
+    AppStoreAppId: 
+    AppleTeamId: 
+    PlayDeveloperId: 
+    PlayAppId: 
+    PlayProductionTrackId: 
+    EpicOrganizationId: 
+    EpicProductId: 
+    EpicArtifactId: 
+    EpicPortalOrganizationSlug: 
+    EpicPortalProductSlug: 
+    EpicPortalStoreId: 
+    SteamAppId: 
+    SteamWindowsDepotId: 
+    SteamMacOSDepotId: 
+    SteamAccount: 
+    BuildFolder: Build
+    XcodeProdFolder: Build/IOS
+    XcodeDevFolder: Build/IOS_DEV
+    XcodeScheme: Unity-iPhone
+    XcodeArchivesFolder: Build/IOS_Archives
+    EpicClientIdEnvKey: epicBuildPatchToolClientId
+    EpicClientSecretEnvKey: epicBuildPatchToolClientSecret
+    AndroidFolder: Build/Android
+    WindowsFolder: Build/Windows
+    MacOSFolder: Build/MacOS
+    AndroidPublishScript: 
+    AndroidKeystorePassEnvKey: androidKeystorePassword
+    AndroidKeyAliasPassEnvKey: androidKeyAliasPassword
+    EpicBuildPatchToolFolder: ../BuildPatchTool
+    EpicWindowsBuildFolder:
+      RelativePath: Build/Windows
+    EpicMacOSBuildFolder:
+      RelativePath: Build/MacOS
+    SteamCmdFolder: ../Build Store Sender/SteamCMD
+    SteamPasswordEnvKey: steamBuildPassword
+    SteamMacAppName: 
+    SteamSetLiveBranch: 
+    SteamWindowsBuildFolder:
+      RelativePath: Build/Windows
+    SteamMacOSBuildFolder:
+      RelativePath: Build/MacOS
+    AppStoreConnectUrl: https://appstoreconnect.apple.com/apps/{AppStoreAppId}/distribution/ios/version/deliverable
+    PlayAppListUrl: https://play.google.com/console/u/0/developers/{PlayDeveloperId}/app-list
+    PlayDashboardUrl: https://play.google.com/console/u/0/developers/{PlayDeveloperId}/app/{PlayAppId}/app-dashboard
+    PlayProductionUrl: https://play.google.com/console/u/0/developers/{PlayDeveloperId}/app/{PlayAppId}/tracks/{PlayProductionTrackId}
+    EpicPortalUrl: https://dev.epicgames.com/portal/en-US/{EpicPortalOrganizationSlug}/products/{EpicPortalProductSlug}/epic-games-store/artifacts-and-binaries/{EpicPortalStoreId}/edit/{EpicArtifactId}/?order=desc&sortBy=lastArtifactOrBuildUpdatedAt
+    EpicBuildPatchToolDownloadUrl: https://launcher-public-service-prod06.ol.epicgames.com/launcher/api/installer/download/BuildPatchTool.zip
+    AndroidLastBuiltVersionCode: 0
+    SteamBuildsUrl: https://partner.steamgames.com/apps/builds/{SteamAppId}
+    SteamCmdDownloadMacUrl: https://steamcdn-a.akamaihd.net/client/installer/steamcmd_osx.tar.gz
+    SteamCmdDownloadWindowsUrl: https://steamcdn-a.akamaihd.net/client/installer/steamcmd.zip
+    WebGameName: 
+    WebDeployScript: 
+    WebProdFolder: Build/WebGL
+    WebDevFolder: Build/WebGL_DEV
+    WebLocalPort: 8000
+    WebUrl: https://play.kugle.app/{Prefix}/
+    PlayableLocalPort: 8000
+  ServerFiles:
+    ProdUrl: 
+    DevUrl: 
+    Folder:
+      Guid: 
+      RealPath: 
+      RealPathWithoutFinalSlash: 
+      PathFromResources: 
+      PathFromResourcesWithoutFinalSlash: 
+    ZipField: files
+    User: 
+    UserHeader: username
+    PasswordHeader: password
+    PasswordEnvKey: 
+    LocalCacheFolder: 
+    AssetPushes: []

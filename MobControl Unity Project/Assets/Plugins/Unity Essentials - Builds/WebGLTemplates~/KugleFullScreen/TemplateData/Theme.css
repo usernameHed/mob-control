@@ -1,0 +1,27 @@
+/* Theme of the loading screen of this game (WebGL template KugleFullScreen, Unity Essentials - Builds).
+   "Install template" replaces index.html only: this file, Background.png and Logo.png of TemplateData stay the game's.
+   - TemplateData/Background.png (optional): background image of the loading screen (else a dark gradient)
+   - TemplateData/Logo.png (optional): logo shown above the spinner (else the product name)
+   Uncomment and change what this game needs. */
+:root {
+  /* --kugle-text: #f2f2f2; */
+  /* --kugle-spinner: #44c4b0; */
+  /* --kugle-spinner-shadow: #000000; */
+  /* --kugle-spinner-shadow-opacity: .5; */
+  /* --kugle-progress-track: rgba(255, 255, 255, .12); */
+  /* --kugle-progress-fill: #44c4b0; */
+  /* --kugle-button: #44c4b0; */
+  /* --kugle-button-text: #ffffff; */
+  /* --kugle-button-shadow: #1f6f63; */
+}
+
+/* the logo in the bottom left corner instead of above the spinner:
+#kugle-logo {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: min(20em, 40vw);
+  max-width: none;
+  max-height: none;
+}
+*/

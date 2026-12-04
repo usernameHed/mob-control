@@ -28,11 +28,13 @@ namespace MobControl.Rendering
         private int _count;
         private int _drawnLastFlush;
 
-        public int Capacity { get { return (_capacity); } }
+        public int Capacity { get { return (Mathf.Min(_capacity, MAX_VERTICES / _frames.Frames[0].vertexCount)); } }
         public int Count { get { return (_count); } }
-        public int FrameCount { get { return (_frameVertices.Length); } }
+        public int FrameCount { get { return (_frames.Frames.Length); } }
 
-        private void Awake()
+        /// The big arrays (two Vector3 per vertex of every soldier: hundreds of thousands of JS objects in Luna) are
+        /// made on first use, not on load, so a crowd that is switched off costs no memory.
+        private void Initialise()
         {
             Mesh[] frames = _frames.Frames;
             _verticesPerUnit = frames[0].vertexCount;
@@ -85,6 +87,10 @@ namespace MobControl.Rendering
 
         public void Clear()
         {
+            if (_mesh == null)
+            {
+                Initialise();
+            }
             _count = 0;
         }
 

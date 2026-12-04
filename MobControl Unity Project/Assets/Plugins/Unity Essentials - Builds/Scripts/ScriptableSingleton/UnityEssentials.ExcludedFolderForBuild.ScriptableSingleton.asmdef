@@ -1,0 +1,16 @@
+{
+    "name": "UnityEssentials.ExcludedFolderForBuild.ScriptableSingleton",
+    "rootNamespace": "",
+    "references": [
+        "GUID:711131ed1af2f6840981100670e77548"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

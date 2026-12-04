@@ -89,6 +89,20 @@ own overlay before the engine starts: possible, not done (ad networks mostly sho
 Luna (PlayCanvas inside) caps the canvas at `maxPixelRatio` 2 by default (an iPhone is 3). `RenderQuality` sets it
 from a Playground field through `Bridge.Script.Write` (default 1.5).
 
+## Shortcuts (Build Settings > Launch in Prod)
+
+Opening Build Settings selects `MainBuildSetup`; with the PLAYABLE setup its Launch in Prod row is: **Settings**,
+**Size**, **Creatives** (website), **Build** (applies the setup: version, icon, scenes; then opens Playworks on Build &
+upload, click Build Develop there: Luna's code is obfuscated, its build cannot be started from ours), **Play in
+Chrome** (Luna's server if it runs, else `python3 -m http.server` on the same port), **Phone** (the LAN address).
+The FPS label shows `v<version> · <build time>` (`BuildStamp`, from the page's `document.lastModified`).
+
+## Memory (LP1024 "Huge RAM usage")
+
+A live reading while the playable runs (Chrome's `performance.memory`, the dev page included), limit 256 MB. 311 MB
+on 2026-12-04 with the crowd test: the CPU crowd allocated ~260k Vector3 objects on load even when switched off
+(now made on first use). Every C# struct is a JS object in Luna: no big Vector3 arrays per frame or per vertex.
+
 ## The loop while building
 
 1. Work and test in the Unity editor as usual (Play mode). The Luna calls are guarded so the editor still runs.

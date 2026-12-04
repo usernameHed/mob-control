@@ -52,7 +52,7 @@ namespace MobControl.EditorTools
             rect.anchorMax = new Vector2(1f, 1f);
             rect.pivot = new Vector2(0f, 1f);
             rect.anchoredPosition = new Vector2(30f, -30f);
-            rect.sizeDelta = new Vector2(-60f, 200f);
+            rect.sizeDelta = new Vector2(-60f, 260f);
             Text label = labelObject.AddComponent<Text>();
             label.font = AssetDatabase.LoadAssetAtPath<Font>("Assets/_MobControl/UI/Outfit-VariableFont.ttf");
             label.fontSize = 56;

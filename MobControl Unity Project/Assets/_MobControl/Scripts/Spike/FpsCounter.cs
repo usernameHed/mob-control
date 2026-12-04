@@ -1,3 +1,4 @@
+using MobControl.Playable;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -30,7 +31,7 @@ namespace MobControl.Spike
             }
             int fps = Mathf.RoundToInt(_frames / _elapsed);
             int worstMs = Mathf.RoundToInt(_worst * 1000f);
-            _label.text = fps + " FPS (worst " + worstMs + " ms)\n" + _crowd.Total + " soldiers";
+            _label.text = fps + " FPS (worst " + worstMs + " ms)\n" + _crowd.Total + " soldiers\n" + BuildStamp.Text;
             _frames = 0;
             _elapsed = 0f;
             _worst = 0f;

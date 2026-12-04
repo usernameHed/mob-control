@@ -495,6 +495,14 @@ MonoBehaviour:
     keywords:
       "\L\u2025": []
   - shaderCompilerPlatform: 9
+    shader: {fileID: 4800000, guid: d17053edc7e9046dbaef14077a9daeeb, type: 3}
+    passType: 13
+    passId: 0
+    subShaderIndex: 0
+    upToDate: 0
+    keywords:
+      "\L\u2025": []
+  - shaderCompilerPlatform: 9
     shader: {fileID: 106, guid: 0000000000000000f000000000000000, type: 0}
     passType: 0
     passId: 0
@@ -632,9 +640,25 @@ MonoBehaviour:
     upToDate: 0
     keywords:
       "\L\u2025": []
+  - shaderCompilerPlatform: 5
+    shader: {fileID: 4800000, guid: d17053edc7e9046dbaef14077a9daeeb, type: 3}
+    passType: 13
+    passId: 0
+    subShaderIndex: 0
+    upToDate: 0
+    keywords:
+      "\L\u2025": []
+  - shaderCompilerPlatform: 9
+    shader: {fileID: 4800000, guid: d17053edc7e9046dbaef14077a9daeeb, type: 3}
+    passType: 13
+    passId: 0
+    subShaderIndex: 0
+    upToDate: 0
+    keywords:
+      "\L\u2025": []
   _includedShaderVariants: []
   _excludedShaderVariants: []
-  version: 27
+  version: 49
   _shaderParsedShaders:
   - ParsedSubShaders:
     - Index: 0
@@ -1043,6 +1067,131 @@ MonoBehaviour:
     fallbackShader: {fileID: 4800000, guid: 36e335017ad71d54fbb10842863188ae, type: 3}
     CompilationErrors: []
     Variants: []
+  - ParsedSubShaders:
+    - Index: 0
+      Passes:
+      - Shader: {fileID: 4800000, guid: d17053edc7e9046dbaef14077a9daeeb, type: 3}
+        ShaderVariants:
+        - ShaderCompilerPlatform: 9
+          NoShaderVariant: 0
+          VertexProgram: "\n#version 300 es\n\n#define HLSLCC_ENABLE_UNIFORM_BUFFERS
+            0\n#if HLSLCC_ENABLE_UNIFORM_BUFFERS\n#define UNITY_UNIFORM\n#else\n#define
+            UNITY_UNIFORM uniform\n#endif\n#define UNITY_SUPPORTS_UNIFORM_LOCATION
+            0\n#if UNITY_SUPPORTS_UNIFORM_LOCATION\n#define UNITY_LOCATION(x) layout(location
+            = x)\n#define UNITY_BINDING(x) layout(binding = x, std140)\n#else\n#define
+            UNITY_LOCATION(x)\n#define UNITY_BINDING(x) layout(std140)\n#endif\nuniform
+            \tvec4 hlslcc_mtx4x4unity_MatrixVP[4];\nuniform \tvec4 _Units[128];\nuniform
+            \tfloat _Facing;\nuniform \tfloat _Swing;\nuniform \tfloat _Bob;\nin
+            highp vec3 in_POSITION0;\nin highp vec3 in_NORMAL0;\nin highp vec2 in_TEXCOORD0;\nin
+            highp vec2 in_TEXCOORD1;\nout mediump vec3 vs_TEXCOORD0;\nvec3 u_xlat0;\nfloat
+            u_xlat1;\nvec4 u_xlat2;\nvec4 u_xlat3;\nvec2 u_xlat4;\nint u_xlati4;\nvec2
+            u_xlat5;\nvec2 u_xlat8;\nfloat u_xlat12;\nvoid main()\n{\n    u_xlat0.x
+            = in_TEXCOORD0.x * _Swing;\n    u_xlati4 = int(in_TEXCOORD0.y);\n   
+            u_xlat8.x = sin(_Units[u_xlati4].z);\n    u_xlat0.x = u_xlat8.x * u_xlat0.x;\n   
+            u_xlat1 = cos(u_xlat0.x);\n    u_xlat0.x = sin(u_xlat0.x);\n    u_xlat5.xy
+            = in_POSITION0.zy + (-in_TEXCOORD1.yx);\n    u_xlat2.xy = u_xlat0.xx
+            * u_xlat5.xy;\n    u_xlat12 = u_xlat5.y * u_xlat1 + (-u_xlat2.x);\n   
+            u_xlat5.x = u_xlat5.x * u_xlat1 + u_xlat2.y;\n    u_xlat2.z = u_xlat5.x
+            + in_TEXCOORD1.y;\n    u_xlat12 = u_xlat12 + in_TEXCOORD1.x;\n    u_xlat8.x
+            = abs(u_xlat8.x) * _Bob + u_xlat12;\n    u_xlat3.x = u_xlat8.x * _Units[u_xlati4].w;\n   
+            u_xlat3 = u_xlat3.xxxx * hlslcc_mtx4x4unity_MatrixVP[1];\n    u_xlat2.x
+            = in_POSITION0.x;\n    u_xlat8.xy = u_xlat2.xz * vec2(_Facing);\n   
+            u_xlat4.xy = u_xlat8.xy * _Units[u_xlati4].ww + _Units[u_xlati4].xy;\n   
+            u_xlat2 = hlslcc_mtx4x4unity_MatrixVP[0] * u_xlat4.xxxx + u_xlat3;\n   
+            u_xlat2 = hlslcc_mtx4x4unity_MatrixVP[2] * u_xlat4.yyyy + u_xlat2;\n   
+            gl_Position = u_xlat2 + hlslcc_mtx4x4unity_MatrixVP[3];\n    u_xlat0.xy
+            = u_xlat0.xx * in_NORMAL0.zy;\n    u_xlat2.z = in_NORMAL0.z * u_xlat1
+            + u_xlat0.y;\n    u_xlat0.y = in_NORMAL0.y * u_xlat1 + (-u_xlat0.x);\n   
+            u_xlat2.x = in_NORMAL0.x;\n    u_xlat0.xz = u_xlat2.xz * vec2(_Facing);\n   
+            vs_TEXCOORD0.xyz = u_xlat0.xyz;\n    return;\n}\n\n"
+          FragmentProgram: "\n#version 300 es\n\nprecision highp float;\nprecision
+            highp int;\n#define HLSLCC_ENABLE_UNIFORM_BUFFERS 0\n#if HLSLCC_ENABLE_UNIFORM_BUFFERS\n#define
+            UNITY_UNIFORM\n#else\n#define UNITY_UNIFORM uniform\n#endif\n#define
+            UNITY_SUPPORTS_UNIFORM_LOCATION 0\n#if UNITY_SUPPORTS_UNIFORM_LOCATION\n#define
+            UNITY_LOCATION(x) layout(location = x)\n#define UNITY_BINDING(x) layout(binding
+            = x, std140)\n#else\n#define UNITY_LOCATION(x)\n#define UNITY_BINDING(x)
+            layout(std140)\n#endif\nuniform \tvec4 _MainLightPosition;\nuniform \tmediump
+            vec4 _MainLightColor;\nuniform \tmediump vec4 _BaseColor;\nuniform \tmediump
+            vec4 _Ambient;\nin mediump  vec3 vs_TEXCOORD0;\nlayout(location = 0)
+            out mediump vec4 SV_Target0;\nmediump vec3 u_xlat16_0;\nvoid main()\n{\n   
+            u_xlat16_0.x = dot(vs_TEXCOORD0.xyz, vs_TEXCOORD0.xyz);\n    u_xlat16_0.x
+            = inversesqrt(u_xlat16_0.x);\n    u_xlat16_0.xyz = u_xlat16_0.xxx * vs_TEXCOORD0.xyz;\n   
+            u_xlat16_0.x = dot(u_xlat16_0.xyz, _MainLightPosition.xyz);\n    u_xlat16_0.x
+            = clamp(u_xlat16_0.x, 0.0, 1.0);\n    u_xlat16_0.xyz = _MainLightColor.xyz
+            * u_xlat16_0.xxx + _Ambient.xyz;\n    SV_Target0.xyz = u_xlat16_0.xyz
+            * _BaseColor.xyz;\n    SV_Target0.w = 1.0;\n    return;\n}\n\n"
+          LOD: 0
+          readDepth: 0
+          PassId: 0
+          SubShaderIndex: 0
+          Keywords:
+            "\L\u2025": []
+          Tags:
+          - Key: LIGHTMODE
+            Value: UniversalForward
+          - Key: QUEUE
+            Value: Geometry
+          - Key: RenderType
+            Value: Opaque
+        DefinedKeywords:
+          "\L\u2025":
+          - STEREO_CUBEMAP_RENDER_ON
+          - STEREO_INSTANCING_ON
+          - STEREO_MULTIVIEW_ON
+          - UNITY_SINGLE_PASS_STEREO
+        KeywordGroups: []
+        KeywordsMinimalCardinality: 0
+        ContainsInvalidVariant: 0
+        VariantStructures:
+        - shaderCompilerPlatform: 9
+          shader: {fileID: 4800000, guid: d17053edc7e9046dbaef14077a9daeeb, type: 3}
+          passType: 13
+          passId: 0
+          subShaderIndex: 0
+          upToDate: 0
+          keywords:
+            "\L\u2025": []
+        CompilationErrors: []
+        HasDepthReader: 0
+        Id: 0
+        SubShaderIndex: 0
+        SerializedObjectId: 0
+        Tags:
+        - Key: LIGHTMODE
+          Value: UniversalForward
+        - Key: QUEUE
+          Value: Geometry
+        - Key: RenderType
+          Value: Opaque
+        UsePass:
+          shader: 
+          pass: 
+        GrabPassTextureName: 
+        PlatformMask: -1
+      Shader: {fileID: 4800000, guid: d17053edc7e9046dbaef14077a9daeeb, type: 3}
+      Tags:
+      - Key: QUEUE
+        Value: Geometry
+      - Key: RenderType
+        Value: Opaque
+    Shader: {fileID: 4800000, guid: d17053edc7e9046dbaef14077a9daeeb, type: 3}
+    ShaderPath: Assets/_MobControl/Art/Shaders/Crowd.shader
+    ShaderDefinedKeywords:
+    - STEREO_CUBEMAP_RENDER_ON
+    - STEREO_INSTANCING_ON
+    - STEREO_MULTIVIEW_ON
+    - UNITY_SINGLE_PASS_STEREO
+    fallbackShader: {fileID: 0}
+    CompilationErrors: []
+    Variants:
+    - shaderCompilerPlatform: 9
+      shader: {fileID: 4800000, guid: d17053edc7e9046dbaef14077a9daeeb, type: 3}
+      passType: 13
+      passId: 0
+      subShaderIndex: 0
+      upToDate: 0
+      keywords:
+        "\L\u2025": []
   - ParsedSubShaders:
     - Index: 0
       Passes:
@@ -16915,4 +17064,4 @@ MonoBehaviour:
       keywords:
         "\L\u2025": []
   _modifiedShaders: []
-  invalidShaders: 1
+  invalidShaders: 0

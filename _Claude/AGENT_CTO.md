@@ -86,7 +86,11 @@ Ugo's Unity Essentials plugins (Ugo, 2026-12-04: editor tools only, nothing in t
 no toolbar button before 6.3), Peek And Bookmark, SmartSceneView, TimeScale, in `Assets/Plugins/Unity Essentials - <Name>/`.
 All editor-only assemblies. Made to compile in 6.0 in UnityEssentials (commit c86058d8: `UNITY_6000_3_OR_NEWER` guards,
 the pre-6.3 ToolbarExtender restored); change them there, then copy. If Luna's build trips on them, add `Assets/Plugins/`
-to the plugin window's Code Exclusions. Not copied: Builds, Env, Scene Workflow (runtime code, no use in a playable).
+to the plugin window's Code Exclusions. Builds (+ the SceneReference part of Scene Workflow, as in Burst) added 2026-12-04 at Ugo's
+request: `Settings/Builds/MainBuildSetup.asset` with one setup, PLAYABLE (Web, Playable ticked, the Playable scene, the
+Mob Control icon); Build Settings selects it and Launch in Prod shows the playable row (UnityEssentials 010a4aea).
+Its runtime assemblies are excluded by luna.json (`Assets/Plugins/`): checked, no UnityEssentials code in the Luna
+build. Not copied: Env (runtime secrets, no use in a playable).
 
 ## Rules
 

@@ -1,0 +1,18 @@
+{
+    "name": "UnityEssentials.Builds.PropertyAttribute.Button.Editor",
+    "rootNamespace": "",
+    "references": [
+        "GUID:c4cb57e776d19aa44b4260b46df9793b"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": true,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

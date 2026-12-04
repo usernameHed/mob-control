@@ -1,0 +1,352 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dbffe591ad72048948aedfb85933358a, type: 3}
+  m_Name: PLAYABLE
+  m_EditorClassIdentifier: 
+  SetupName: PLAYABLE
+  Icon: {fileID: 21300000, guid: 37e9076c7f71240a2aa050ee45e76bb4, type: 3}
+  DefaultScreenWidth: 1080
+  DefaultScreenHeight: 1920
+  BundleVersion: 1.0.0
+  BundleVersionCode: 1
+  SceneToLoad:
+  - scenePath: Assets/_MobControl/Scenes/Playable.unity
+    sceneAsset: {fileID: 102900000, guid: 39fb0e2292f1f4c7eb8c05678c9998ac, type: 3}
+  ForceSingleInstance: 1
+  ResizableWindow: 1
+  AllowFullScreenSwitch: 1
+  FileToMoveToRuntime: []
+  FileToExecuteBeforeBuild: []
+  CommandToExecuteBeforeBuild: []
+  PathToRemoveFromBuild:
+    Folder1:
+      Guid: 
+      RealPath: 
+      RealPathWithoutFinalSlash: 
+      PathFromResources: 
+      PathFromResourcesWithoutFinalSlash: 
+    Folder2:
+      Guid: 
+      RealPath: 
+      RealPathWithoutFinalSlash: 
+      PathFromResources: 
+      PathFromResourcesWithoutFinalSlash: 
+    Folder3:
+      Guid: 
+      RealPath: 
+      RealPathWithoutFinalSlash: 
+      PathFromResources: 
+      PathFromResourcesWithoutFinalSlash: 
+    Folder4:
+      Guid: 
+      RealPath: 
+      RealPathWithoutFinalSlash: 
+      PathFromResources: 
+      PathFromResourcesWithoutFinalSlash: 
+    Folder5:
+      Guid: 
+      RealPath: 
+      RealPathWithoutFinalSlash: 
+      PathFromResources: 
+      PathFromResourcesWithoutFinalSlash: 
+    Folder6:
+      Guid: 
+      RealPath: 
+      RealPathWithoutFinalSlash: 
+      PathFromResources: 
+      PathFromResourcesWithoutFinalSlash: 
+    Folder7:
+      Guid: 
+      RealPath: 
+      RealPathWithoutFinalSlash: 
+      PathFromResources: 
+      PathFromResourcesWithoutFinalSlash: 
+    Folder8:
+      Guid: 
+      RealPath: 
+      RealPathWithoutFinalSlash: 
+      PathFromResources: 
+      PathFromResourcesWithoutFinalSlash: 
+    Folder9:
+      Guid: 
+      RealPath: 
+      RealPathWithoutFinalSlash: 
+      PathFromResources: 
+      PathFromResourcesWithoutFinalSlash: 
+    Folder10:
+      Guid: 
+      RealPath: 
+      RealPathWithoutFinalSlash: 
+      PathFromResources: 
+      PathFromResourcesWithoutFinalSlash: 
+    Folder11:
+      Guid: 
+      RealPath: 
+      RealPathWithoutFinalSlash: 
+      PathFromResources: 
+      PathFromResourcesWithoutFinalSlash: 
+    Folder12:
+      Guid: 
+      RealPath: 
+      RealPathWithoutFinalSlash: 
+      PathFromResources: 
+      PathFromResourcesWithoutFinalSlash: 
+    Folder13:
+      Guid: 
+      RealPath: 
+      RealPathWithoutFinalSlash: 
+      PathFromResources: 
+      PathFromResourcesWithoutFinalSlash: 
+    Folder14:
+      Guid: 
+      RealPath: 
+      RealPathWithoutFinalSlash: 
+      PathFromResources: 
+      PathFromResourcesWithoutFinalSlash: 
+    Folder15:
+      Guid: 
+      RealPath: 
+      RealPathWithoutFinalSlash: 
+      PathFromResources: 
+      PathFromResourcesWithoutFinalSlash: 
+    Folder16:
+      Guid: 
+      RealPath: 
+      RealPathWithoutFinalSlash: 
+      PathFromResources: 
+      PathFromResourcesWithoutFinalSlash: 
+    Folder17:
+      Guid: 
+      RealPath: 
+      RealPathWithoutFinalSlash: 
+      PathFromResources: 
+      PathFromResourcesWithoutFinalSlash: 
+    Folder18:
+      Guid: 
+      RealPath: 
+      RealPathWithoutFinalSlash: 
+      PathFromResources: 
+      PathFromResourcesWithoutFinalSlash: 
+    Folder19:
+      Guid: 
+      RealPath: 
+      RealPathWithoutFinalSlash: 
+      PathFromResources: 
+      PathFromResourcesWithoutFinalSlash: 
+    Folder20:
+      Guid: 
+      RealPath: 
+      RealPathWithoutFinalSlash: 
+      PathFromResources: 
+      PathFromResourcesWithoutFinalSlash: 
+    Folder21:
+      Guid: 
+      RealPath: 
+      RealPathWithoutFinalSlash: 
+      PathFromResources: 
+      PathFromResourcesWithoutFinalSlash: 
+    Folder22:
+      Guid: 
+      RealPath: 
+      RealPathWithoutFinalSlash: 
+      PathFromResources: 
+      PathFromResourcesWithoutFinalSlash: 
+    Folder23:
+      Guid: 
+      RealPath: 
+      RealPathWithoutFinalSlash: 
+      PathFromResources: 
+      PathFromResourcesWithoutFinalSlash: 
+    Folder24:
+      Guid: 
+      RealPath: 
+      RealPathWithoutFinalSlash: 
+      PathFromResources: 
+      PathFromResourcesWithoutFinalSlash: 
+    Folder25:
+      Guid: 
+      RealPath: 
+      RealPathWithoutFinalSlash: 
+      PathFromResources: 
+      PathFromResourcesWithoutFinalSlash: 
+    Folder26:
+      Guid: 
+      RealPath: 
+      RealPathWithoutFinalSlash: 
+      PathFromResources: 
+      PathFromResourcesWithoutFinalSlash: 
+    Folder27:
+      Guid: 
+      RealPath: 
+      RealPathWithoutFinalSlash: 
+      PathFromResources: 
+      PathFromResourcesWithoutFinalSlash: 
+    Folder28:
+      Guid: 
+      RealPath: 
+      RealPathWithoutFinalSlash: 
+      PathFromResources: 
+      PathFromResourcesWithoutFinalSlash: 
+    Folder29:
+      Guid: 
+      RealPath: 
+      RealPathWithoutFinalSlash: 
+      PathFromResources: 
+      PathFromResourcesWithoutFinalSlash: 
+    Folder30:
+      Guid: 
+      RealPath: 
+      RealPathWithoutFinalSlash: 
+      PathFromResources: 
+      PathFromResourcesWithoutFinalSlash: 
+  pathToMove:
+    Folder1:
+      From:
+        Guid: 
+        RealPath: 
+        RealPathWithoutFinalSlash: 
+        PathFromResources: 
+        PathFromResourcesWithoutFinalSlash: 
+      To:
+        Guid: 
+        RealPath: 
+        RealPathWithoutFinalSlash: 
+        PathFromResources: 
+        PathFromResourcesWithoutFinalSlash: 
+    Folder2:
+      From:
+        Guid: 
+        RealPath: 
+        RealPathWithoutFinalSlash: 
+        PathFromResources: 
+        PathFromResourcesWithoutFinalSlash: 
+      To:
+        Guid: 
+        RealPath: 
+        RealPathWithoutFinalSlash: 
+        PathFromResources: 
+        PathFromResourcesWithoutFinalSlash: 
+    Folder3:
+      From:
+        Guid: 
+        RealPath: 
+        RealPathWithoutFinalSlash: 
+        PathFromResources: 
+        PathFromResourcesWithoutFinalSlash: 
+      To:
+        Guid: 
+        RealPath: 
+        RealPathWithoutFinalSlash: 
+        PathFromResources: 
+        PathFromResourcesWithoutFinalSlash: 
+    Folder4:
+      From:
+        Guid: 
+        RealPath: 
+        RealPathWithoutFinalSlash: 
+        PathFromResources: 
+        PathFromResourcesWithoutFinalSlash: 
+      To:
+        Guid: 
+        RealPath: 
+        RealPathWithoutFinalSlash: 
+        PathFromResources: 
+        PathFromResourcesWithoutFinalSlash: 
+    Folder5:
+      From:
+        Guid: 
+        RealPath: 
+        RealPathWithoutFinalSlash: 
+        PathFromResources: 
+        PathFromResourcesWithoutFinalSlash: 
+      To:
+        Guid: 
+        RealPath: 
+        RealPathWithoutFinalSlash: 
+        PathFromResources: 
+        PathFromResourcesWithoutFinalSlash: 
+    Folder6:
+      From:
+        Guid: 
+        RealPath: 
+        RealPathWithoutFinalSlash: 
+        PathFromResources: 
+        PathFromResourcesWithoutFinalSlash: 
+      To:
+        Guid: 
+        RealPath: 
+        RealPathWithoutFinalSlash: 
+        PathFromResources: 
+        PathFromResourcesWithoutFinalSlash: 
+    Folder7:
+      From:
+        Guid: 
+        RealPath: 
+        RealPathWithoutFinalSlash: 
+        PathFromResources: 
+        PathFromResourcesWithoutFinalSlash: 
+      To:
+        Guid: 
+        RealPath: 
+        RealPathWithoutFinalSlash: 
+        PathFromResources: 
+        PathFromResourcesWithoutFinalSlash: 
+    Folder8:
+      From:
+        Guid: 
+        RealPath: 
+        RealPathWithoutFinalSlash: 
+        PathFromResources: 
+        PathFromResourcesWithoutFinalSlash: 
+      To:
+        Guid: 
+        RealPath: 
+        RealPathWithoutFinalSlash: 
+        PathFromResources: 
+        PathFromResourcesWithoutFinalSlash: 
+    Folder9:
+      From:
+        Guid: 
+        RealPath: 
+        RealPathWithoutFinalSlash: 
+        PathFromResources: 
+        PathFromResourcesWithoutFinalSlash: 
+      To:
+        Guid: 
+        RealPath: 
+        RealPathWithoutFinalSlash: 
+        PathFromResources: 
+        PathFromResourcesWithoutFinalSlash: 
+    Folder10:
+      From:
+        Guid: 
+        RealPath: 
+        RealPathWithoutFinalSlash: 
+        PathFromResources: 
+        PathFromResourcesWithoutFinalSlash: 
+      To:
+        Guid: 
+        RealPath: 
+        RealPathWithoutFinalSlash: 
+        PathFromResources: 
+        PathFromResourcesWithoutFinalSlash: 
+  ScriptableObjectsToCleanUp: []
+  PlatformSpecific:
+    Platforms: []
+  Platforms:
+  - Target: 20
+    DedicatedServer: 0
+  Playable: 1
+  FileToExecuteAfterBuild: []
+  CommandToExecuteAfterBuild: []
+  CommandToExecuteAfterBuildOnIOS: []
+  WebOptimization: 0

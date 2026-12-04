@@ -15,6 +15,13 @@ about 300 lines, move the oldest entries word for word to `SESSION_HISTORY.md` (
 
 ---
 
+## 2026-12-04: Builds plugin with a Playable mode, version on screen, RAM warning
+
+- Ugo: add the Builds plugin, a Playable option (Build Settings opens it; buttons for Luna settings, build, Chrome),
+  in every copy, nothing in the playable; show the version; LP1024 RAM 311 MB; iPhone 38 FPS (build without RenderQuality).
+- Done: UnityEssentials 010a4aea (Playable tick, LaunchInProd.Playable.cs), ported to Burst/Kugle/Tankistador; here:
+  Builds + SceneReference, PLAYABLE setup, BuildStamp in the FPS label, CPU crowd arrays made on first use.
+
 ## 2026-12-04: GPU crowd 42 FPS on iPhone, loading screen
 
 - Ugo: GPU crowd **42 FPS (worst 36 ms) at 450** on iPhone, not 60; asked for a nicer loading screen (like UE's).

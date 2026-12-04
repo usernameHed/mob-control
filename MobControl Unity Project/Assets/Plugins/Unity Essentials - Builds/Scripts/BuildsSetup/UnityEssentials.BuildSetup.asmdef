@@ -1,0 +1,20 @@
+{
+    "name": "UnityEssentials.BuildSetup",
+    "rootNamespace": "",
+    "references": [
+        "GUID:12a81dd515af13d4398d15eb658e0a32",
+        "GUID:db6ca3b7ddb14704880d9c798b6a5a02",
+        "GUID:450e6f872dd9bc446b43f7f3f5463b7a",
+        "GUID:711131ed1af2f6840981100670e77548",
+        "GUID:db8ee0bd181df48008ba46b5e70282dc"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
