@@ -76,8 +76,9 @@ In the Playworks Plugin window (https://docs.lunalabs.io/docs/playable/playable-
 ## Loading screen (preloader)
 
 Luna's own, from its template (`Luna/pipeline/templates/html/resources/pug/preloader.pug`): a background, an icon, the
-game's name and a progress bar. Default: black, an empty icon, no name. Set in **Settings > Advanced > Preloader**
-(icon, background colour); the same values are parameters in Playworks (`parameter/preloader/color`,
+game's name and a progress bar. Default: black, an empty icon, no name. **Not** in Settings > Advanced (checked 2026-12-04, 7.2.0: Advanced has
+Base64, anti-aliasing, realtime shadows, batching, compiler v2). The icon is Unity's Player Settings default icon, the
+name the product name; colour and logo are parameters of the creative in Playworks (`parameter/preloader/color`,
 `asset/preloader/icon`, `asset/preloader/logo`), so a UA team can change them per creative. The background is written
 as CSS `background:`, so a gradient may work [?]. Our icon: `Assets/_MobControl/UI/Preloader_Icon.png` (the logo,
 square). A fully custom loader (like Unity Essentials' WebGL template) would need an external JS library drawing its
