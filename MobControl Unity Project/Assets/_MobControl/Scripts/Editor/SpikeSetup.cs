@@ -45,24 +45,17 @@ namespace MobControl.EditorTools
             scaler.referenceResolution = new Vector2(1080f, 1920f);
             scaler.matchWidthOrHeight = 0.5f;
 
-            GameObject labelObject = new GameObject("FPS", typeof(RectTransform));
-            labelObject.transform.SetParent(hud.transform, false);
-            RectTransform rect = labelObject.GetComponent<RectTransform>();
-            rect.anchorMin = new Vector2(0f, 1f);
-            rect.anchorMax = new Vector2(1f, 1f);
-            rect.pivot = new Vector2(0f, 1f);
-            rect.anchoredPosition = new Vector2(30f, -30f);
-            rect.sizeDelta = new Vector2(-60f, 260f);
-            Text label = labelObject.AddComponent<Text>();
-            label.font = AssetDatabase.LoadAssetAtPath<Font>("Assets/_MobControl/UI/Outfit-VariableFont.ttf");
-            label.fontSize = 56;
-            label.color = Color.white;
-            label.text = "FPS";
-            labelObject.AddComponent<Outline>().effectColor = new Color(0f, 0f, 0f, 0.8f);
+            // Three labels, one per line: each changes on its own, so the counter never builds a string per refresh.
+            Font font = AssetDatabase.LoadAssetAtPath<Font>("Assets/_MobControl/UI/Outfit-VariableFont.ttf");
+            Text fpsLabel = AddLabel(hud.transform, "FPS", font, 0f, 70f, "FPS");
+            Text worstLabel = AddLabel(hud.transform, "Worst", font, -70f, 70f, "worst");
+            Text infoLabel = AddLabel(hud.transform, "Info", font, -140f, 140f, "soldiers");
 
-            FpsCounter counter = labelObject.AddComponent<FpsCounter>();
+            FpsCounter counter = hud.AddComponent<FpsCounter>();
             SerializedObject serializedCounter = new SerializedObject(counter);
-            serializedCounter.FindProperty("_label").objectReferenceValue = label;
+            serializedCounter.FindProperty("_fpsLabel").objectReferenceValue = fpsLabel;
+            serializedCounter.FindProperty("_worstLabel").objectReferenceValue = worstLabel;
+            serializedCounter.FindProperty("_infoLabel").objectReferenceValue = infoLabel;
             serializedCounter.FindProperty("_crowd").objectReferenceValue = spike;
             serializedCounter.ApplyModifiedPropertiesWithoutUndo();
 
@@ -72,6 +65,25 @@ namespace MobControl.EditorTools
             EditorSceneManager.SaveScene(root.scene);
             Selection.activeGameObject = root;
             Debug.Log("[Spike] Crowd test added and scene saved");
+        }
+
+        private static Text AddLabel(Transform parent, string name, Font font, float top, float height, string text)
+        {
+            GameObject labelObject = new GameObject(name, typeof(RectTransform));
+            labelObject.transform.SetParent(parent, false);
+            RectTransform rect = labelObject.GetComponent<RectTransform>();
+            rect.anchorMin = new Vector2(0f, 1f);
+            rect.anchorMax = new Vector2(1f, 1f);
+            rect.pivot = new Vector2(0f, 1f);
+            rect.anchoredPosition = new Vector2(30f, -30f + top);
+            rect.sizeDelta = new Vector2(-60f, height);
+            Text label = labelObject.AddComponent<Text>();
+            label.font = font;
+            label.fontSize = 56;
+            label.color = Color.white;
+            label.text = text;
+            labelObject.AddComponent<Outline>().effectColor = new Color(0f, 0f, 0f, 0.8f);
+            return (label);
         }
 
         /// <summary>The Playground's resolution and shadow switches; kept in the real game too.</summary>
