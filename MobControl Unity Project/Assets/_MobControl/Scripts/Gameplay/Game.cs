@@ -27,7 +27,7 @@ namespace MobControl.Gameplay
         [LunaPlaygroundField("Seconds between waves", 6, "Gameplay")]
         [SerializeField] private float _waveInterval = 2.4f;
         [LunaPlaygroundField("Red soldiers already running at start", 7, "Gameplay")]
-        [SerializeField] private int _introRed = 10;
+        [SerializeField] private int _introRed = 24;
         [LunaPlaygroundField("Red giant at (s), 0 = none", 8, "Gameplay")]
         [SerializeField] private float _redGiantAt = 14f;
         [LunaPlaygroundField("Giant hit points", 9, "Gameplay")]
@@ -162,7 +162,8 @@ namespace MobControl.Gameplay
             _waveTimer = 3.5f;
 
             // the hook: enemies already on their way, so holding the screen is urgent from the first second
-            Clump(0f, 9.5f, _introRed, 0f);
+            // the game's opening: a column marching down the left corridor, into the x3 and x2
+            Column(-1.25f, 10.5f, _introRed, 3);
             LunaBridge.TutorialStarted();
         }
 
@@ -361,6 +362,18 @@ namespace MobControl.Gameplay
             // dropped on the player's side of the lane: they fall onto the stream, as the game's red blobs do
             float centre = Mathf.Clamp(_cannon.X * 0.7f + (Random.value - 0.5f) * 3f, -3.2f, 3.2f);
             Clump(centre, TOWER_Z - 1.6f, count, _time);
+        }
+
+        /// <summary>A marching column of enemies, `wide` abreast, its head at headZ, going back up the lane.</summary>
+        private void Column(float centreX, float headZ, int count, int wide)
+        {
+            float spacing = _sim.Radius * 2f * 1.05f;
+            for (int k = 0; k < count; k++)
+            {
+                float x = centreX + (k % wide - (wide - 1) * 0.5f) * spacing + (Random.value - 0.5f) * 0.08f;
+                float z = headZ + (k / wide) * spacing + (Random.value - 0.5f) * 0.08f;
+                _sim.Spawn(CrowdState.RED, CrowdState.SOLDIER, x, z, -_redSpeed, 1f, 1f, 0f);
+            }
         }
 
         /// <summary>A tight round group of enemies (a sunflower pattern: even, no holes), as the game's red blobs.</summary>
