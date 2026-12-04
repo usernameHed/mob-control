@@ -157,7 +157,7 @@ namespace MobControl.EditorTools
             sun.color = new Color(1f, 0.95f, 0.86f);
             sun.intensity = 1.15f;
             sun.shadows = LightShadows.Soft;
-            sun.shadowStrength = 0.55f;
+            sun.shadowStrength = 0.42f;
             sunObject.transform.rotation = Quaternion.Euler(50f, -35f, 0f);
             // a bright, slightly cool fill, so the shaded sides stay soft as in the game
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
@@ -268,6 +268,7 @@ namespace MobControl.EditorTools
             GameObject slanted = Flat("Beam slanted", PrimitiveType.Cube, wood, middle + new Vector3(0f, 0.25f, 0f), new Vector3(length, 0.5f, 0.9f));
             slanted.transform.rotation = Quaternion.Euler(0f, angle, 0f);
             slanted.transform.SetParent(root.transform, true);
+            SceneryBuilder.Decal(root.transform, "Beam shade", "SoftRect.png", new Color(0.35f, 0.25f, 0.12f, 0.5f), middle + new Vector3(0.15f, 0f, -0.1f), length + 0.9f, 1.7f, angle);
             for (int k = 0; k < 5; k++)
             {
                 Vector3 at = Vector3.Lerp(from, to, (k + 0.5f) / 5f);
@@ -290,9 +291,12 @@ namespace MobControl.EditorTools
                 ring.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
                 ring.transform.SetParent(root.transform, true);
             }
+            SceneryBuilder.Decal(root.transform, "Pipe shade", "SoftRect.png", new Color(0.35f, 0.25f, 0.12f, 0.5f), new Vector3(3.75f, 0f, 10.1f), 2.2f, 8.2f, 0f);
+            // the pipe is a passage: soldiers going its way run through it and come out the other end
             Obstacle tubeBox = tube.AddComponent<Obstacle>();
             tubeBox.HalfWidth = 0.6f;
             tubeBox.HalfDepth = 3.7f;
+            tubeBox.Tunnel = true;
             obstacles.Add(tubeBox);
             SetStatic(root);
             return (obstacles.ToArray());
@@ -303,6 +307,7 @@ namespace MobControl.EditorTools
             GameObject beam = Flat("Beam", PrimitiveType.Cube, wood, at + new Vector3(0f, 0.25f, 0f), new Vector3(width, 0.5f, depth));
             beam.transform.rotation = Quaternion.Euler(0f, turn, 0f);
             beam.transform.SetParent(parent, true);
+            SceneryBuilder.Decal(parent, "Beam shade", "SoftRect.png", new Color(0.35f, 0.25f, 0.12f, 0.5f), at + new Vector3(0.15f, 0f, -0.1f), width + 0.9f, depth + 0.8f, turn);
             Obstacle obstacle = beam.AddComponent<Obstacle>();
             obstacle.HalfWidth = width * 0.5f;
             obstacle.HalfDepth = depth * 0.5f;
@@ -328,19 +333,30 @@ namespace MobControl.EditorTools
             GameObject root = new GameObject(name);
             root.transform.position = at;
             float width = halfWidth * 2f;
-            // a navy tray, a pale glowing panel lighter at the back, a navy lip in front, two navy posts at the back
-            GameObject under = Flat("Base", PrimitiveType.Cube, s_padBase, at + new Vector3(0f, 0.06f, 0f), new Vector3(width + 0.2f, 0.12f, 1.25f));
-            under.transform.SetParent(root.transform, true);
-            GameObject face = Flat("Top", PrimitiveType.Cube, top, at + new Vector3(0f, 0.14f, -0.12f), new Vector3(width - 0.1f, 0.06f, 0.82f));
-            face.transform.SetParent(root.transform, true);
-            GameObject back = Flat("Glow", PrimitiveType.Cube, rim, at + new Vector3(0f, 0.15f, 0.42f), new Vector3(width - 0.1f, 0.06f, 0.28f));
-            back.transform.SetParent(root.transform, true);
-            GameObject lip = Flat("Lip", PrimitiveType.Cube, s_padBase, at + new Vector3(0f, 0.13f, -0.6f), new Vector3(width + 0.2f, 0.14f, 0.1f));
-            lip.transform.SetParent(root.transform, true);
+            float depth = 1.35f;
+            // the pad is a picture (navy frame, glowing panel) on a flat quad, with a soft shade under it and two
+            // navy posts at its back corners: crisp from any distance, three draw calls
+            SceneryBuilder.Decal(root.transform, "Pad shade", "SoftRect.png", new Color(0.35f, 0.25f, 0.12f, 0.45f), at + new Vector3(0.12f, 0f, -0.1f), width + 0.9f, depth + 0.9f, 0f);
+            GameObject face = new GameObject("Top");
+            face.transform.SetParent(root.transform, false);
+            face.transform.position = at + new Vector3(0f, 0.03f, 0f);
+            face.transform.localScale = new Vector3(width + 0.2f, 1f, depth);
+            face.AddComponent<MeshFilter>().sharedMesh = SceneryBuilder.GroundQuad();
+            MeshRenderer faceRenderer = face.AddComponent<MeshRenderer>();
+            Material padMaterial = new Material(Shader.Find("MobControl/Overlay"));
+            padMaterial.name = "GatePad";
+            padMaterial.SetTexture("_MainTex", AssetDatabase.LoadAssetAtPath<Texture2D>(ROOT + "/Art/Textures/GatePad.png"));
+            padMaterial.SetColor("_BaseColor", Color.white);
+            // drawn after the soft shade under it, whatever the camera distance says
+            padMaterial.renderQueue = 2995;
+            AssetDatabase.CreateAsset(padMaterial, MATERIALS + name.Replace(" ", "_") + ".mat");
+            faceRenderer.sharedMaterial = padMaterial;
+            faceRenderer.shadowCastingMode = ShadowCastingMode.Off;
+            faceRenderer.receiveShadows = false;
             for (int side = -1; side <= 1; side += 2)
             {
-                GameObject post = Flat("Post", PrimitiveType.Cube, s_padBase, at + new Vector3(side * (halfWidth + 0.02f), 0.32f, 0.38f), new Vector3(0.2f, 0.62f, 0.42f));
-                post.transform.rotation = Quaternion.Euler(0f, 0f, side * -8f);
+                GameObject post = Flat("Post", PrimitiveType.Cube, s_padBase, at + new Vector3(side * (halfWidth + 0.06f), 0.3f, 0.5f), new Vector3(0.18f, 0.6f, 0.36f));
+                post.transform.rotation = Quaternion.Euler(0f, 0f, side * -6f);
                 post.transform.SetParent(root.transform, true);
             }
             Gate gate = root.AddComponent<Gate>();
@@ -349,7 +365,8 @@ namespace MobControl.EditorTools
             gate.MoveAmplitude = 0f;
             gate.MoveSpeed = 0.2f;
             SerializedObject serialized = new SerializedObject(gate);
-            serialized.FindProperty("_top").objectReferenceValue = face.GetComponent<Renderer>();
+            serialized.FindProperty("_top").objectReferenceValue = faceRenderer;
+            serialized.FindProperty("_topColor").colorValue = Color.white;
             serialized.ApplyModifiedPropertiesWithoutUndo();
             return (gate);
         }
@@ -675,7 +692,11 @@ namespace MobControl.EditorTools
             material.SetColor("_BaseColor", colour);
             if (material.HasProperty("_Smoothness"))
             {
-                material.SetFloat("_Smoothness", 0.12f);
+                // the game's plastic toy sheen
+                material.SetFloat("_Smoothness", 0.32f);
+                material.SetFloat("_SpecularHighlights", 1f);
+                material.SetColor("_SpecColor", new Color(0.35f, 0.35f, 0.35f, 1f));
+                material.EnableKeyword("_SPECULAR_COLOR");
             }
             EditorUtility.SetDirty(material);
             return (material);

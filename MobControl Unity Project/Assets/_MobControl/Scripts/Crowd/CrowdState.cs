@@ -30,6 +30,8 @@ namespace MobControl.Crowd
         public readonly byte[] Kind;
         // one bit per gate it already went through: a clone is never multiplied again by the gate that made it
         public readonly int[] GateMask;
+        // seconds left inside the pipe (0: on the lane); a soldier in the pipe is not drawn and meets nobody
+        public readonly float[] Tunnel;
 
         // slots 0 to Count-1 may be alive; dead slots inside are on the free list
         public int Count;
@@ -52,6 +54,7 @@ namespace MobControl.Crowd
             Team = new byte[capacity];
             Kind = new byte[capacity];
             GateMask = new int[capacity];
+            Tunnel = new float[capacity];
             _free = new int[capacity];
         }
 
@@ -88,6 +91,7 @@ namespace MobControl.Crowd
             Team[i] = team;
             Kind[i] = kind;
             GateMask[i] = gateMask;
+            Tunnel[i] = 0f;
             if (team == BLUE)
             {
                 BlueAlive++;

@@ -10,6 +10,8 @@ namespace MobControl.Gameplay
     {
         public float HalfWidth = 0.5f;
         public float HalfDepth = 0.5f;
+        // the pipe: not a wall but a passage, open at both ends along z
+        public bool Tunnel;
 
         public float MinX { get { return (transform.position.x - HalfWidth); } }
         public float MaxX { get { return (transform.position.x + HalfWidth); } }

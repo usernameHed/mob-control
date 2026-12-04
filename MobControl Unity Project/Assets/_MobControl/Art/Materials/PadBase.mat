@@ -73,7 +73,7 @@ Material:
     - _QueueOffset: 0
     - _ReceiveShadows: 1
     - _Shininess: 0
-    - _Smoothness: 0.12
+    - _Smoothness: 0.32
     - _SmoothnessSource: 0
     - _SpecSource: 0
     - _SpecularHighlights: 1
@@ -85,7 +85,7 @@ Material:
     - _BaseColor: {r: 0.08, g: 0.17, b: 0.45, a: 1}
     - _Color: {r: 0.07999996, g: 0.16999996, b: 0.45, a: 1}
     - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
-    - _SpecColor: {r: 0.5, g: 0.5, b: 0.5, a: 0.5}
+    - _SpecColor: {r: 0.35, g: 0.35, b: 0.35, a: 1}
   m_BuildTextureStacks: []
   m_AllowLocking: 1
 --- !u!114 &9145930978018221710

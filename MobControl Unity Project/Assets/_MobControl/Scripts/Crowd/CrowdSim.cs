@@ -44,6 +44,12 @@ namespace MobControl.Crowd
         private float[] _obstacleMinZ = new float[0];
         private float[] _obstacleMaxZ = new float[0];
         private int _obstacleCount;
+        // the pipe: open at both ends, soldiers run through it hidden and come out the other end
+        private bool _hasTunnel;
+        private float _tunnelMinX;
+        private float _tunnelMaxX;
+        private float _tunnelZIn;
+        private float _tunnelZOut;
 
         private readonly CrowdGrid _grid;
         private readonly float[] _pushX;
@@ -78,6 +84,16 @@ namespace MobControl.Crowd
                 _obstacleMinZ[i] = boxes[i * 4 + 2];
                 _obstacleMaxZ[i] = boxes[i * 4 + 3];
             }
+        }
+
+        /// <summary>The pipe's footprint: blue soldiers enter at zIn and leave at zOut, red ones the other way.</summary>
+        public void SetTunnel(float minX, float maxX, float zIn, float zOut)
+        {
+            _hasTunnel = true;
+            _tunnelMinX = minX;
+            _tunnelMaxX = maxX;
+            _tunnelZIn = zIn;
+            _tunnelZOut = zOut;
         }
 
         /// <summary>A soldier put on the lane by the game (the cannon, a wave): the slot, or -1 when full.</summary>
@@ -125,6 +141,20 @@ namespace MobControl.Crowd
                     continue;
                 }
                 _previousZ[i] = s.Z[i];
+                if (s.Tunnel[i] > 0f)
+                {
+                    // inside the pipe: straight along it, out at the far end when the time is up
+                    s.Tunnel[i] -= dt;
+                    s.Z[i] += s.VZ[i] * dt;
+                    if (s.Tunnel[i] <= 0f)
+                    {
+                        s.Tunnel[i] = 0f;
+                        bool up = team == CrowdState.BLUE;
+                        s.Z[i] = (up ? _tunnelZOut : _tunnelZIn) + (up ? 0.35f : -0.35f);
+                        s.X[i] = (_tunnelMinX + _tunnelMaxX) * 0.5f + (s.Phase[i] - 0.5f) * 0.5f;
+                    }
+                    continue;
+                }
                 float target = team == CrowdState.BLUE ? BlueSpeed : -RedSpeed;
                 // a giant lumbers
                 if (s.Kind[i] == CrowdState.GIANT)
@@ -138,6 +168,10 @@ namespace MobControl.Crowd
                     // the closer to the cannon, the harder they aim at it
                     float pull = (1f - s.Z[i] / ChargeFromZ) * 0.9f * dt;
                     s.X[i] += (CannonX - s.X[i]) * (pull > 1f ? 1f : pull);
+                }
+                if (_hasTunnel && EnterTunnel(i, team))
+                {
+                    continue;
                 }
                 float limit = LaneHalfWidth - RadiusOf(i);
                 if (s.X[i] > limit)
@@ -153,6 +187,32 @@ namespace MobControl.Crowd
                     LeaveObstacles(i, dt);
                 }
             }
+        }
+
+        /// <summary>A soldier at the pipe's mouth, going its way, goes in: hidden, twice as fast, out the far end.</summary>
+        private bool EnterTunnel(int i, byte team)
+        {
+            CrowdState s = State;
+            float x = s.X[i];
+            if (x < _tunnelMinX + 0.15f || x > _tunnelMaxX - 0.15f)
+            {
+                return (false);
+            }
+            float z = s.Z[i];
+            bool up = team == CrowdState.BLUE;
+            float mouth = up ? _tunnelZIn : _tunnelZOut;
+            float distance = up ? mouth - z : z - mouth;
+            if (distance > 0.7f || distance < -0.3f || (up ? s.VZ[i] <= 0f : s.VZ[i] >= 0f))
+            {
+                return (false);
+            }
+            float length = _tunnelZOut - _tunnelZIn;
+            float speed = (up ? BlueSpeed : RedSpeed) * 2f;
+            s.VZ[i] = up ? speed : -speed;
+            s.Z[i] = mouth;
+            s.X[i] = (_tunnelMinX + _tunnelMaxX) * 0.5f;
+            s.Tunnel[i] = length / speed;
+            return (true);
         }
 
         /// <summary>A soldier inside a box is moved out through its nearest face: it slides along the wall.</summary>
@@ -211,7 +271,7 @@ namespace MobControl.Crowd
             for (int i = 0; i < count; i++)
             {
                 byte team = s.Team[i];
-                if (team == CrowdState.NONE)
+                if (team == CrowdState.NONE || s.Tunnel[i] > 0f)
                 {
                     continue;
                 }
@@ -322,7 +382,7 @@ namespace MobControl.Crowd
             float max = MaxPush;
             for (int i = 0; i < count; i++)
             {
-                if (s.Team[i] == CrowdState.NONE)
+                if (s.Team[i] == CrowdState.NONE || s.Tunnel[i] > 0f)
                 {
                     continue;
                 }
@@ -354,7 +414,7 @@ namespace MobControl.Crowd
                 }
                 for (int i = 0; i < count; i++)
                 {
-                    if (s.Team[i] != CrowdState.BLUE || (s.GateMask[i] & gate.Bit) != 0)
+                    if (s.Team[i] != CrowdState.BLUE || (s.GateMask[i] & gate.Bit) != 0 || s.Tunnel[i] > 0f)
                     {
                         continue;
                     }
@@ -400,6 +460,10 @@ namespace MobControl.Crowd
             for (int i = 0; i < count; i++)
             {
                 byte team = s.Team[i];
+                if (s.Tunnel[i] > 0f)
+                {
+                    continue;
+                }
                 if (team == CrowdState.BLUE)
                 {
                     if (s.Z[i] >= TowerZ)

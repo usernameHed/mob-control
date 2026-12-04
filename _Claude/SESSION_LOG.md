@@ -30,7 +30,14 @@ about 300 lines, move the oldest entries word for word to `SESSION_HISTORY.md` (
 - **Cannon, meter, pads, tutorial like the game (2026-12-04)**: charged cannon swaps to a baked gold texture
   (`Cannon_Gold.png`, tyres kept dark) with a white flash and a pulsing glow; meter = white capsule + bolt, blue then
   gold; pads = navy tray, glowing panel, back posts; "Hold to Shoot" on a pale band, hand lower right of the cannon.
-  `Docs/Images/playable_look_v5.png`. Next: balance and feel (Ugo's order), then FPS on the phone.
+  `Docs/Images/playable_look_v5.png`.
+- **Polish + pipe (2026-12-04)**: Ugo: "still not the same: shadows, AO, shininess, beach gradient, water shader,
+  pads look like shit; make the pipe work; end card restarts in the editor". Done: pads = one textured quad
+  (`GatePad.png`, navy frame, glowing panel) + posts + soft shade; soft shade under beams and pipe; beach shade
+  decal (darker toward both shores) + wet sand band; lighter, scrolling water (`WaterFlow`); toy sheen (Simple Lit
+  specular 0.32, crowd shader gloss); sun shadow 0.42. Pipe = `Obstacle.Tunnel`: soldiers enter at its mouth, run
+  through hidden at double speed, come out the far end (`CrowdSim.SetTunnel`). End card tap reloads the scene in
+  the editor, `InstallFullGame` in Luna. `Docs/Images/playable_look_v6.png`. Next: balance and feel, FPS on the phone.
 
 ---
 

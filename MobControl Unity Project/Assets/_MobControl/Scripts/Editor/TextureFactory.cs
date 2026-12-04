@@ -16,8 +16,8 @@ namespace MobControl.EditorTools
         private static readonly Color SAND = new Color(0.97f, 0.85f, 0.53f);
         private static readonly Color SAND_SHADE = new Color(0.92f, 0.78f, 0.47f);
         private static readonly Color SAND_RIDGE = new Color(1f, 0.92f, 0.66f);
-        private static readonly Color WATER = new Color(0.42f, 0.86f, 0.81f);
-        private static readonly Color WATER_LIGHT = new Color(0.64f, 0.96f, 0.93f);
+        private static readonly Color WATER = new Color(0.50f, 0.90f, 0.85f);
+        private static readonly Color WATER_LIGHT = new Color(0.78f, 0.99f, 0.97f);
 
         [MenuItem("Mob Control/Bake/Scenery textures (sand, water, shadow)")]
         public static void BakeAll()
@@ -27,11 +27,17 @@ namespace MobControl.EditorTools
             Water();
             SoftShadow();
             CannonGold();
+            GatePad();
+            SoftRect();
+            BeachShade();
             AssetDatabase.Refresh();
             Import(FOLDER + "Sand.png", TextureWrapMode.Repeat, true);
             Import(FOLDER + "Water.png", TextureWrapMode.Repeat, true);
             Import(FOLDER + "SoftShadow.png", TextureWrapMode.Clamp, false);
             Import(FOLDER + "Cannon_Gold.png", TextureWrapMode.Clamp, true);
+            Import(FOLDER + "GatePad.png", TextureWrapMode.Clamp, false);
+            Import(FOLDER + "SoftRect.png", TextureWrapMode.Clamp, false);
+            Import(FOLDER + "BeachShade.png", TextureWrapMode.Clamp, false);
             TextureImporter gold = AssetImporter.GetAtPath(FOLDER + "Cannon_Gold.png") as TextureImporter;
             if (gold != null)
             {
@@ -109,7 +115,7 @@ namespace MobControl.EditorTools
                     float fine = Noise(u * 3f, v * 2f, 17);
                     float ripple = Mathf.Clamp01(1f - Mathf.Abs(fine + broad * 0.6f) * 4f);
                     ripple = ripple * ripple;
-                    Color colour = Color.Lerp(WATER, WATER_LIGHT, ripple * 0.5f + Mathf.Clamp01(broad) * 0.12f);
+                    Color colour = Color.Lerp(WATER, WATER_LIGHT, ripple * 0.7f + Mathf.Clamp01(broad) * 0.15f);
                     colour.a = 1f;
                     pixels[y * size + x] = colour;
                 }
@@ -174,6 +180,100 @@ namespace MobControl.EditorTools
             texture.SetPixels(pixels);
             texture.Apply();
             File.WriteAllBytes(FOLDER + "Cannon_Gold.png", texture.EncodeToPNG());
+            Object.DestroyImmediate(texture);
+        }
+
+        /// <summary>
+        /// The gate pad as in the game: a navy frame with its two back corners cut, a glowing blue panel lighter
+        /// toward the front, a thin pale inner edge. Drawn on one flat quad; the HUD prints the value over it.
+        /// </summary>
+        private static void GatePad()
+        {
+            int w = 256;
+            int h = 96;
+            Color navy = new Color(0.07f, 0.16f, 0.44f, 1f);
+            Color edge = new Color(0.80f, 0.95f, 1f, 1f);
+            Color back = new Color(0.28f, 0.62f, 1f, 1f);
+            Color front = new Color(0.60f, 0.88f, 1f, 1f);
+            Color[] pixels = new Color[w * h];
+            for (int y = 0; y < h; y++)
+            {
+                for (int x = 0; x < w; x++)
+                {
+                    float u = (x + 0.5f) / w;
+                    float v = (y + 0.5f) / h;
+                    // the frame: a rounded rectangle, its back corners cut on a slant (v 1 is the far edge)
+                    float dx = Mathf.Max(0f, Mathf.Abs(u - 0.5f) - 0.5f + 0.03f);
+                    float dy = Mathf.Max(0f, Mathf.Abs(v - 0.5f) - 0.5f + 0.06f);
+                    float outside = Mathf.Sqrt(dx * dx + dy * dy) - 0.02f;
+                    float corner = (Mathf.Abs(u - 0.5f) * 0.375f + v) - 1.10f;
+                    outside = Mathf.Max(outside, corner);
+                    float alpha = Mathf.Clamp01(0.5f - outside * w * 0.5f);
+                    // the panel inside the frame
+                    float px = Mathf.Abs(u - 0.5f) - (0.5f - 0.045f);
+                    float py = Mathf.Abs(v - 0.5f) - (0.5f - 0.16f);
+                    float inner = Mathf.Max(px * (w / (float)h), py);
+                    Color colour = navy;
+                    if (inner < 0f)
+                    {
+                        Color panel = Color.Lerp(front, back, Mathf.SmoothStep(0f, 1f, v));
+                        // a light sheen band in the front third
+                        float sheen = Mathf.Clamp01(1f - Mathf.Abs(v - 0.3f) * 6f) * 0.25f;
+                        panel = Color.Lerp(panel, Color.white, sheen);
+                        float rim = Mathf.Clamp01(1f + inner * 40f);
+                        colour = Color.Lerp(panel, edge, rim);
+                    }
+                    colour.a = alpha;
+                    pixels[y * w + x] = colour;
+                }
+            }
+            Texture2D texture = new Texture2D(w, h, TextureFormat.RGBA32, false);
+            texture.SetPixels(pixels);
+            texture.Apply();
+            File.WriteAllBytes(FOLDER + "GatePad.png", texture.EncodeToPNG());
+            Object.DestroyImmediate(texture);
+        }
+
+        /// <summary>A soft-edged rounded rectangle: the ambient shade under beams, pipe and pads.</summary>
+        private static void SoftRect()
+        {
+            int size = 128;
+            Color[] pixels = new Color[size * size];
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float u = Mathf.Abs((x + 0.5f) / size - 0.5f) * 2f;
+                    float v = Mathf.Abs((y + 0.5f) / size - 0.5f) * 2f;
+                    float dx = Mathf.Max(0f, u - 0.55f);
+                    float dy = Mathf.Max(0f, v - 0.55f);
+                    float d = Mathf.Sqrt(dx * dx + dy * dy);
+                    float a = 1f - Mathf.SmoothStep(0f, 0.45f, d);
+                    pixels[y * size + x] = new Color(1f, 1f, 1f, a);
+                }
+            }
+            Save(size, pixels, FOLDER + "SoftRect.png");
+        }
+
+        /// <summary>Across the beach: clear in the middle, a warm shade toward both shores, as the game's sand.</summary>
+        private static void BeachShade()
+        {
+            int w = 64;
+            int h = 4;
+            Color[] pixels = new Color[w * h];
+            for (int y = 0; y < h; y++)
+            {
+                for (int x = 0; x < w; x++)
+                {
+                    float u = Mathf.Abs((x + 0.5f) / w - 0.5f) * 2f;
+                    float a = Mathf.SmoothStep(0.55f, 1f, u) * 0.30f;
+                    pixels[y * w + x] = new Color(1f, 1f, 1f, a);
+                }
+            }
+            Texture2D texture = new Texture2D(w, h, TextureFormat.RGBA32, false);
+            texture.SetPixels(pixels);
+            texture.Apply();
+            File.WriteAllBytes(FOLDER + "BeachShade.png", texture.EncodeToPNG());
             Object.DestroyImmediate(texture);
         }
 

@@ -31,7 +31,9 @@ namespace MobControl.Playable
 #if UNITY_LUNA
             Luna.Unity.Playable.InstallFullGame();
 #else
-            Debug.Log("[Luna] OpenStore (editor: the playable would open the store here)");
+            // in the editor the tap replays the scene, so the loop can be tried again and again
+            Debug.Log("[Luna] OpenStore (editor: the playable would open the store here; replaying)");
+            UnityEngine.SceneManagement.SceneManager.LoadScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex);
 #endif
         }
 

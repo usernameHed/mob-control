@@ -110,13 +110,31 @@ namespace MobControl.Gameplay
             _sim.RedSpeed = _redSpeed;
             _sim.SoldierScale = _soldierSize;
             _sim.TowerZ = TOWER_Z;
-            float[] boxes = new float[_obstacles.Length * 4];
+            int boxCount = 0;
             for (int i = 0; i < _obstacles.Length; i++)
             {
-                boxes[i * 4] = _obstacles[i].MinX;
-                boxes[i * 4 + 1] = _obstacles[i].MaxX;
-                boxes[i * 4 + 2] = _obstacles[i].MinZ;
-                boxes[i * 4 + 3] = _obstacles[i].MaxZ;
+                if (_obstacles[i].Tunnel)
+                {
+                    _sim.SetTunnel(_obstacles[i].MinX, _obstacles[i].MaxX, _obstacles[i].MinZ, _obstacles[i].MaxZ);
+                }
+                else
+                {
+                    boxCount++;
+                }
+            }
+            float[] boxes = new float[boxCount * 4];
+            int b = 0;
+            for (int i = 0; i < _obstacles.Length; i++)
+            {
+                if (_obstacles[i].Tunnel)
+                {
+                    continue;
+                }
+                boxes[b * 4] = _obstacles[i].MinX;
+                boxes[b * 4 + 1] = _obstacles[i].MaxX;
+                boxes[b * 4 + 2] = _obstacles[i].MinZ;
+                boxes[b * 4 + 3] = _obstacles[i].MaxZ;
+                b++;
             }
             _sim.SetObstacles(boxes);
             _sim.CannonZ = 0.2f;
@@ -471,7 +489,7 @@ namespace MobControl.Gameplay
             for (int i = 0; i < count; i++)
             {
                 byte team = s.Team[i];
-                if (team == CrowdState.NONE)
+                if (team == CrowdState.NONE || s.Tunnel[i] > 0f)
                 {
                     continue;
                 }

@@ -53,7 +53,7 @@ namespace MobControl.Crowd
             int count = s.Count;
             for (int i = 0; i < count; i++)
             {
-                if (s.Team[i] == CrowdState.NONE)
+                if (s.Team[i] == CrowdState.NONE || s.Tunnel[i] > 0f)
                 {
                     _cellOf[i] = -1;
                     continue;
