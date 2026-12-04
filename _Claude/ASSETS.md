@@ -26,8 +26,20 @@ Raw files from Voodoo's Drive (https://drive.google.com/drive/folders/1PXNmyhhnw
 | `UI_pl/Font_Logo/Font/MOC font_Outfit-VariableFont.ttf` | 76 KB | The game's font (Outfit) | Keep (TMP SDF asset, small atlas, digits + few letters) |
 | `UI_pl/Font_Logo/Font/ARIAL/*` | 6 MB | Arial + TMP SDF assets | **Drop** (2 MB SDF atlases) |
 
-Vertex counts are a rough read of the FBX files; the real numbers go here after import (triangles, texture px,
-size in Luna's Size Breakdown).
+## Measured after import (2026-12-04, `Mob Control > Setup` writes `Logs/asset_report.txt`)
+
+| Model | Meshes | Vertices | Triangles | Size (m) | Notes |
+|---|---|---|---|---|---|
+| Cannon_Classic | 5 | 1822 | 2657 | 2.0 x 2.3 x 2.1 | Body, barrel, wheels + a `ShadowPlane` quad for a shadow texture **not in the kit** (hidden) |
+| SideGates | 1 | 262 | 154 | 0.24 x 2.5 x 0.41 | **One pillar**, not a whole gate: a gate = 2 pillars + a translucent panel + a number we make |
+| Tower_Standard_MESH | 2 | 1646 | 1461 | 1.2 x 2.1 x 1.3 | Enemy tower, needs scaling (~3x) |
+| Standardtower_ANIM | 1 | 2078 | 1439 | 3.9 x 6.9 x 4.2 | Same tower at another scale; **no clip found** with blend shapes off: check (blend-shape collapse? vertex cache?) |
+| Normie_Idle / Run_01 / Run_02 / Die | 0 | 0 | 0 | - | **Mixamo skeleton + 1 clip each, no mesh at all** |
+
+**The unit has no mesh in Voodoo's kit.** Plan: our own low-poly stickman (capsule body, ball head, 4 limbs,
+~100-150 triangles, like the game's faceless units), posed by the Mixamo run clip: the baker samples the bones per
+frame and places each limb along its bone, giving ~8 static frame meshes for the crowd renderer. Alternative: ask
+Voodoo for the Normie mesh (clarification questions are allowed): worth one email, Ugo's call.
 
 ## Size budget (5 MB hard, aim 3 MB)
 

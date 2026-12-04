@@ -20,6 +20,10 @@ Play each one on a phone (open the link in Chrome on Android and Safari on iPhon
 | Size / load time, FPS on a low-end phone | | | |
 | Fidelity to the real game (mismatch = churn) | | | |
 
+Technical facts (downloaded 2026-12-04, AppLovin builds, single HTML with MRAID):
+PO2_01 4.7 MB (25 PNG, 4 JPEG, 14 MP3 inlined), PO2_02 4.3 MB (74 PNG, 20 MP3, 2 WASM), PO2_03 3.75 MB (60 PNG,
+13 MP3, 2 WASM). All close to the 5 MB ceiling. The WASM in 02 and 03 may be Luna's Physics2D (WASM since Luna 5.0) [?].
+
 Answer format: the winner first with the reasons (performance = IPM / CTR + install quality), then per ad: works,
 to improve (each improvement as a testable A/B hypothesis). The file names hint at the iteration history
 (`pl14_002` vs `pl63_025` / `pl65_021`: later concepts, more variants): a concept that reached variant 21-25 was

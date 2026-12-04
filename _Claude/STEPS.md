@@ -5,7 +5,11 @@ wait for his OK. The Luna part of each step is written so Ugo learns the tool (s
 
 ## Step 0: setup (done 2026-12-04, except what needs Ugo)
 
-- Repo files, Unity 6000.0.85f2 project in `MobControl Unity Project/` (URP, WebGL target), folders, raw assets local.
+- Repo files, Unity 6000.0.85f2 project in `MobControl Unity Project/` (URP 17.0.4, WebGL target), folders, raw
+  assets local, optimised copies imported (5 MB of sources instead of 33), `Playable.unity` laid out (camera, sun,
+  lane, cannon, tower, 2 gate pillars), `LunaBridge` (guarded Luna calls).
+- Editor tools: `Mob Control > Setup > Run project setup` (`ProjectSetup.cs`: URP asset for Luna, import settings,
+  scene, asset report) and `Mob Control > Tools > Screenshot playable camera` (`SceneShot.cs`, PNG in `Logs/`).
 - **Ugo**: create the free Playworks account, download the plugin into `/Users/hed/GIT/Unity/Luna/`.
 - **Done when**: the project opens in 6000.0.85f2 with no errors, the plugin window opens and logs in.
 

@@ -5,12 +5,19 @@ about 300 lines, move the oldest entries word for word to `SESSION_HISTORY.md` (
 
 ## Where things stand
 
-- Step 0 (setup) done on our side: docs, Unity 6000.0.85f2 project with URP and WebGL target, raw assets local.
+- Step 0 (setup) done on our side: docs, Unity 6000.0.85f2 (installed, Web module) project, URP 17.0.4, WebGL target,
+  compiles clean, first scene laid out (`Docs/Images/setup_first_scene.png`). Ugo OK'd 6.0 LTS (2026-12-04).
 - **Waiting on Ugo**: free Playworks account (https://playground.lunalabs.io/), plugin unzipped in
-  `/Users/hed/GIT/Unity/Luna/`, confirm 6.0 LTS instead of 6.6, confirm the start date (7 days).
+  `/Users/hed/GIT/Unity/Luna/`, the start date (7 days), whether to ask Voodoo for the unit mesh (kit has none).
 - Next: Step 1, the Luna spike (empty build on a phone, then 300 crowd units in one combined mesh).
 
 ---
+
+## 2026-12-04: Unity project created
+
+- Ugo: why 6.0 and not 6.6? Answered (Luna supports up to 6000.0 only); Ugo: continue.
+- Done: 6000.0.85f2 + Web installed, project created, ProjectSetup/SceneShot editor tools, assets imported and measured.
+- Found: Normie FBX = skeleton + clips, **no mesh**; SideGates = one pillar; cannon has a shadow quad without texture.
 
 ## 2026-12-04: project set up
 

@@ -42,8 +42,9 @@ compute). What carries over is the thinking, which matters more:
 - **Combat**: blue meets red in the grid: both lose 1 HP, a small unit has 1, a giant N (scaled, crushes several).
   Puff particle at the contact (pooled, one ParticleSystem, `Emit` at a point).
 - **Rendering the crowd (`Scripts/Rendering/`)**: no instancing, so **one combined dynamic `Mesh` per team**:
-  - Editor tool bakes the Normie run cycle (`Normie_Run_01.fbx`) into ~8 static frame meshes (SkinnedMeshRenderer.BakeMesh),
-    decimated to ~150 triangles, saved as assets.
+  - The kit's Normie files have **no mesh** (Mixamo skeleton + clips only). Editor tool: our own low-poly stickman
+    (~100-150 triangles, limbs placed along the Mixamo bones) sampled over the run clip into ~8 static frame meshes,
+    saved as assets.
   - Each frame: for each live unit, copy its frame's vertices + its position (all face up or down the lane, so a
     translate and a scale, no rotation maths) into one `Vector3[]`; `mesh.SetVertices(array, 0, count)`; the index
     buffer is built once for the max count (UInt32 indices, WebGL2). Colour per team via the material.
@@ -79,7 +80,7 @@ The Unity project is in `MobControl Unity Project/` (Ugo's layout: never at the 
 | `Tests/Editor/` | Edit-mode tests of the crowd maths |
 
 No assembly definitions at first (fewer things for Luna to trip on [?]); add them only if compile times hurt.
-Ugo's Unity Essentials plugins: only editor-only ones (they live in `Editor` folders, so Luna ignores them), in
+Ugo's Unity Essentials plugins: none yet (the Claude window needs Unity 6.3+); later only editor-only ones (they live in `Editor` folders, so Luna ignores them), in
 `Assets/Plugins/Unity Essentials - <Name>/`. Any runtime plugin code must be listed in Luna's Code Exclusions.
 
 ## Rules
