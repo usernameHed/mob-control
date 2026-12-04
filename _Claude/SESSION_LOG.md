@@ -15,6 +15,19 @@ about 300 lines, move the oldest entries word for word to `SESSION_HISTORY.md` (
 
 ---
 
+## 2026-12-04: back to Unity 6.0
+
+- Ugo tried 6.6: Luna's window throws NullReferenceException in `LunaExportWindow.Update` (6.6 unsupported). Back to
+  `main` (6000.0.85f2): scripts of the 6.6 branch brought over, Library rebuilt, Luna's DLLs re-unzipped (6.6's API
+  updater had rewritten them), crowd test + reference layout re-run in 6.0. Branch `unity-6.6` kept, not used.
+
+## 2026-12-04: Unity 6.6 branch, layout of the real game
+
+- Ugo: try Unity 6.6 (branch `unity-6.6`, upgraded, compiles; Luna officially up to 6000.0: his Build Develop will
+  tell); garbage-free FPS counter; match his iPhone recording (`_Claude/brief/reference/`): camera, sizes, amounts.
+- Done: `ReferenceLayout` (camera solved: FOV 30, pitch 53, at (0, 41.5, -22.5); lane 10 m sand, tower z 20 x1.6,
+  shadow distance 85), crowd test in sunflower clumps of 120, soldier size 0.45. `Docs/Images/layout_vs_reference.png`.
+
 ## 2026-12-04: Builds plugin with a Playable mode, version on screen, RAM warning
 
 - Ugo: add the Builds plugin, a Playable option (Build Settings opens it; buttons for Luna settings, build, Chrome),

@@ -39,7 +39,8 @@ Sub-agents (`.claude/agents/`): `ceo` (a Voodoo playable lead's view: feel, hook
 ## Hard rules
 
 - **Unity 6000.0.85f2 (Unity 6.0 LTS) only**: Luna supports 2021.3, 2022.3 and 6000.0, not 6.1-6.6 (Ugo's other
-  projects use 6000.6: never open this one with it, it would upgrade the project).
+  projects use 6000.6: never open this one with it, it would upgrade the project). Tried 2026-12-04 on branch
+  `unity-6.6`: Luna's window throws a NullReferenceException; opening in 6.6 also rewrites Luna's shared DLLs.
 - **Luna-safe C# only** (`LUNA.md` table): no Burst, Jobs, NativeArray, Unity.Mathematics, compute, instancing,
   threads, post-processing, DLLs. Plain arrays and loops. Every `Luna.*` call inside `#if UNITY_LUNA`.
 - **Measure in a Luna Develop build**, on a phone when it is about performance; the editor's speed means nothing.
