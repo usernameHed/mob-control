@@ -10,10 +10,16 @@ about 300 lines, move the oldest entries word for word to `SESSION_HISTORY.md` (
 - Playworks account made (Ugo), plugin 7.2.0 downloaded from it, unzipped in `/Users/hed/GIT/Unity/Luna/`, in the
   manifest, compiles. Editor plugins added (Claude, Peek, SmartSceneView, TimeScale), compile in 6.0.
 - **Started 2026-12-04, due 2026-12-11.** Ugo logged in to the Playworks plugin. Soldier made (3D, baked frames).
-- Step 1: CPU crowd 11 FPS on iPhone (450). GPU crowd written. Next: Ugo re-adds the test (menu), Build Develop, FPS
-  on iPhone with GPU on/off (Playground), CPU x6 on the Mac, raise counts until < 30 FPS.
+- Step 1: iPhone 450 soldiers: CPU crowd 11 FPS, GPU crowd 42 FPS. Next: pixel ratio and shadows switches
+  (RenderQuality) to find the rest; preloader icon and colour set by Ugo in Advanced settings.
 
 ---
+
+## 2026-12-04: GPU crowd 42 FPS on iPhone, loading screen
+
+- Ugo: GPU crowd **42 FPS (worst 36 ms) at 450** on iPhone, not 60; asked for a nicer loading screen (like UE's).
+- Done: `RenderQuality` (Playground: max pixel ratio, default 1.5 instead of Luna's 2; sun shadows on/off) to find
+  the GPU cost; `UI/Preloader_Icon.png`; LUNA.md: the preloader is Luna's template, icon + colour in Advanced settings.
 
 ## 2026-12-04: first Luna build, CPU crowd too slow, GPU crowd
 

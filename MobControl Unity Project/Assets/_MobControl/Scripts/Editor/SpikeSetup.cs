@@ -1,3 +1,4 @@
+using MobControl.Playable;
 using MobControl.Rendering;
 using MobControl.Spike;
 using UnityEditor;
@@ -65,10 +66,24 @@ namespace MobControl.EditorTools
             serializedCounter.FindProperty("_crowd").objectReferenceValue = spike;
             serializedCounter.ApplyModifiedPropertiesWithoutUndo();
 
+            AddRenderQuality();
+
             EditorSceneManager.MarkSceneDirty(root.scene);
             EditorSceneManager.SaveScene(root.scene);
             Selection.activeGameObject = root;
             Debug.Log("[Spike] Crowd test added and scene saved");
+        }
+
+        /// <summary>The Playground's resolution and shadow switches; kept in the real game too.</summary>
+        private static void AddRenderQuality()
+        {
+            DestroyIfFound("Render Quality");
+            GameObject quality = new GameObject("Render Quality");
+            RenderQuality component = quality.AddComponent<RenderQuality>();
+            GameObject sun = GameObject.Find("Sun");
+            SerializedObject serialized = new SerializedObject(component);
+            serialized.FindProperty("_sun").objectReferenceValue = sun != null ? sun.GetComponent<Light>() : null;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
         }
 
         private static CrowdRenderer AddRenderer(GameObject parent, string name, SoldierFrames frames, Material material, bool facingCamera)
