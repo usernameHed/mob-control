@@ -44,8 +44,20 @@ about 300 lines, move the oldest entries word for word to `SESSION_HISTORY.md` (
 - **Review page anywhere (2026-12-04)**: https://dashboard.belfiore.me/mobcontrol/ (private dashboard area, Ugo's
   sign-in): the clips per element, our latest dry run, and a Play button that opens our Luna build (`play/iframe.html`).
   `tools/publish-review.sh` re-uploads page + clips + the last Build Develop: run it after each Build Develop.
+- **Feature-by-feature polish in recorded loops (2026-12-04, 3831938..7d61868)**: clone harness `GameDryRun.Record`
+  (close-up camera, scripted input, frames to strips/GIFs; `/tmp/loop.sh`) compared with the clips. Soldiers game-sized,
+  single-file fire, muzzle star, recoil/lean, champion ploughs + fits the pipe, pipe bulge, tower 600 HP pop, pads
+  sparkle, splashes, bevelled beams, dune sand, foliage shader, column opening, 12 s grace. Wins at ~28-29 s.
+  Before/after strips: `Docs/Images/loops/`. Next: Ugo's Build Develop, then performance on the phone.
 
 ---
+
+## 2026-12-04: iterate every feature in play loops
+
+- Ugo: iterate one by one on every feature, look and game feel, test a lot in play mode, then a build for performance.
+- Done: record rig in the clone (`_Probe`, not in git); ~40 loops; four commits (see "Where things stand").
+- Trap: `loop.sh` with BUILD=0 must not copy the project's scene over the clone's (fixed): serialized values lag.
+- Open: performance pass on the phone (FPS plate), RAM warning, size check.
 
 ## 2026-12-04: Claude window video viewer
 
