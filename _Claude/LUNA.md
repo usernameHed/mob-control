@@ -1,0 +1,134 @@
+# LUNA: making a playable with Unity, step by step
+
+For Ugo's first playable, and to come back to later. Luna is now called **Unity Playworks** (the web app and the
+docs keep the lunalabs.io addresses; the code API is still `Luna.*`, the define still `UNITY_LUNA`).
+Researched 2026-12-04 from https://docs.lunalabs.io (plugin 7.2.0, 27 Apr 2026). **[?]** = not in the docs, to
+confirm the first time we do it; fix this file when we know.
+
+## What Luna is, in one paragraph
+
+A Unity playable is not a WebGL build. Unity's own WebGL export is 10-30 MB of WebAssembly: far over the 5 MB an
+ad network accepts. Luna instead **converts your C# to JavaScript** (Bridge.NET) and runs your scenes on its own
+small JS engine (~650 KB). So: only the C# and the Unity APIs Luna re-implemented work, the scene is rebuilt from
+your assets, and textures and sounds are re-encoded (PNG/JPEG, MP3) and inlined into **one HTML file**.
+Then the Playworks website turns that build into one file per ad network (Unity Ads, AppLovin, ...).
+
+## The rules that shape the code (read before writing any)
+
+| Not available in Luna | Use instead |
+|---|---|
+| Unity 6.1 to 6.6 | **Unity 6000.0 LTS** (supported: 2021.3, 2022.3, 6000.0). URP 17.0.x |
+| Burst, Jobs, NativeArray, Unity.Mathematics, DOTS | Plain C# arrays (`float[]`, `Vector3[]`), plain loops. `Mathf`/`MathF` |
+| GPU instancing, `Graphics.RenderMesh*`, compute shaders [?] | One combined `Mesh` rebuilt on the CPU, or static/dynamic batching |
+| Threads, multithreaded async | Single thread. Coroutines work (use `Time.deltaTime` inside them, not `Time.time`) |
+| URP post-processing (Volumes), HDR, spot lights | Lighting and colours baked into materials; one directional light |
+| GPU texture compression (ASTC/ETC) | Small textures (<= 512, most 128-256), Luna's PNGQuant/JPEG settings |
+| Generic methods with `T` in some cases, records, `goto`, destructors | Explicit types; avoid clever C# |
+| DLLs, native plugins, ads/analytics SDKs, NavMesh, OnGUI | Source code only; `#if !UNITY_LUNA` around anything editor-only |
+| Humanoid retargeting | Generic rig, or baked animation (we bake to meshes, see AGENT_CTO.md) |
+
+What works: Built-in and URP (forward only), Shader Graph (no NormalFromTexture), custom HLSL at SM 2.0-4.0,
+realtime shadows **from one directional light on WebGL2**, lightmaps, MaterialPropertyBlock, particles, line and
+trail renderers, Animator (generic), physics (Luna's own JS engine: keep colliders few and unscaled), UGUI,
+TextMeshPro, coroutines, LINQ (not in per-frame code).
+
+Performance in Luna is **JavaScript speed on a low-end phone**: count draw calls, avoid allocations per frame,
+prefer arrays over `List`, avoid passing big structs around (they are copied each time in JS).
+
+## One-time setup
+
+1. **Account (free)**: sign up for the Lite (free) plan: https://playground.lunalabs.io/ (pricing:
+   https://docs.lunalabs.io/docs/playable/pricing). Lite = unlimited exports, **download for Unity Ads only**: exactly
+   what Voodoo asks ("the Unity Ads build").
+2. **Dependencies** (already on this Mac, checked 2026-12-04): .NET SDK (`dotnet --list-sdks`) and Mono with MSBuild
+   (`/Library/Frameworks/Mono.framework/Versions/Current/bin/msbuild`). On a new Mac:
+   `brew install --cask dotnet-sdk mono-mdk`.
+3. **Download the plugin** from your Playworks account (it is not on the Asset Store nor a package registry) [?]:
+   the account page has a "Download plugin" link. Unzip it **outside** the project: `/Users/hed/GIT/Unity/Luna/`
+   (one copy shared by every playable project; not in this repo, Voodoo gets it from their own account).
+4. **Add it to the project**: `Packages/manifest.json` gets
+   `"uk.lunalabs.luna": "file:../../../Luna/scripts"` (a relative path from `MobControl Unity Project/Packages/`; the
+   Package Manager's "Add package from disk" writes an absolute path, which breaks on another machine).
+   Docs: https://docs.lunalabs.io/docs/playable/setup/install-plugin
+5. **Open the window**: Unity menu **Tools > Playworks Plugin** (Cmd+E). Log in with the account.
+
+## Settings for this project (once)
+
+In the Playworks Plugin window (https://docs.lunalabs.io/docs/playable/playable-setup/settings/set-optimal-settings):
+- Basic: scenes = `Assets/_MobControl/Scenes/Playable.unity` only; it is the startup scene.
+- Advanced: **WebGL 2** (required with Unity 6), realtime shadows on (one directional light), static batching on,
+  dynamic batching off at first (measure), Compiler V2 off unless we need C# 8.
+- Assets: the "Optimise build size" preset: textures max 512, PNGQuant, JPEG 65; sounds mono 128 kbps, MP3.
+- Player Settings (Unity): product name "Mob Control", the iOS and Android store links (Playworks asks for them for
+  Unity Ads: https://apps.apple.com/us/app/mob-control/id1562817072 and
+  https://play.google.com/store/apps/details?id=com.vincentb.MobControl), the icon.
+
+## The loop while building
+
+1. Work and test in the Unity editor as usual (Play mode). The Luna calls are guarded so the editor still runs.
+2. Often (each new system): **Build & Upload > Build Develop**. It compiles C# to JS (errors show in the window and
+   the Console: they are things Luna does not support), writes `LunaTemp/stage4/develop/`, starts a local server and
+   opens the browser. **Never open the HTML as a file**: black screen; it needs the server.
+3. In that browser page: play, open the **Playground** panel to change the exposed fields live, watch the FPS
+   counter. Test on a phone: same Wi-Fi, open the server's address (http://<Mac IP>:<port>) in Chrome on Android.
+4. Throttle: Chrome DevTools > Performance > CPU 6x slowdown to fake a low-end Android.
+5. **Size**: Playworks Plugin > Size Breakdown > "Build & Estimate size". Never judge size from the Develop build.
+
+## Code you will write for Luna
+
+```csharp
+// A value the Voodoo UA team can change in the Playground without a rebuild.
+[LunaPlaygroundSection("Gameplay", 1)]
+public class PlayableConfig : MonoBehaviour
+{
+    [LunaPlaygroundField("Units fired per second", 1, "Gameplay")]
+    [SerializeField] private float _fireRate = 7f;
+}
+
+// The store button and the end of the game.
+public static void OpenStore()
+{
+#if UNITY_LUNA
+    Luna.Unity.Playable.InstallFullGame();     // every network's "install" call, Luna picks the right one
+#else
+    Debug.Log("[Playable] CTA (editor)");
+#endif
+}
+// When the end card shows (Mintegral and Vungle require it, harmless elsewhere):
+//     Luna.Unity.LifeCycle.GameEnded();
+// Pause when the ad is hidden: Luna.Unity.LifeCycle.OnPause / OnResume.
+// Analytics: Luna.Unity.Analytics.LogEvent(Luna.Unity.Analytics.EventType.LevelWon, 1); (not in Awake)
+```
+
+- Playground field types: string, int, float, bool, Color, Vector2/3/4, enum, arrays of these. A field applies to
+  **every instance** of the class (so keep them on one config component). Assets too: `LunaPlaygroundAsset`
+  (Texture, AudioClip, Font) for an end-card picture or music the UA team can swap.
+- Orientation: read `Screen.width > Screen.height`, never `Input.deviceOrientation`. Support portrait and landscape.
+
+## Making the deliverables
+
+1. **Upload**: Build & Upload > upload to a new App ("Mob Control") / Concept on Playworks. [?] The upload is the
+   zip in `LunaTemp/stage4/create-hub/` (the plugin uploads it for you).
+2. **Unity Ads HTML**: on https://playground.lunalabs.io/ open the creative > Download (Lite: Unity Ads only) > the
+   `.html`. Check its size (< 5 MB) and test it in the Unity Ads test app
+   (https://docs.lunalabs.io/docs/playable/ad-networks/unity-ads).
+3. **Playground build folder**: the brief wants "the build folder generated by Luna (LunaTemp/Stage4 or similar)" so
+   they can launch the local playground and test our fields. Copy `LunaTemp/stage4/develop/` (after a fresh Build
+   Develop) to `Deliverables/LunaPlayground/` and check it starts from a clean copy with a local server
+   (`npx http-server Deliverables/LunaPlayground`) [?: Luna may ship its own start script in that folder].
+4. **Video**: record the playable in the browser at phone size (Chrome device mode 1080x1920, or a phone screen
+   recording). 20-40 s, one full win.
+5. **Project zip** without `Library/`, `Temp/`, `Logs/`, `UserSettings/`, `LunaTemp/`.
+
+## Docs worth bookmarking
+
+- Quickstart: https://docs.lunalabs.io/docs/playable/quickstart
+- Limitations: https://docs.lunalabs.io/docs/playable/getting-started/limitations
+- URP features: https://docs.lunalabs.io/docs/playable/getting-started/supported-features/urp
+- Playable API: https://docs.lunalabs.io/docs/playable/playable-setup/playable-api
+- Playground fields: https://docs.lunalabs.io/docs/playable/playable-setup/configure-game-variables
+- Runtime performance: https://docs.lunalabs.io/docs/playable/optimise-your-builds/runtime-performance
+- Textures: https://docs.lunalabs.io/docs/playable/optimise-your-builds/optimising-assets/optimising-textures
+- Size breakdown: https://docs.lunalabs.io/docs/playable/optimise-your-builds/asset-size-breakdown
+- Error codes (LPxxxx): https://docs.lunalabs.io/docs/playable/code/error-codes/LP1028
+- Release notes: https://docs.lunalabs.io/docs/playable/release-notes

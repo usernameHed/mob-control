@@ -1,0 +1,55 @@
+### Unity: generated, never tracked (the brief asks to zip the project without Library and Temp).
+### The project is in "MobControl Unity Project/".
+/MobControl Unity Project/[Ll]ibrary/
+/MobControl Unity Project/[Tt]emp/
+/MobControl Unity Project/[Oo]bj/
+/MobControl Unity Project/[Bb]uild/
+/MobControl Unity Project/[Bb]uilds/
+/MobControl Unity Project/[Ll]ogs/
+/MobControl Unity Project/[Uu]ser[Ss]ettings/
+/MobControl Unity Project/[Mm]emoryCaptures/
+/MobControl Unity Project/[Rr]ecordings/
+### Luna: its build stages are regenerated on every build (the Playground folder is copied to Deliverables/ when sent)
+/MobControl Unity Project/LunaTemp/
+/MobControl Unity Project/[Ll]una[Bb]uild*/
+*.csproj
+*.sln
+*.slnx
+*.user
+*.pidb
+*.unityproj
+*.pdb
+*.mdb
+*.opendb
+*.VC.db
+*.pdb.meta
+*.mdb.meta
+sysinfo.txt
+crashlytics-build.properties
+*.apk
+*.aab
+
+### The brief and the raw assets from Voodoo's Drive: local only
+_Claude/brief/
+Deliverables/
+
+### Claude
+.claude/worktrees/
+.claude/settings.local.json
+
+### macOS
+.DS_Store
+._*
+desktop.ini
+
+### Editors
+.vs/
+.vscode/
+.idea/
+
+# Peek And Bookmark's saved bookmarks: per-user history
+/MobControl Unity Project/Assets/Plugins/Unity Essentials - Peek And Bookmark/GameResources/PeekSaveDatas.asset
+/MobControl Unity Project/Assets/Plugins/Unity Essentials - Peek And Bookmark/GameResources/PeekSaveDatas.asset.meta
+
+### Secrets: never tracked
+.env
