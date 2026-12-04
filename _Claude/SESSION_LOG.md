@@ -7,11 +7,17 @@ about 300 lines, move the oldest entries word for word to `SESSION_HISTORY.md` (
 
 - Step 0 (setup) done on our side: docs, Unity 6000.0.85f2 (installed, Web module) project, URP 17.0.4, WebGL target,
   compiles clean, first scene laid out (`Docs/Images/setup_first_scene.png`). Ugo OK'd 6.0 LTS (2026-12-04).
-- **Waiting on Ugo**: free Playworks account (https://playground.lunalabs.io/), plugin unzipped in
-  `/Users/hed/GIT/Unity/Luna/`, the start date (7 days), whether to ask Voodoo for the unit mesh (kit has none).
+- Playworks account made (Ugo), plugin 7.2.0 downloaded from it, unzipped in `/Users/hed/GIT/Unity/Luna/`, in the
+  manifest, compiles. **Waiting on Ugo**: log in to the plugin window in Unity (Tools > Playworks Plugin), the start
+  date (7 days), whether to ask Voodoo for the unit mesh (kit has none).
 - Next: Step 1, the Luna spike (empty build on a phone, then 300 crowd units in one combined mesh).
 
 ---
+
+## 2026-12-04: Luna plugin installed
+
+- Ugo made the Playworks account; Claude (Chrome) downloaded plugin 7.2.0 (account > Downloads), unzipped, added by
+  relative path (`com.unity.playworks.upp`), compiles; opened the project in Unity for Ugo to log in.
 
 ## 2026-12-04: Unity project created
 
