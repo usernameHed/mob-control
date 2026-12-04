@@ -31,6 +31,16 @@ namespace MobControl.Gameplay
             _pulse = Mathf.Max(_pulse, amount);
         }
 
+#if UNITY_EDITOR
+        // the footprint the crowd sees: what blocks (orange) or the passage (green), so it can be checked against the visual
+        private void OnDrawGizmos()
+        {
+            Gizmos.color = Tunnel ? new Color(0.3f, 1f, 0.4f) : new Color(1f, 0.6f, 0.1f);
+            Vector3 centre = transform.position;
+            Gizmos.DrawWireCube(new Vector3(centre.x, 0.5f, centre.z), new Vector3(HalfWidth * 2f, 1f, HalfDepth * 2f));
+        }
+#endif
+
         public void Tick(float dt)
         {
             if (_pulse <= 0f)

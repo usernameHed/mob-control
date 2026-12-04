@@ -63,6 +63,7 @@ namespace MobControl.EditorTools
             Tower tower = BuildTower();
             Gate[] gates = BuildGates();
             Obstacle[] obstacles = BuildWalls();
+            AttractionPoint[] points = BuildPoints();
             CrowdGpuRenderer blue = BuildCrowd("Crowd Blue", "Crowd_Blue", new Color(0.2f, 0.55f, 1f), false, 512);
             CrowdGpuRenderer red = BuildCrowd("Crowd Red", "Crowd_Red", new Color(0.95f, 0.22f, 0.3f), true, 256);
             PuffRenderer puffs = BuildPuffs();
@@ -90,6 +91,12 @@ namespace MobControl.EditorTools
             for (int i = 0; i < obstacles.Length; i++)
             {
                 obstacleList.GetArrayElementAtIndex(i).objectReferenceValue = obstacles[i];
+            }
+            SerializedProperty pointList = serialized.FindProperty("_points");
+            pointList.arraySize = points.Length;
+            for (int i = 0; i < points.Length; i++)
+            {
+                pointList.GetArrayElementAtIndex(i).objectReferenceValue = points[i];
             }
             serialized.FindProperty("_hud").objectReferenceValue = hud;
             serialized.FindProperty("_audio").objectReferenceValue = audio;
@@ -176,11 +183,20 @@ namespace MobControl.EditorTools
             cannon.transform.localScale = Vector3.one * 1.25f;
             Material cannonMaterial = AssetDatabase.LoadAssetAtPath<Material>(MATERIALS + "Cannon.mat");
             List<Renderer> body = new List<Renderer>();
+            Transform[] wheels = new Transform[0];
             foreach (Renderer renderer in cannon.GetComponentsInChildren<Renderer>())
             {
                 // the kit's flat quad for a shadow picture that is not in the kit: the scenery adds its own
                 if (renderer.name == "ShadowPlane")
                 {
+                    renderer.gameObject.SetActive(false);
+                    continue;
+                }
+                if (renderer.name.Contains("Wheels"))
+                {
+                    // the four wheels are one mesh, turned the way the kit's cannon drives (forward): split them,
+                    // turn each a quarter round its hub so they roll along the rail, and let the cannon spin them
+                    wheels = SplitWheels(cannon.transform, renderer, cannonMaterial, body);
                     renderer.gameObject.SetActive(false);
                     continue;
                 }
@@ -205,6 +221,12 @@ namespace MobControl.EditorTools
             serialized.FindProperty("_camera").objectReferenceValue = camera;
             serialized.FindProperty("_goldTexture").objectReferenceValue = AssetDatabase.LoadAssetAtPath<Texture2D>(ROOT + "/Art/Textures/Cannon_Gold.png");
             serialized.FindProperty("_glow").objectReferenceValue = glowRenderer;
+            SerializedProperty wheelList = serialized.FindProperty("_wheels");
+            wheelList.arraySize = wheels.Length;
+            for (int i = 0; i < wheels.Length; i++)
+            {
+                wheelList.GetArrayElementAtIndex(i).objectReferenceValue = wheels[i];
+            }
             SerializedProperty list = serialized.FindProperty("_body");
             list.arraySize = body.Count;
             for (int i = 0; i < body.Count; i++)
@@ -213,6 +235,74 @@ namespace MobControl.EditorTools
             }
             serialized.ApplyModifiedPropertiesWithoutUndo();
             return (component);
+        }
+
+        /// <summary>
+        /// One wheel mesh per corner, in the cannon's own space, centred on its hub and turned a quarter round the
+        /// vertical: children of the cannon that it can spin around their axle (local z).
+        /// </summary>
+        private static Transform[] SplitWheels(Transform cannon, Renderer source, Material material, List<Renderer> body)
+        {
+            Mesh mesh = source.GetComponent<MeshFilter>().sharedMesh;
+            Vector3[] vertices = mesh.vertices;
+            Vector2[] uvs = mesh.uv;
+            int[] triangles = mesh.triangles;
+            Vector3[] local = new Vector3[vertices.Length];
+            for (int v = 0; v < vertices.Length; v++)
+            {
+                local[v] = cannon.InverseTransformPoint(source.transform.TransformPoint(vertices[v]));
+            }
+            Transform[] wheels = new Transform[4];
+            for (int w = 0; w < 4; w++)
+            {
+                float sx = (w & 1) == 0 ? -1f : 1f;
+                float sz = (w & 2) == 0 ? -1f : 1f;
+                // the triangles whose first corner is in this quarter
+                List<int> picked = new List<int>();
+                Vector3 min = new Vector3(float.MaxValue, float.MaxValue, float.MaxValue);
+                Vector3 max = -min;
+                for (int t = 0; t < triangles.Length; t += 3)
+                {
+                    Vector3 a = local[triangles[t]];
+                    if (Mathf.Sign(a.x) != sx || Mathf.Sign(a.z) != sz)
+                    {
+                        continue;
+                    }
+                    for (int k = 0; k < 3; k++)
+                    {
+                        picked.Add(triangles[t + k]);
+                        min = Vector3.Min(min, local[triangles[t + k]]);
+                        max = Vector3.Max(max, local[triangles[t + k]]);
+                    }
+                }
+                Vector3 hub = (min + max) * 0.5f;
+                Quaternion quarter = Quaternion.Euler(0f, 90f, 0f);
+                List<Vector3> wheelVertices = new List<Vector3>();
+                List<Vector2> wheelUvs = new List<Vector2>();
+                List<int> wheelTriangles = new List<int>();
+                for (int k = 0; k < picked.Count; k++)
+                {
+                    wheelVertices.Add(quarter * (local[picked[k]] - hub));
+                    wheelUvs.Add(uvs.Length > 0 ? uvs[picked[k]] : Vector2.zero);
+                    wheelTriangles.Add(k);
+                }
+                Mesh wheelMesh = new Mesh();
+                wheelMesh.name = "CannonWheel" + w;
+                wheelMesh.SetVertices(wheelVertices);
+                wheelMesh.SetUVs(0, wheelUvs);
+                wheelMesh.SetTriangles(wheelTriangles, 0);
+                wheelMesh.RecalculateNormals();
+                wheelMesh.RecalculateBounds();
+                GameObject wheel = new GameObject("Wheel " + (sz > 0f ? "front " : "back ") + (sx > 0f ? "right" : "left"));
+                wheel.transform.SetParent(cannon, false);
+                wheel.transform.localPosition = hub;
+                wheel.AddComponent<MeshFilter>().sharedMesh = SceneryMeshes.Save(wheelMesh);
+                MeshRenderer renderer = wheel.AddComponent<MeshRenderer>();
+                renderer.sharedMaterial = material;
+                body.Add(renderer);
+                wheels[w] = wheel.transform;
+            }
+            return (wheels);
         }
 
         private static Tower BuildTower()
@@ -261,7 +351,10 @@ namespace MobControl.EditorTools
             obstacles.Add(Beam(root.transform, wood, new Vector3(2.25f, 0f, 10.1f), 1.05f, 7.4f, 0f));
             obstacles.Add(Beam(root.transform, wood, new Vector3(4.95f, 0f, 10.3f), 1.1f, 7f, 0f));
             obstacles.Add(Beam(root.transform, wood, new Vector3(-2.8f, 0f, 10.25f), 1.05f, 7.3f, 0f));
-            obstacles.Add(Beam(root.transform, wood, new Vector3(-3.85f, 0f, 15.1f), 2.9f, 0.9f, 24f));
+            // the short beam across the top of the left one is turned: its footprint is a row of boxes along it
+            Obstacle turned = Beam(root.transform, wood, new Vector3(-3.85f, 0f, 15.1f), 2.9f, 0.9f, 24f);
+            Object.DestroyImmediate(turned);
+            AlongBeam(root.transform, obstacles, new Vector3(-3.85f, 0f, 15.1f), 2.9f, 24f);
             // the slanted beam: one renderer, five boxes under it for the crowd
             Vector3 from = new Vector3(-6.2f, 0f, 3.8f);
             Vector3 to = new Vector3(-2.5f, 0f, 6.7f);
@@ -302,12 +395,59 @@ namespace MobControl.EditorTools
             SceneryBuilder.Decal(root.transform, "Pipe shade", "SoftRect.png", new Color(0.35f, 0.25f, 0.12f, 0.5f), new Vector3(3.38f, 0f, 10.26f), 2.2f, 8.2f, 0f);
             // the pipe is a passage: soldiers going its way run through it and come out the other end
             Obstacle tubeBox = tube.AddComponent<Obstacle>();
-            tubeBox.HalfWidth = 0.6f;
+            // the whole corridor between its two beams: in through the mouth, or round it, never stuck beside it
+            tubeBox.HalfWidth = 0.82f;
             tubeBox.HalfDepth = 3.7f;
             tubeBox.Tunnel = true;
             obstacles.Add(tubeBox);
             SetStatic(root);
             return (obstacles.ToArray());
+        }
+
+        /// <summary>Boxes along a turned beam (its long side at `turn` degrees from x), for the crowd.</summary>
+        private static void AlongBeam(Transform parent, List<Obstacle> obstacles, Vector3 centre, float length, float turn)
+        {
+            Vector3 along = Quaternion.Euler(0f, turn, 0f) * Vector3.right;
+            int count = Mathf.CeilToInt(length / 0.8f);
+            for (int k = 0; k < count; k++)
+            {
+                Vector3 at = centre + along * ((k + 0.5f) / count - 0.5f) * length;
+                GameObject box = new GameObject("Beam box " + k);
+                box.transform.SetParent(parent, true);
+                box.transform.position = at;
+                Obstacle piece = box.AddComponent<Obstacle>();
+                piece.HalfWidth = 0.48f;
+                piece.HalfDepth = 0.48f;
+                obstacles.Add(piece);
+            }
+        }
+
+        /// <summary>
+        /// The level's attraction zones (AttractionPoint, edit them in the scene): toward the pipe's mouth from the
+        /// right of the cannon, through the x10, then onto the tower.
+        /// </summary>
+        private static AttractionPoint[] BuildPoints()
+        {
+            GameObject root = new GameObject("Attraction Points");
+            AttractionPoint[] points =
+            {
+                Point(root.transform, "To the pipe", new Vector3(3.6f, 0f, 6.0f), 3.2f, 1.6f, AttractionPoint.BLUE),
+                Point(root.transform, "Through the x10", new Vector3(3.5f, 0f, 15.8f), 2.6f, 2.2f, AttractionPoint.BLUE),
+                Point(root.transform, "Onto the tower", new Vector3(0f, 0f, 18f), 7f, 1.2f, AttractionPoint.BLUE),
+            };
+            return (points);
+        }
+
+        private static AttractionPoint Point(Transform parent, string name, Vector3 at, float radius, float strength, int teams)
+        {
+            GameObject point = new GameObject(name);
+            point.transform.SetParent(parent, false);
+            point.transform.position = at;
+            AttractionPoint component = point.AddComponent<AttractionPoint>();
+            component.Radius = radius;
+            component.Strength = strength;
+            component.Teams = teams;
+            return (component);
         }
 
         private static Obstacle Beam(Transform parent, Material wood, Vector3 at, float width, float depth, float turn)
@@ -398,6 +538,8 @@ namespace MobControl.EditorTools
         private static PuffRenderer BuildPuffs()
         {
             Material material = Material("Puff", Shader.Find("MobControl/Puff"), Color.white);
+            // the cartoon clouds (Tankistador's Smoke Cloud sheet, 25 KB) for the wheel smoke
+            material.SetTexture("_MainTex", AssetDatabase.LoadAssetAtPath<Texture2D>(ROOT + "/Art/Textures/SmokeCloud.png"));
             GameObject root = new GameObject("Bursts");
             PuffRenderer renderer = root.AddComponent<PuffRenderer>();
             SerializedObject serialized = new SerializedObject(renderer);

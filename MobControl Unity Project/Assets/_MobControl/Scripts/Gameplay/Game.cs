@@ -15,17 +15,17 @@ namespace MobControl.Gameplay
     public sealed class Game : MonoBehaviour
     {
         [LunaPlaygroundField("Shots per second", 1, "Gameplay")]
-        [SerializeField] private float _fireRate = 6f;
+        [SerializeField] private float _fireRate = 2.5f;
         [LunaPlaygroundField("Blue speed (m/s)", 2, "Gameplay")]
         [SerializeField] private float _blueSpeed = 3.8f;
         [LunaPlaygroundField("Red speed (m/s)", 3, "Gameplay")]
         [SerializeField] private float _redSpeed = 2.2f;
         [LunaPlaygroundField("Tower hit points", 4, "Gameplay")]
-        [SerializeField] private int _towerHp = 600;
+        [SerializeField] private int _towerHp = 180;
         [LunaPlaygroundField("Red soldiers per wave", 5, "Gameplay")]
-        [SerializeField] private int _waveSize = 22;
+        [SerializeField] private int _waveSize = 14;
         [LunaPlaygroundField("Seconds between waves", 6, "Gameplay")]
-        [SerializeField] private float _waveInterval = 2.4f;
+        [SerializeField] private float _waveInterval = 3.2f;
         [LunaPlaygroundField("Red soldiers already running at start", 7, "Gameplay")]
         [SerializeField] private int _introRed = 24;
         [LunaPlaygroundField("Red giant at (s), 0 = none", 8, "Gameplay")]
@@ -39,6 +39,16 @@ namespace MobControl.Gameplay
         // seconds at the start when reds reaching the cannon do not count toward losing
         [LunaPlaygroundField("Grace before a loss counts (s)", 12, "Gameplay")]
         [SerializeField] private float _loseGrace = 12f;
+        // what one soldier reaching the tower takes off it, at the start and from _damageRampEnd on
+        [LunaPlaygroundField("Damage per soldier at start", 16, "Gameplay")]
+        [SerializeField] private float _damageEarly = 0.3f;
+        [LunaPlaygroundField("Damage per soldier at the end", 17, "Gameplay")]
+        [SerializeField] private float _damageLate = 2.4f;
+        [LunaPlaygroundField("Damage ramp length (s)", 18, "Gameplay")]
+        [SerializeField] private float _damageRampEnd = 27f;
+        // the tower cannot fall before this, however fast the player: its hit points count down no faster
+        [LunaPlaygroundField("Earliest win (s)", 19, "Gameplay")]
+        [SerializeField] private float _minWinTime = 24f;
         [LunaPlaygroundField("Force the ending at (s)", 13, "Gameplay")]
         [SerializeField] private float _autoEndAt = 40f;
         [LunaPlaygroundField("Soldier size", 14, "Gameplay")]
@@ -63,6 +73,7 @@ namespace MobControl.Gameplay
         [SerializeField] private Tower _tower = null;
         [SerializeField] private Gate[] _gates = new Gate[0];
         [SerializeField] private Obstacle[] _obstacles = new Obstacle[0];
+        [SerializeField] private AttractionPoint[] _points = new AttractionPoint[0];
         [SerializeField] private Hud _hud = null;
         [SerializeField] private GameAudio _audio = null;
         [SerializeField] private FpsCounter _fps = null;
@@ -71,13 +82,15 @@ namespace MobControl.Gameplay
         private const float TOWER_Z = 18f;
         private const float GIANT_SIZE = 3.0f;
         private const float STRIDE = 0.42f;
-        private const float FLASH_TIME = 0.25f;
+        private const float FLASH_TIME = 0.4f;
         private float _trailAt;
         private float _towerSparkAt;
         private float[] _sparkleAt = new float[8];
         private float _tunnelPuffAt;
         private Obstacle _tunnel;
         private bool _popDone;
+        private float _smokeAt;
+        private float _damage;
         // development switches from the page's address: crowd=0 no crowd drawing, puffs=0 no bursts, sim=0 no simulation
         private bool _drawCrowd = true;
         private bool _drawPuffs = true;
@@ -124,26 +137,15 @@ namespace MobControl.Gameplay
             _sim.RedSpeed = _redSpeed;
             _sim.SoldierScale = _soldierSize;
             _sim.TowerZ = TOWER_Z;
-            int boxCount = 0;
+            // the pipe is both: a passage for the blue soldiers at its mouth, a solid block for everyone else
+            float[] boxes = new float[_obstacles.Length * 4];
+            int b = 0;
             for (int i = 0; i < _obstacles.Length; i++)
             {
                 if (_obstacles[i].Tunnel)
                 {
                     _tunnel = _obstacles[i];
                     _sim.SetTunnel(_obstacles[i].MinX, _obstacles[i].MaxX, _obstacles[i].MinZ, _obstacles[i].MaxZ);
-                }
-                else
-                {
-                    boxCount++;
-                }
-            }
-            float[] boxes = new float[boxCount * 4];
-            int b = 0;
-            for (int i = 0; i < _obstacles.Length; i++)
-            {
-                if (_obstacles[i].Tunnel)
-                {
-                    continue;
                 }
                 boxes[b * 4] = _obstacles[i].MinX;
                 boxes[b * 4 + 1] = _obstacles[i].MaxX;
@@ -152,6 +154,21 @@ namespace MobControl.Gameplay
                 b++;
             }
             _sim.SetObstacles(boxes);
+            float[] px = new float[_points.Length];
+            float[] pz = new float[_points.Length];
+            float[] pr = new float[_points.Length];
+            float[] ps = new float[_points.Length];
+            int[] pt = new int[_points.Length];
+            for (int i = 0; i < _points.Length; i++)
+            {
+                Vector3 at = _points[i].transform.position;
+                px[i] = at.x;
+                pz[i] = at.z;
+                pr[i] = _points[i].Radius;
+                ps[i] = _points[i].Strength;
+                pt[i] = _points[i].Teams;
+            }
+            _sim.SetPoints(px, pz, pr, ps, pt);
             _sim.CannonZ = 0.2f;
             _sim.Died = OnDied;
             _sim.GatePassed = OnGatePassed;
@@ -325,6 +342,13 @@ namespace MobControl.Gameplay
                 }
             }
             _cannon.Charged = _charged;
+            // fast along the rail: clouds from the wheels, behind its way
+            if (Mathf.Abs(_cannon.Speed) > 2.5f && _time >= _smokeAt)
+            {
+                _smokeAt = _time + 0.16f;
+                float back = _cannon.Speed > 0f ? -0.75f : 0.75f;
+                _puffs.Burst(_cannon.X + back, -0.5f + (Random.value - 0.5f) * 0.6f, PuffRenderer.SMOKE, _time);
+            }
 
             _waveTimer -= dt;
             if (_waveTimer <= 0f)
@@ -454,7 +478,15 @@ namespace MobControl.Gameplay
                 _puffs.Burst(x, z + 0.2f, PuffRenderer.TOWER, _time);
             }
             _audio.Pop();
-            if (_tower.Hit(amount))
+            // the ad should end near the same time whatever the route: a blow counts little early, more and more
+            // later (the pipe's x10 finds the tower at 8 s, the left route at 14 s)
+            _damage += amount * Mathf.Lerp(_damageEarly, _damageLate, Mathf.Clamp01(_time / _damageRampEnd));
+            int blows = (int)_damage;
+            _damage -= blows;
+            // and it holds until the minimum time: its hit points cannot fall below a line going to zero then
+            int floor = Mathf.CeilToInt(_tower.MaxHp * Mathf.Clamp01(1f - _time / _minWinTime));
+            blows = Mathf.Min(blows, Mathf.Max(0, _tower.Hp - floor));
+            if (blows > 0 && _tower.Hit(blows))
             {
                 Win();
             }

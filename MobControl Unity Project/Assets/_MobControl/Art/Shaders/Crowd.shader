@@ -104,7 +104,11 @@ Shader "MobControl/Crowd"
                 half edge = 1.0 - saturate(dot(n, toCamera));
                 edge = edge * edge * edge * edge * edge;
                 lit = lerp(lit, _BaseColor.rgb * 0.38, edge * 0.55);
-                lit = lerp(lit, half3(1.0, 1.0, 1.0), input.flash * 0.9);
+                // just shot: gold, then white, then its own colour (the game's pop out of the cannon)
+                half3 gold = half3(1.0, 0.8, 0.25) * (0.75 + 0.35 * light);
+                half early = saturate((input.flash - 0.6) * 4.0);
+                lit = lerp(lit, half3(1.0, 1.0, 1.0), saturate(input.flash / 0.6) * 0.85);
+                lit = lerp(lit, gold, early);
                 half3 colour = lerp(lit, _ShadowColor.rgb, input.shade);
                 return half4(colour, 1.0);
             }

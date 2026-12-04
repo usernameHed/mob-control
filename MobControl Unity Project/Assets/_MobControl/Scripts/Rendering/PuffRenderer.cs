@@ -18,6 +18,8 @@ namespace MobControl.Rendering
         public const int SPARKLE = 5;
         // a soldier popping: CANCEL for blue, CANCEL_RED for red
         public const int CANCEL_RED = 6;
+        // wheel smoke: clouds from the smoke sheet
+        public const int SMOKE = 7;
         private const int QUADS = 7;
 
         [SerializeField] private Material _material = null;

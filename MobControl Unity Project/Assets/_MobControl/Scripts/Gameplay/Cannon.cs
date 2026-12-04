@@ -15,6 +15,11 @@ namespace MobControl.Gameplay
         [SerializeField] private Color _bodyColor = new Color(0.78f, 0.78f, 0.8f);
         [SerializeField] private Texture _goldTexture = null;
         [SerializeField] private Renderer _glow = null;
+        // spun round their axle (local z) as the cannon rolls along the rail
+        [SerializeField] private Transform[] _wheels = new Transform[0];
+
+        // metres a second along the rail, this frame (the game puffs smoke from the wheels when it is fast)
+        public float Speed;
 
         public float LaneHalfWidth = 4.2f;
         public float X;
@@ -33,6 +38,8 @@ namespace MobControl.Gameplay
         private float _dragStartX;
         private float _kick;
         private float _lean;
+        private float _wheelTurn;
+        private float _pitch;
         private float _lastX;
         private Vector3 _baseScale;
         private float _shake;
@@ -122,11 +129,19 @@ namespace MobControl.Gameplay
             float k = _kick * _kick;
             transform.position = new Vector3(X + wobble, 0f, -0.32f * k);
             transform.localScale = new Vector3(_baseScale.x * (1f + 0.12f * k), _baseScale.y * (1f - 0.10f * k), _baseScale.z * (1f - 0.12f * k));
-            // it leans into the drag, as the game's cannon rolling on its rail
+            // it leans into the drag, as the game's cannon rolling on its rail, and rocks back on each shot
             float speed = dt > 0f ? (X - _lastX) / dt : 0f;
             _lastX = X;
+            Speed = speed;
             _lean = Mathf.Lerp(_lean, Mathf.Clamp(-speed * 2.2f, -14f, 14f), 1f - Mathf.Exp(-dt * 12f));
-            transform.rotation = Quaternion.Euler(0f, _lean * 0.6f, _lean);
+            _pitch = Mathf.Lerp(_pitch, -9f * k, 1f - Mathf.Exp(-dt * 30f));
+            transform.rotation = Quaternion.Euler(_pitch, _lean * 0.6f, _lean);
+            // the wheels roll: a turn of 2 pi radius per 2 pi radius of rail (radius about 0.35 m before scale)
+            _wheelTurn -= speed * dt / (0.35f * transform.localScale.x) * Mathf.Rad2Deg;
+            for (int i = 0; i < _wheels.Length; i++)
+            {
+                _wheels[i].localRotation = Quaternion.Euler(0f, 0f, _wheelTurn);
+            }
             // charged: the cannon turns gold at once in a white flash, as in the game, and glows
             if (Charged != _isGold && _goldTexture != null)
             {

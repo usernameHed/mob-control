@@ -7,6 +7,7 @@ Shader "MobControl/Puff"
     {
         _Now ("Time", Float) = 0
         _Life ("Life (s)", Float) = 0.5
+        _MainTex ("Smoke sheet (4 x 2 clouds)", 2D) = "white" {}
     }
     SubShader
     {
@@ -28,6 +29,7 @@ Shader "MobControl/Puff"
             float4 _Puffs[64];
             float _Now;
             float _Life;
+            sampler2D _MainTex;
 
             struct Attributes
             {
@@ -43,6 +45,8 @@ Shader "MobControl/Puff"
                 half4 colour : TEXCOORD1;
                 // 1: drawn as a four-point star (the pads' sparkle), 0: a soft disc
                 half star : TEXCOORD2;
+                // a cloud from the smoke sheet: its cell (x 0-3, y 0-1), and 1 when this quad is a cloud
+                float3 cloud : TEXCOORD3;
             };
 
             Varyings Vert(Attributes input)
@@ -51,7 +55,8 @@ Shader "MobControl/Puff"
                 float age = _Now - puff.z;
                 // a muzzle flash lives a fifth as long as the others
                 float splash = (puff.w == 0.0 || puff.w == 6.0) ? 1.0 : 0.0;
-                float life = splash > 0.5 ? _Life * 0.6 : puff.w == 4.0 ? _Life * 0.22 : puff.w == 3.0 ? _Life * 0.6 : puff.w == 5.0 ? _Life * 0.7 : _Life;
+                float smoke = puff.w == 7.0 ? 1.0 : 0.0;
+                float life = smoke > 0.5 ? _Life * 1.8 : splash > 0.5 ? _Life * 0.6 : puff.w == 4.0 ? _Life * 0.8 : puff.w == 3.0 ? _Life * 0.6 : puff.w == 5.0 ? _Life * 0.7 : _Life;
                 float t = saturate(age / life);
                 // not started, over, or an empty slot: no quad at all
                 float alive = (age >= 0.0 && age <= life && puff.w >= 0.0) ? 1.0 : 0.0;
@@ -67,20 +72,28 @@ Shader "MobControl/Puff"
                 float size = lerp(centreSize, petalSize, isPetal) * (kind == 2.0 ? 0.55 : 1.0) * (kind == 1.0 ? 0.75 : 1.0);
                 float fly = isPetal * (0.35 + 1.0 * eased) * (kind == 2.0 ? 2.2 : 1.0);
                 // the muzzle flash: a big bright core, short petals, forward
-                size = kind == 4.0 ? lerp(0.32 * (1.0 - t * 0.6), 0.17 * (1.0 - t), isPetal) : size;
+                // the muzzle: a white glow swells at the mouth, then a yellow star rises out of it
+                float glowPhase = saturate(t / 0.3);
+                float starPhase = saturate((t - 0.25) / 0.75);
+                size = kind == 4.0 ? (isPetal > 0.5 ? (petal < 1.5 ? 0.55 * sin(starPhase * 3.1416) : 0.0) : 0.5 * sin(glowPhase * 3.1416)) : size;
                 // a shot or a champion's streak: small and white, gone fast
                 size = kind == 3.0 ? size * 0.38 : size;
                 // a soldier popping: a small splash of its colour, droplets flying out and falling
                 size = splash > 0.5 ? lerp(0.55 * (1.0 - t), 0.13 * (1.0 - t * 0.7), isPetal) : size;
                 fly = splash > 0.5 ? isPetal * (0.15 + 0.75 * eased) : fly;
+                // wheel smoke: three soft clouds from the sheet, growing and drifting up and back, fading
+                float cloudSlot = petal < 3.5 ? 1.0 : 0.0;
+                size = smoke > 0.5 ? cloudSlot * (0.5 + 0.55 * eased) : size;
+                fly = smoke > 0.5 ? (0.25 + 0.45 * eased) * isPetal : fly;
                 // the pad's sparkle: one star that pops big then shrinks, a few tiny ones around
                 size = kind == 5.0 ? lerp(1.0 * sin(min(t * 4.0, 3.1416)) * (1.0 - t * 0.4), 0.14 * (1.0 - t), isPetal) : size;
                 fly = kind == 5.0 ? isPetal * (0.3 + 0.7 * eased) : fly;
-                fly = kind == 4.0 ? isPetal * (0.25 + 0.35 * eased) : fly;
+                fly = kind == 4.0 ? 0.0 : fly;
                 float rise = 0.3 + eased * (kind == 2.0 ? 2.5 : 0.6) - (kind == 2.0 ? t * t * 2.0 : 0.0);
-                rise = kind == 4.0 ? 0.9 : rise;
+                rise = kind == 4.0 ? 1.0 + isPetal * starPhase * 1.4 : rise;
                 rise = kind == 5.0 ? 1.5 + 0.3 * eased : rise;
                 rise = splash > 0.5 ? 0.55 + 0.5 * eased - 0.9 * t * t : rise;
+                rise = smoke > 0.5 ? 0.25 + 0.5 * eased : rise;
 
                 // camera-facing: the view matrix rows are the camera's right and up in world space
                 float3 right = float3(UNITY_MATRIX_V[0].x, UNITY_MATRIX_V[0].y, UNITY_MATRIX_V[0].z);
@@ -100,7 +113,7 @@ Shader "MobControl/Puff"
                 colour = kind == 2.0 ? rainbow : colour;
                 colour = kind == 3.0 ? blue : colour;
                 half3 yellow = half3(1.0, 0.86, 0.25);
-                colour = kind == 4.0 ? lerp(half3(1.0, 0.97, 0.7), yellow, saturate(isPetal + t * 0.6)) : colour;
+                colour = kind == 4.0 ? (isPetal > 0.5 ? yellow : half3(1.0, 0.98, 0.85)) : colour;
                 colour = kind == 5.0 ? white : colour;
                 half3 team = kind == 6.0 ? half3(1.0, 0.36, 0.42) : half3(0.42, 0.78, 1.0);
                 colour = splash > 0.5 ? lerp(lerp(white, team, 0.55), team, saturate(isPetal + t * 1.5)) : colour;
@@ -111,7 +124,10 @@ Shader "MobControl/Puff"
                 output.corner = input.corner;
                 output.colour = half4(colour, alpha);
                 // the sparkle's centre and a splash's centre are stars (the splash a fat one)
-                output.star = (kind == 5.0 && isPetal < 0.5) ? 1.0 : (splash > 0.5 && isPetal < 0.5) ? 0.5 : 0.0;
+                float cellIndex = fmod(input.which.x * 3.0 + petal, 8.0);
+                output.cloud = float3(fmod(cellIndex, 4.0), floor(cellIndex / 4.0), smoke);
+                output.colour = smoke > 0.5 ? half4(1.0, 1.0, 1.0, (1.0 - t) * 0.85) : output.colour;
+                output.star = (kind == 5.0 && isPetal < 0.5) ? 1.0 : (splash > 0.5 && isPetal < 0.5) ? 0.5 : (kind == 4.0 && isPetal > 0.5) ? 1.0 : 0.0;
                 return output;
             }
 
@@ -124,6 +140,14 @@ Shader "MobControl/Puff"
                 half2 a = abs(input.corner);
                 half star = saturate((0.09 - a.x * a.y * 4.0 - d * 0.06) * 30.0) * saturate((1.0 - d) * 4.0);
                 half shape = lerp(disc, star, input.star);
+                if (input.cloud.z > 0.5)
+                {
+                    // the cloud's cell of the sheet: 4 across, 2 down (row 0 is the sheet's top)
+                    float2 uv = (input.cloud.xy + float2(input.corner.x * 0.5 + 0.5, 0.5 - input.corner.y * 0.5)) / float2(4.0, 2.0);
+                    uv.y = 1.0 - uv.y;
+                    half4 tex = tex2D(_MainTex, uv);
+                    return half4(input.colour.rgb * tex.rgb, input.colour.a * tex.a);
+                }
                 return half4(input.colour.rgb, input.colour.a * shape);
             }
             ENDHLSL

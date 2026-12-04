@@ -51,6 +51,12 @@ namespace MobControl.Gameplay
 
         public void Init(int maxHp, bool showFps)
         {
+            // the editor hides the HUD outside Play mode (HudEditVisibility): always on when the game runs
+            Canvas canvas = _canvas.GetComponent<Canvas>();
+            if (canvas != null)
+            {
+                canvas.enabled = true;
+            }
             _hpTexts = new string[maxHp + 1];
             for (int i = 0; i <= maxHp; i++)
             {

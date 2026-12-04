@@ -49,6 +49,13 @@ namespace MobControl.Crowd
         private float[] _obstacleMinZ = new float[0];
         private float[] _obstacleMaxZ = new float[0];
         private int _obstacleCount;
+        // the level's attraction zones (AttractionPoint): x, z, radius, strength, teams
+        private float[] _pointX = new float[0];
+        private float[] _pointZ = new float[0];
+        private float[] _pointRadius = new float[0];
+        private float[] _pointStrength = new float[0];
+        private int[] _pointTeams = new int[0];
+        private int _pointCount;
         // the pipe: open at both ends, soldiers run through it hidden and come out the other end
         private bool _hasTunnel;
         private float _tunnelMinX;
@@ -90,6 +97,17 @@ namespace MobControl.Crowd
                 _obstacleMinZ[i] = boxes[i * 4 + 2];
                 _obstacleMaxZ[i] = boxes[i * 4 + 3];
             }
+        }
+
+        /// <summary>The level's attraction zones: a soldier of the zone's teams inside it, before its point, steers to it.</summary>
+        public void SetPoints(float[] x, float[] z, float[] radius, float[] strength, int[] teams)
+        {
+            _pointCount = x.Length;
+            _pointX = x;
+            _pointZ = z;
+            _pointRadius = radius;
+            _pointStrength = strength;
+            _pointTeams = teams;
         }
 
         /// <summary>The pipe's footprint: blue soldiers enter at zIn and leave at zOut, red ones the other way.</summary>
@@ -175,12 +193,9 @@ namespace MobControl.Crowd
                 }
                 s.VZ[i] += (target - s.VZ[i]) * ease;
                 s.Z[i] += s.VZ[i] * dt;
-                if (team == CrowdState.BLUE && s.Z[i] > HomeFromZ)
+                if (_pointCount > 0)
                 {
-                    // the nearer the tower line, the harder they turn to it
-                    float home = (s.Z[i] - HomeFromZ) / (TowerZ - HomeFromZ);
-                    float pull = home * home * 2.6f * dt;
-                    s.X[i] += (TowerX - s.X[i]) * (pull > 1f ? 1f : pull);
+                    Attract(i, team, dt);
                 }
                 if (team == CrowdState.RED && s.Z[i] < ChargeFromZ)
                 {
@@ -208,9 +223,60 @@ namespace MobControl.Crowd
             }
         }
 
+        /// <summary>
+        /// The strongest zone this soldier is in pulls it sideways toward the zone's point, harder near the point; a
+        /// soldier already past the point (beyond it in its running direction) is left alone.
+        /// </summary>
+        private void Attract(int i, byte team, float dt)
+        {
+            CrowdState s = State;
+            int mask = team == CrowdState.BLUE ? 1 : 2;
+            float x = s.X[i];
+            float z = s.Z[i];
+            float best = 0f;
+            float targetX = x;
+            for (int p = 0; p < _pointCount; p++)
+            {
+                if ((_pointTeams[p] & mask) == 0)
+                {
+                    continue;
+                }
+                float dz = _pointZ[p] - z;
+                // past the point: carry on
+                if (team == CrowdState.BLUE ? dz < 0f : dz > 0f)
+                {
+                    continue;
+                }
+                float dx = _pointX[p] - x;
+                float r = _pointRadius[p];
+                float sq = dx * dx + dz * dz;
+                if (sq >= r * r)
+                {
+                    continue;
+                }
+                float closeness = 1f - Mathf.Sqrt(sq) / r;
+                float pull = _pointStrength[p] * (0.35f + closeness);
+                if (pull > best)
+                {
+                    best = pull;
+                    targetX = _pointX[p];
+                }
+            }
+            if (best > 0f)
+            {
+                float k = best * 2f * dt;
+                s.X[i] += (targetX - x) * (k > 1f ? 1f : k);
+            }
+        }
+
         /// <summary>A soldier at the pipe's mouth, going its way, goes in: hidden, twice as fast, out the far end.</summary>
         private bool EnterTunnel(int i, byte team)
         {
+            // only the player's soldiers use the pipe; reds walk round it
+            if (team != CrowdState.BLUE)
+            {
+                return (false);
+            }
             CrowdState s = State;
             float x = s.X[i];
             if (x < _tunnelMinX + 0.15f || x > _tunnelMaxX - 0.15f)
