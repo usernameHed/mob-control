@@ -10,10 +10,17 @@ about 300 lines, move the oldest entries word for word to `SESSION_HISTORY.md` (
 - Playworks account made (Ugo), plugin 7.2.0 downloaded from it, unzipped in `/Users/hed/GIT/Unity/Luna/`, in the
   manifest, compiles. Editor plugins added (Claude, Peek, SmartSceneView, TimeScale), compile in 6.0.
 - **Started 2026-12-04, due 2026-12-11.** Ugo logged in to the Playworks plugin. Soldier made (3D, baked frames).
-- Step 1 code ready (crowd renderer + crowd test + FPS). Next: Ugo adds the test (menu), Build Develop, FPS on Mac,
-  phone, CPU x6; Playground counts up until it drops: that is the soldier budget.
+- Step 1: CPU crowd 11 FPS on iPhone (450). GPU crowd written. Next: Ugo re-adds the test (menu), Build Develop, FPS
+  on iPhone with GPU on/off (Playground), CPU x6 on the Mac, raise counts until < 30 FPS.
 
 ---
+
+## 2026-12-04: first Luna build, CPU crowd too slow, GPU crowd
+
+- Ugo's first Build Develop works (all diagnostics green); iPhone: **11 FPS (worst 98 ms) at 450 soldiers** with the
+  CPU crowd (every vertex rewritten per frame = ~100k Vector3 objects a frame in JS). Size estimate 0.77 MB total.
+- Done: GPU crowd (`Crowd.shader` + `CrowdGpuRenderer`): rest pose built once (128 per batch), CPU sends one float4
+  per soldier (`_Units`), limbs swing around tagged joints in the vertex shader. Playground switch GPU/CPU. Clone OK.
 
 ## 2026-12-04: Step 1 crowd test
 

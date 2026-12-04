@@ -17,14 +17,21 @@ namespace MobControl.Spike
         // The run clip lasts 1.1 s; at this speed the feet do not slide.
         private const float RUN_SPEED = 4.5f;
         private const float CLIP_LENGTH = 1.1f;
+        // The GPU soldier's swing is a sine: a quicker stride reads better than the clip's at this size.
+        private const float GPU_STRIDE = 0.55f;
 
         [LunaPlaygroundField("Blue soldiers", 1, "Crowd test")]
         [SerializeField] private int _blueCount = 300;
         [LunaPlaygroundField("Red soldiers", 2, "Crowd test")]
         [SerializeField] private int _redCount = 150;
 
+        [LunaPlaygroundField("GPU crowd (off: CPU, the first try)", 3, "Crowd test")]
+        [SerializeField] private bool _useGpu = true;
+
         [SerializeField] private CrowdRenderer _blue = null;
         [SerializeField] private CrowdRenderer _red = null;
+        [SerializeField] private CrowdGpuRenderer _blueGpu = null;
+        [SerializeField] private CrowdGpuRenderer _redGpu = null;
 
         // One entry per soldier, blue first then red (struct of arrays, as in the Burst project).
         private float[] _x;
@@ -35,8 +42,12 @@ namespace MobControl.Spike
 
         private void Start()
         {
-            _blueCount = Mathf.Clamp(_blueCount, 0, _blue.Capacity);
-            _redCount = Mathf.Clamp(_redCount, 0, _red.Capacity);
+            _blue.gameObject.SetActive(!_useGpu);
+            _red.gameObject.SetActive(!_useGpu);
+            _blueGpu.gameObject.SetActive(_useGpu);
+            _redGpu.gameObject.SetActive(_useGpu);
+            _blueCount = Mathf.Clamp(_blueCount, 0, _useGpu ? _blueGpu.Capacity : _blue.Capacity);
+            _redCount = Mathf.Clamp(_redCount, 0, _useGpu ? _redGpu.Capacity : _red.Capacity);
             int total = _blueCount + _redCount;
             _x = new float[total];
             _z = new float[total];
@@ -51,6 +62,11 @@ namespace MobControl.Spike
 
         private void Update()
         {
+            if (_useGpu)
+            {
+                UpdateGpu();
+                return;
+            }
             float step = RUN_SPEED * Time.deltaTime;
             float time = Time.time;
             int frames = _blue.FrameCount;
@@ -83,6 +99,41 @@ namespace MobControl.Spike
             }
             _blue.Flush();
             _red.Flush();
+        }
+
+        private void UpdateGpu()
+        {
+            float step = RUN_SPEED * Time.deltaTime;
+            float time = Time.time;
+            _blueGpu.Clear();
+            _redGpu.Clear();
+            for (int i = 0; i < _x.Length; i++)
+            {
+                bool blue = i < _blueCount;
+                float z = _z[i] + (blue ? step : -step);
+                if (z > LANE_END)
+                {
+                    z = LANE_START;
+                }
+                else if (z < LANE_START)
+                {
+                    z = LANE_END;
+                }
+                _z[i] = z;
+
+                float cycle = (time + _phase[i]) / GPU_STRIDE;
+                cycle -= Mathf.Floor(cycle);
+                if (blue)
+                {
+                    _blueGpu.Add(_x[i], z, 1f, cycle);
+                }
+                else
+                {
+                    _redGpu.Add(_x[i], z, 1f, cycle);
+                }
+            }
+            _blueGpu.Flush();
+            _redGpu.Flush();
         }
     }
 }

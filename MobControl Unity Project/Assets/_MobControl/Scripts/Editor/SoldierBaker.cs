@@ -18,6 +18,8 @@ namespace MobControl.EditorTools
     {
         private const string CLIP_MODEL = "Assets/_MobControl/Art/Models/Normie_Run_01.fbx";
         private const string OUTPUT = "Assets/_MobControl/Art/Models/Soldier_Run.asset";
+        private const string REST_MODEL = "Assets/_MobControl/Art/Models/Normie_Idle.fbx";
+        private const string REST_OUTPUT = "Assets/_MobControl/Art/Models/Soldier_Rest.asset";
         private const string PREVIEW = "Logs/soldier_preview.png";
 
         private const int FRAMES = 8;
@@ -42,6 +44,54 @@ namespace MobControl.EditorTools
                 return;
             }
 
+            Vector3[][] poses = SamplePoses(model, clip, FRAMES);
+            Mesh[] meshes = BuildMeshes(poses);
+            SaveMeshes(meshes);
+            BakeRest();
+            WritePreview(meshes);
+            Debug.Log("[Soldier] " + FRAMES + " frames, " + meshes[0].vertexCount + " vertices, "
+                + (meshes[0].triangles.Length / 3) + " triangles each, clip " + clip.length.ToString("F2") + " s");
+        }
+
+        /// <summary>
+        /// The soldier for the GPU crowd: one standing pose (the idle clip's first frame) whose arms and legs carry,
+        /// per vertex, the joint they swing around and which way (uv0.x: +1 or -1, uv1: the joint's height and depth).
+        /// The crowd shader swings them with a sine, so the run is animated on the graphics chip, not in JavaScript.
+        /// </summary>
+        [MenuItem("Mob Control/Bake/Soldier rest pose (GPU crowd)")]
+        public static void BakeRest()
+        {
+            GameObject model = AssetDatabase.LoadAssetAtPath<GameObject>(REST_MODEL);
+            AnimationClip clip = LoadClip(REST_MODEL);
+            if (model == null || clip == null)
+            {
+                Debug.LogError("[Soldier] Missing " + REST_MODEL + " or its clip");
+                return;
+            }
+            Vector3[][] pose = SamplePoses(model, clip, 1);
+            Vector3[] p = Normalise(pose[0], ScaleOf(pose[0]), FloorOf(pose));
+            MeshBuilder builder = new MeshBuilder();
+            AddBody(builder, p, true);
+            Mesh mesh = builder.ToMesh();
+            mesh.name = "Soldier_Rest";
+
+            Mesh existing = AssetDatabase.LoadAssetAtPath<Mesh>(REST_OUTPUT);
+            if (existing != null)
+            {
+                EditorUtility.CopySerialized(mesh, existing);
+                existing.name = "Soldier_Rest";
+                EditorUtility.SetDirty(existing);
+            }
+            else
+            {
+                AssetDatabase.CreateAsset(mesh, REST_OUTPUT);
+            }
+            AssetDatabase.SaveAssets();
+            Debug.Log("[Soldier] Rest pose: " + mesh.vertexCount + " vertices, " + (mesh.triangles.Length / 3) + " triangles");
+        }
+
+        private static Vector3[][] SamplePoses(GameObject model, AnimationClip clip, int count)
+        {
             GameObject rig = Object.Instantiate(model);
             Dictionary<string, Transform> bones = new Dictionary<string, Transform>();
             foreach (Transform bone in rig.GetComponentsInChildren<Transform>())
@@ -52,23 +102,18 @@ namespace MobControl.EditorTools
                 bones[colon >= 0 ? name.Substring(colon + 1) : name] = bone;
             }
 
-            Vector3[][] poses = new Vector3[FRAMES][];
+            Vector3[][] poses = new Vector3[count][];
             AnimationMode.StartAnimationMode();
-            for (int f = 0; f < FRAMES; f++)
+            for (int f = 0; f < count; f++)
             {
                 AnimationMode.BeginSampling();
-                AnimationMode.SampleAnimationClip(rig, clip, clip.length * f / FRAMES);
+                AnimationMode.SampleAnimationClip(rig, clip, clip.length * f / count);
                 AnimationMode.EndSampling();
                 poses[f] = ReadJoints(bones);
             }
             AnimationMode.StopAnimationMode();
             Object.DestroyImmediate(rig);
-
-            Mesh[] meshes = BuildMeshes(poses);
-            SaveMeshes(meshes);
-            WritePreview(meshes);
-            Debug.Log("[Soldier] " + FRAMES + " frames, " + meshes[0].vertexCount + " vertices, "
-                + (meshes[0].triangles.Length / 3) + " triangles each, clip " + clip.length.ToString("F2") + " s");
+            return (poses);
         }
 
         private static AnimationClip LoadClip(string path)
@@ -112,46 +157,75 @@ namespace MobControl.EditorTools
 
         private static Mesh[] BuildMeshes(Vector3[][] poses)
         {
-            // One scale and one floor for every frame, so the run keeps its bounce; the hips' sideways and forward drift
-            // is removed per frame (the crowd moves the unit, the clip must run on the spot).
-            float height = poses[0][(int)Joint.HeadTop].y - Mathf.Min(poses[0][(int)Joint.LFoot].y, poses[0][(int)Joint.RFoot].y);
-            float scale = HEIGHT / Mathf.Max(height, 0.0001f);
-            float floor = float.MaxValue;
-            for (int f = 0; f < poses.Length; f++)
-            {
-                floor = Mathf.Min(floor, Mathf.Min(poses[f][(int)Joint.LFoot].y, poses[f][(int)Joint.RFoot].y));
-            }
-
+            // One scale and one floor for every frame, so the run keeps its bounce.
+            float scale = ScaleOf(poses[0]);
+            float floor = FloorOf(poses);
             Mesh[] meshes = new Mesh[poses.Length];
             for (int f = 0; f < poses.Length; f++)
             {
-                Vector3 hips = poses[f][(int)Joint.Hips];
-                Vector3[] p = new Vector3[poses[f].Length];
-                for (int i = 0; i < p.Length; i++)
-                {
-                    Vector3 j = poses[f][i];
-                    // the foot joint is the ankle: lower the floor by the limb's radius so feet touch the ground
-                    p[i] = new Vector3(j.x - hips.x, j.y - floor, j.z - hips.z) * scale + Vector3.up * LIMB_RADIUS;
-                }
-
                 MeshBuilder builder = new MeshBuilder();
-                // No neck: the head sits on the body along the neck's direction, as in the game.
-                Vector3 neckDirection = (p[(int)Joint.Head] - p[(int)Joint.Neck]).normalized;
-                Vector3 head = p[(int)Joint.Neck] + neckDirection * HEAD_RADIUS * 0.85f;
-                // The body starts a little above the hips so its round end does not swallow the thighs.
-                Vector3 bodyBottom = Vector3.Lerp(p[(int)Joint.Hips], p[(int)Joint.Neck], 0.2f);
-                builder.Tube(new[] { bodyBottom, p[(int)Joint.Neck] }, BODY_RADIUS, BODY_SIDES);
-                builder.Sphere(head, HEAD_RADIUS, 7, 5);
-                builder.Tube(new[] { p[(int)Joint.LShoulder], p[(int)Joint.LElbow], p[(int)Joint.LHand] }, LIMB_RADIUS, LIMB_SIDES);
-                builder.Tube(new[] { p[(int)Joint.RShoulder], p[(int)Joint.RElbow], p[(int)Joint.RHand] }, LIMB_RADIUS, LIMB_SIDES);
-                builder.Tube(new[] { p[(int)Joint.LHip], p[(int)Joint.LKnee], p[(int)Joint.LFoot] }, LIMB_RADIUS * 1.2f, LIMB_SIDES);
-                builder.Tube(new[] { p[(int)Joint.RHip], p[(int)Joint.RKnee], p[(int)Joint.RFoot] }, LIMB_RADIUS * 1.2f, LIMB_SIDES);
-
+                AddBody(builder, Normalise(poses[f], scale, floor), false);
                 Mesh mesh = builder.ToMesh();
                 mesh.name = "Soldier_Run_" + f;
                 meshes[f] = mesh;
             }
             return (meshes);
+        }
+
+        private static float ScaleOf(Vector3[] pose)
+        {
+            float height = pose[(int)Joint.HeadTop].y - Mathf.Min(pose[(int)Joint.LFoot].y, pose[(int)Joint.RFoot].y);
+            return (HEIGHT / Mathf.Max(height, 0.0001f));
+        }
+
+        private static float FloorOf(Vector3[][] poses)
+        {
+            float floor = float.MaxValue;
+            for (int f = 0; f < poses.Length; f++)
+            {
+                floor = Mathf.Min(floor, Mathf.Min(poses[f][(int)Joint.LFoot].y, poses[f][(int)Joint.RFoot].y));
+            }
+            return (floor);
+        }
+
+        /// <summary>Metres, feet on the ground, hips over the origin: the hips' drift is removed (the crowd moves the
+        /// unit, the clip must run on the spot).</summary>
+        private static Vector3[] Normalise(Vector3[] pose, float scale, float floor)
+        {
+            Vector3 hips = pose[(int)Joint.Hips];
+            Vector3[] p = new Vector3[pose.Length];
+            for (int i = 0; i < p.Length; i++)
+            {
+                Vector3 j = pose[i];
+                // the foot joint is the ankle: lift by the limb's radius so feet touch the ground
+                p[i] = new Vector3(j.x - hips.x, j.y - floor, j.z - hips.z) * scale + Vector3.up * LIMB_RADIUS;
+            }
+            return (p);
+        }
+
+        private static void AddBody(MeshBuilder builder, Vector3[] p, bool tagSwing)
+        {
+            // No neck: the head sits on the body along the neck's direction, as in the game.
+            Vector3 neckDirection = (p[(int)Joint.Head] - p[(int)Joint.Neck]).normalized;
+            Vector3 head = p[(int)Joint.Neck] + neckDirection * HEAD_RADIUS * 0.85f;
+            // The body starts a little above the hips so its round end does not swallow the thighs.
+            Vector3 bodyBottom = Vector3.Lerp(p[(int)Joint.Hips], p[(int)Joint.Neck], 0.2f);
+            builder.Tube(new[] { bodyBottom, p[(int)Joint.Neck] }, BODY_RADIUS, BODY_SIDES);
+            builder.Sphere(head, HEAD_RADIUS, 7, 5);
+            builder.Tag(0f, Vector3.zero);
+            // Each arm swings with the opposite leg, as in a run.
+            builder.Tube(new[] { p[(int)Joint.LShoulder], p[(int)Joint.LElbow], p[(int)Joint.LHand] }, LIMB_RADIUS, LIMB_SIDES);
+            builder.Tag(1f, p[(int)Joint.LShoulder]);
+            builder.Tube(new[] { p[(int)Joint.RShoulder], p[(int)Joint.RElbow], p[(int)Joint.RHand] }, LIMB_RADIUS, LIMB_SIDES);
+            builder.Tag(-1f, p[(int)Joint.RShoulder]);
+            builder.Tube(new[] { p[(int)Joint.LHip], p[(int)Joint.LKnee], p[(int)Joint.LFoot] }, LIMB_RADIUS * 1.2f, LIMB_SIDES);
+            builder.Tag(-1f, p[(int)Joint.LHip]);
+            builder.Tube(new[] { p[(int)Joint.RHip], p[(int)Joint.RKnee], p[(int)Joint.RFoot] }, LIMB_RADIUS * 1.2f, LIMB_SIDES);
+            builder.Tag(1f, p[(int)Joint.RHip]);
+            if (!tagSwing)
+            {
+                builder.ClearTags();
+            }
         }
 
         private static void SaveMeshes(Mesh[] meshes)
@@ -277,6 +351,25 @@ namespace MobControl.EditorTools
         {
             private readonly List<Vector3> _vertices = new List<Vector3>();
             private readonly List<int> _triangles = new List<int>();
+            private readonly List<Vector2> _swing = new List<Vector2>();
+            private readonly List<Vector2> _pivot = new List<Vector2>();
+
+            /// <summary>Marks every vertex added since the last tag: its swing direction and the joint it turns
+            /// around (height and depth only: limbs swing forward and back, around the side axis).</summary>
+            public void Tag(float direction, Vector3 joint)
+            {
+                while (_swing.Count < _vertices.Count)
+                {
+                    _swing.Add(new Vector2(direction, 0f));
+                    _pivot.Add(new Vector2(joint.y, joint.z));
+                }
+            }
+
+            public void ClearTags()
+            {
+                _swing.Clear();
+                _pivot.Clear();
+            }
 
             /// <summary>A tube through the points (one ring per point, shared at the joints so elbows and knees bend
             /// without a gap), closed by a single tip vertex at each end.</summary>
@@ -383,6 +476,11 @@ namespace MobControl.EditorTools
                 Mesh mesh = new Mesh();
                 mesh.SetVertices(_vertices);
                 mesh.SetTriangles(_triangles, 0);
+                if (_swing.Count == _vertices.Count)
+                {
+                    mesh.SetUVs(0, _swing);
+                    mesh.SetUVs(1, _pivot);
+                }
                 mesh.RecalculateNormals();
                 mesh.RecalculateBounds();
                 return (mesh);

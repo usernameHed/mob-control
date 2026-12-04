@@ -48,7 +48,9 @@ compute). What carries over is the thinking, which matters more:
   - Each frame: for each live unit, copy its frame's vertices + its position (all face up or down the lane, so a
     translate and a scale, no rotation maths) into one `Vector3[]`; `mesh.SetVertices(array, 0, count)`; the index
     buffer is built once for the max count (UInt32 indices, WebGL2). Colour per team via the material.
-  - Cost to measure: ~300 units x ~100 vertices = 30k vertex copies a frame in JS. If too slow: **Plan B** a static
+  - **Measured 2026-12-04: Plan A too slow** (iPhone, 450 soldiers: 11 FPS). **Plan B now in use** (`CrowdGpuRenderer`,
+    `Crowd.shader`): uniform array `_Units[128]` per batch instead of a texture, procedural limb swing.
+  - Was: ~300 units x ~100 vertices = 30k vertex copies a frame in JS. If too slow: **Plan B** a static
     mesh of N units with the unit index in UV2 and positions read from a small float texture in the vertex shader
     (vertex texture fetch, WebGL2), the CPU then uploads 300 x 4 floats a frame; **Plan C** dynamic batching of
     simple MeshRenderers (Luna batches up to 1000 vertices).

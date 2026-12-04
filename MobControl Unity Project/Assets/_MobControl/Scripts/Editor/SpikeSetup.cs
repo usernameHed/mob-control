@@ -26,9 +26,14 @@ namespace MobControl.EditorTools
             CrowdSpike spike = root.AddComponent<CrowdSpike>();
             CrowdRenderer blue = AddRenderer(root, "Blue Crowd", frames, Material("Unit_Blue", new Color(0.15f, 0.42f, 1f)), false);
             CrowdRenderer red = AddRenderer(root, "Red Crowd", frames, Material("Unit_Red", new Color(1f, 0.25f, 0.25f)), true);
+            Mesh rest = AssetDatabase.LoadAssetAtPath<Mesh>("Assets/_MobControl/Art/Models/Soldier_Rest.asset");
+            CrowdGpuRenderer blueGpu = AddGpuRenderer(root, "Blue Crowd GPU", rest, CrowdMaterial("Crowd_Blue", new Color(0.15f, 0.42f, 1f)), false);
+            CrowdGpuRenderer redGpu = AddGpuRenderer(root, "Red Crowd GPU", rest, CrowdMaterial("Crowd_Red", new Color(1f, 0.25f, 0.25f)), true);
             SerializedObject serializedSpike = new SerializedObject(spike);
             serializedSpike.FindProperty("_blue").objectReferenceValue = blue;
             serializedSpike.FindProperty("_red").objectReferenceValue = red;
+            serializedSpike.FindProperty("_blueGpu").objectReferenceValue = blueGpu;
+            serializedSpike.FindProperty("_redGpu").objectReferenceValue = redGpu;
             serializedSpike.ApplyModifiedPropertiesWithoutUndo();
 
             GameObject hud = new GameObject("Spike HUD", typeof(RectTransform));
@@ -77,6 +82,33 @@ namespace MobControl.EditorTools
             serialized.FindProperty("_facingCamera").boolValue = facingCamera;
             serialized.ApplyModifiedPropertiesWithoutUndo();
             return (renderer);
+        }
+
+        private static CrowdGpuRenderer AddGpuRenderer(GameObject parent, string name, Mesh rest, Material material, bool facingCamera)
+        {
+            GameObject child = new GameObject(name);
+            child.transform.SetParent(parent.transform, false);
+            CrowdGpuRenderer renderer = child.AddComponent<CrowdGpuRenderer>();
+            SerializedObject serialized = new SerializedObject(renderer);
+            serialized.FindProperty("_soldier").objectReferenceValue = rest;
+            serialized.FindProperty("_material").objectReferenceValue = material;
+            serialized.FindProperty("_facingCamera").boolValue = facingCamera;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+            return (renderer);
+        }
+
+        private static Material CrowdMaterial(string name, Color color)
+        {
+            string path = MATERIALS + name + ".mat";
+            Material material = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (material == null)
+            {
+                material = new Material(Shader.Find("MobControl/Crowd"));
+                AssetDatabase.CreateAsset(material, path);
+            }
+            material.SetColor("_BaseColor", color);
+            EditorUtility.SetDirty(material);
+            return (material);
         }
 
         private static Material Material(string name, Color color)

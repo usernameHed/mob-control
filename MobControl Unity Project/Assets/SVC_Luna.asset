@@ -17,7 +17,7 @@ MonoBehaviour:
   _usedByLunaBuild: []
   _includedShaderVariants: []
   _excludedShaderVariants: []
-  version: 1
+  version: 8
   _shaderParsedShaders: []
   _modifiedShaders: []
-  invalidShaders: 0
+  invalidShaders: 1
