@@ -21,7 +21,7 @@ namespace MobControl.Gameplay
         [LunaPlaygroundField("Red speed (m/s)", 3, "Gameplay")]
         [SerializeField] private float _redSpeed = 2.2f;
         [LunaPlaygroundField("Tower hit points", 4, "Gameplay")]
-        [SerializeField] private int _towerHp = 3000;
+        [SerializeField] private int _towerHp = 600;
         [LunaPlaygroundField("Red soldiers per wave", 5, "Gameplay")]
         [SerializeField] private int _waveSize = 22;
         [LunaPlaygroundField("Seconds between waves", 6, "Gameplay")]
@@ -72,6 +72,9 @@ namespace MobControl.Gameplay
         private float _trailAt;
         private float _towerSparkAt;
         private float[] _sparkleAt = new float[8];
+        private float _tunnelPuffAt;
+        private Obstacle _tunnel;
+        private bool _popDone;
         private int _shots;
         private const float POP_TIME = 0.18f;
 
@@ -119,6 +122,7 @@ namespace MobControl.Gameplay
             {
                 if (_obstacles[i].Tunnel)
                 {
+                    _tunnel = _obstacles[i];
                     _sim.SetTunnel(_obstacles[i].MinX, _obstacles[i].MaxX, _obstacles[i].MinZ, _obstacles[i].MaxZ);
                 }
                 else
@@ -146,6 +150,7 @@ namespace MobControl.Gameplay
             _sim.GatePassed = OnGatePassed;
             _sim.TowerHit = OnTowerHit;
             _sim.CannonReached = OnCannonReached;
+            _sim.TunnelExit = OnTunnelExit;
 
             _blue.SetColor(_blueColor);
             _red.SetColor(_redColor);
@@ -228,6 +233,14 @@ namespace MobControl.Gameplay
             for (int i = 0; i < _gates.Length; i++)
             {
                 _gates[i].Tick(dt);
+            }
+
+            if (_tunnel != null)
+
+            {
+
+                _tunnel.Tick(dt);
+
             }
             _cannon.Tick(dt);
             _tower.Tick(dt);
@@ -384,6 +397,19 @@ namespace MobControl.Gameplay
             _audio.Gate();
         }
 
+        private void OnTunnelExit(float x, float z, int size)
+        {
+            if (_tunnel != null)
+            {
+                _tunnel.Pulse(size > 1 ? 1f : 0.45f);
+            }
+            if (_time >= _tunnelPuffAt || size > 1)
+            {
+                _tunnelPuffAt = _time + 0.08f;
+                _puffs.Burst(x, z, PuffRenderer.SHOT, _time);
+            }
+        }
+
         private void OnTowerHit(float x, float z, int amount)
         {
             if (_phase != Phase.Playing)
@@ -431,6 +457,7 @@ namespace MobControl.Gameplay
             _finishTimer = 0f;
             _shake = 1f;
             _tower.Hit(_tower.Hp + 1);
+            _popDone = false;
             _audio.Win();
             _hud.ShowBanner(_winTitle, new Color(1f, 0.85f, 0.2f));
             LunaBridge.LevelWon();
@@ -458,6 +485,18 @@ namespace MobControl.Gameplay
             _finishTimer += dt;
             if (_won)
             {
+                // the tower pops: debris and confetti all round, a hard shake
+                if (!_popDone && _finishTimer >= 0.36f)
+                {
+                    _popDone = true;
+                    _shake = 1.2f;
+                    _audio.Smash();
+                    for (int n = 0; n < 10; n++)
+                    {
+                        float a = n * 0.628f;
+                        _puffs.Burst(Mathf.Cos(a) * 1.6f, TOWER_Z + 0.6f + Mathf.Sin(a) * 1.3f, n % 2 == 0 ? PuffRenderer.TOWER : PuffRenderer.CONFETTI, _time);
+                    }
+                }
                 // the red army gives up, a few at a time, with a burst each
                 for (int n = 0; n < 6; n++)
                 {
@@ -468,7 +507,7 @@ namespace MobControl.Gameplay
                     _redKillCursor = (_redKillCursor + 1) % _state.Count;
                     if (_state.Team[_redKillCursor] == CrowdState.RED)
                     {
-                        _puffs.Burst(_state.X[_redKillCursor], _state.Z[_redKillCursor], PuffRenderer.CANCEL, _time);
+                        _puffs.Burst(_state.X[_redKillCursor], _state.Z[_redKillCursor], PuffRenderer.CANCEL_RED, _time);
                         _state.Kill(_redKillCursor);
                     }
                 }
@@ -523,7 +562,7 @@ namespace MobControl.Gameplay
                     float flash = age < FLASH_TIME ? 1f - age / FLASH_TIME : 0f;
                     if (s.Kind[i] == CrowdState.GIANT)
                     {
-                        flash = Mathf.Max(flash, 0.22f + 0.12f * Mathf.Sin(now * 14f));
+                        flash = Mathf.Max(flash, 0.12f + 0.1f * Mathf.Sin(now * 14f));
                         if (now >= _trailAt)
                         {
                             // white streaks on the sand behind it

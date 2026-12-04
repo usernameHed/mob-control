@@ -540,7 +540,14 @@ namespace MobControl.EditorTools
             serialized.FindProperty("_ringImage").objectReferenceValue = ringImage;
 
             // the banner, centre screen
-            Text banner = Label(canvasRect, "Banner", font, 120, Color.white, "VICTORY!", new Vector2(0f, 120f), new Vector2(1000f, 160f));
+            Text banner = Label(canvasRect, "Banner", font, 150, Color.white, "VICTORY!", new Vector2(0f, 260f), new Vector2(1200f, 200f));
+            // a thick dark outline and a drop, as the game's titles
+            Outline bannerOutline = banner.GetComponent<Outline>();
+            bannerOutline.effectColor = new Color(0.22f, 0.10f, 0.30f, 1f);
+            bannerOutline.effectDistance = new Vector2(7f, -7f);
+            Shadow bannerShadow = banner.gameObject.AddComponent<Shadow>();
+            bannerShadow.effectColor = new Color(0.22f, 0.10f, 0.30f, 1f);
+            bannerShadow.effectDistance = new Vector2(0f, -14f);
             CanvasGroup bannerGroup = banner.gameObject.AddComponent<CanvasGroup>();
             bannerGroup.blocksRaycasts = false;
             serialized.FindProperty("_banner").objectReferenceValue = banner;
@@ -552,13 +559,19 @@ namespace MobControl.EditorTools
             Stretch(end.GetComponent<RectTransform>());
             CanvasGroup endGroup = end.AddComponent<CanvasGroup>();
             Image dim = end.AddComponent<Image>();
-            dim.color = new Color(0.04f, 0.05f, 0.12f, 0.78f);
+            dim.color = new Color(0.04f, 0.05f, 0.12f, 0.86f);
             Image logoImage = Panel(end.GetComponent<RectTransform>(), "Logo", logo, Color.white, new Vector2(0f, 380f), new Vector2(760f, 420f));
             logoImage.preserveAspect = true;
-            Text title = Label(end.GetComponent<RectTransform>(), "Title", font, 100, new Color(1f, 0.9f, 0.3f), "VICTORY!", new Vector2(0f, 20f), new Vector2(1000f, 140f));
-            Image button = Panel(end.GetComponent<RectTransform>(), "Play Now", rounded, new Color(0.22f, 0.80f, 0.36f), new Vector2(0f, -220f), new Vector2(600f, 160f));
-            Text buttonText = Label(button.rectTransform, "Text", font, 70, Color.white, "PLAY NOW", Vector2.zero, new Vector2(600f, 160f));
-            buttonText.GetComponent<Outline>().effectDistance = new Vector2(2f, -2f);
+            Text title = Label(end.GetComponent<RectTransform>(), "Title", font, 110, new Color(1f, 0.86f, 0.22f), "VICTORY!", new Vector2(0f, 20f), new Vector2(1000f, 150f));
+            title.GetComponent<Outline>().effectColor = new Color(0.30f, 0.12f, 0.02f, 1f);
+            title.GetComponent<Outline>().effectDistance = new Vector2(5f, -5f);
+            // a raised green button: a darker base under it, as the game's buttons
+            Image buttonBase = Panel(end.GetComponent<RectTransform>(), "Play Now base", rounded, new Color(0.10f, 0.50f, 0.18f), new Vector2(0f, -234f), new Vector2(640f, 170f));
+            buttonBase.raycastTarget = false;
+            Image button = Panel(end.GetComponent<RectTransform>(), "Play Now", rounded, new Color(0.30f, 0.86f, 0.38f), new Vector2(0f, -220f), new Vector2(640f, 170f));
+            Text buttonText = Label(button.rectTransform, "Text", font, 76, Color.white, "PLAY NOW", new Vector2(0f, 4f), new Vector2(640f, 170f));
+            buttonText.GetComponent<Outline>().effectColor = new Color(0.08f, 0.40f, 0.14f, 1f);
+            buttonText.GetComponent<Outline>().effectDistance = new Vector2(4f, -4f);
             Text tap = Label(end.GetComponent<RectTransform>(), "Tap", font, 38, new Color(1f, 1f, 1f, 0.8f), "Tap anywhere to play", new Vector2(0f, -360f), new Vector2(800f, 60f));
             tap.GetComponent<Outline>().enabled = false;
             serialized.FindProperty("_endCard").objectReferenceValue = endGroup;

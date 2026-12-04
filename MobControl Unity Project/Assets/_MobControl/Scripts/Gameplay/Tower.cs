@@ -67,14 +67,33 @@ namespace MobControl.Gameplay
         {
             if (_collapse >= 0f)
             {
-                // tips forward and sinks into the sand, then gone
+                // squashes, swells white, then pops: gone in half a second
                 _collapse += dt;
-                float t = Mathf.Clamp01(_collapse / 0.9f);
-                float e = t * t;
-                transform.rotation = Quaternion.Euler(-70f * e, 0f, 8f * Mathf.Sin(t * 12f) * (1f - t));
-                transform.position = _basePosition + new Vector3(0f, -2.2f * e, 0f);
-                transform.localScale = _baseScale * (1f - 0.3f * e);
-                if (t >= 1f)
+                float t = _collapse;
+                Vector3 scale;
+                if (t < 0.12f)
+                {
+                    float k = t / 0.12f;
+                    scale = new Vector3(1f + 0.18f * k, 1f - 0.25f * k, 1f + 0.18f * k);
+                }
+                else if (t < 0.32f)
+                {
+                    float k = (t - 0.12f) / 0.2f;
+                    scale = new Vector3(1.18f - 0.08f * k, 0.75f + 0.55f * k, 1.18f - 0.08f * k);
+                }
+                else
+                {
+                    float k = Mathf.Clamp01((t - 0.32f) / 0.16f);
+                    scale = new Vector3(1.1f, 1.3f, 1.1f) * (1f - k * k);
+                }
+                transform.localScale = Vector3.Scale(_baseScale, scale);
+                transform.rotation = Quaternion.Euler(0f, 90f * Mathf.Clamp01((t - 0.12f) / 0.36f), 0f);
+                float white = Mathf.Clamp01((t - 0.08f) / 0.2f);
+                for (int i = 0; i < _materials.Length; i++)
+                {
+                    _materials[i].SetColor(_baseColorId, Color.Lerp(_baseColors[i], new Color(2f, 2f, 2f), white));
+                }
+                if (t >= 0.48f)
                 {
                     gameObject.SetActive(false);
                 }

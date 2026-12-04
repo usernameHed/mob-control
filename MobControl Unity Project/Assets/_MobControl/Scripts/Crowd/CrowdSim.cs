@@ -18,6 +18,8 @@ namespace MobControl.Crowd
         public GateEvent GatePassed;
         public HitEvent TowerHit;
         public HitEvent CannonReached;
+        // a soldier came out of the pipe (x, z, its size as the amount)
+        public HitEvent TunnelExit;
 
         public readonly CrowdState State;
         public readonly GateDef[] Gates;
@@ -156,6 +158,12 @@ namespace MobControl.Crowd
                         bool up = team == CrowdState.BLUE;
                         s.Z[i] = (up ? _tunnelZOut : _tunnelZIn) + (up ? 0.35f : -0.35f);
                         s.X[i] = (_tunnelMinX + _tunnelMaxX) * 0.5f + (s.Phase[i] - 0.5f) * 0.5f;
+                        // out with a jump forward
+                        s.VZ[i] = (up ? 1f : -1f) * (up ? BlueSpeed : RedSpeed) * 1.6f;
+                        if (TunnelExit != null)
+                        {
+                            TunnelExit(s.X[i], s.Z[i], (int)s.Size[i]);
+                        }
                     }
                     continue;
                 }
@@ -213,7 +221,9 @@ namespace MobControl.Crowd
             bool up = team == CrowdState.BLUE;
             float mouth = up ? _tunnelZIn : _tunnelZOut;
             float distance = up ? mouth - z : z - mouth;
-            if (distance > 0.7f || distance < -0.3f || (up ? s.VZ[i] <= 0f : s.VZ[i] >= 0f))
+            // a big one (the champion) is stopped by the walls further out: the mouth reaches it there
+            float reach = 0.7f + RadiusOf(i);
+            if (distance > reach || distance < -0.3f || (up ? s.VZ[i] <= 0f : s.VZ[i] >= 0f))
             {
                 return (false);
             }

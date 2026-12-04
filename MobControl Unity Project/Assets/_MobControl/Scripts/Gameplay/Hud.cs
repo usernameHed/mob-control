@@ -115,6 +115,11 @@ namespace MobControl.Gameplay
             }
             _endShown = true;
             _endTitle.text = title;
+            // the card says it alone: no banner or meter left behind it
+            _bannerTime = -1f;
+            _bannerGroup.alpha = 0f;
+            _meter.gameObject.SetActive(false);
+            _release.alpha = 0f;
             _endCard.gameObject.SetActive(true);
             _endTime = 0f;
         }
