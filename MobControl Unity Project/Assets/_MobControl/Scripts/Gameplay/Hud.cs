@@ -54,7 +54,8 @@ namespace MobControl.Gameplay
             _hpTexts = new string[maxHp + 1];
             for (int i = 0; i <= maxHp; i++)
             {
-                _hpTexts[i] = i.ToString();
+                // the game's way: 950, then 1.2K, 15.0K
+                _hpTexts[i] = i < 1000 ? i.ToString() : (i / 1000f).ToString("0.0") + "K";
             }
             _meterHeight = _meterFill.sizeDelta.y;
             _canvasComponent = _canvas.GetComponent<Canvas>();

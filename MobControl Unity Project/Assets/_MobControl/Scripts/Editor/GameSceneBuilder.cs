@@ -34,9 +34,9 @@ namespace MobControl.EditorTools
         private static readonly Color PAD_RIM = new Color(0.70f, 0.92f, 1f);
         private static readonly Color PAD_BASE = new Color(0.08f, 0.17f, 0.45f);
         private static readonly Color INK = new Color(0.13f, 0.11f, 0.20f);
-        private static readonly Color BEAM = new Color(0.86f, 0.74f, 0.56f);
+        private static readonly Color BEAM = new Color(0.84f, 0.76f, 0.66f);
         private static readonly Color PIPE = new Color(0.46f, 0.80f, 0.24f);
-        private static readonly Color PIPE_END = new Color(0.10f, 0.14f, 0.08f);
+        private static readonly Color PIPE_END = new Color(0.07f, 0.09f, 0.14f);
 
         [MenuItem("Mob Control/Setup/Build playable scene")]
         public static void Build()
@@ -157,8 +157,9 @@ namespace MobControl.EditorTools
             sun.color = new Color(1f, 0.95f, 0.86f);
             sun.intensity = 1.15f;
             sun.shadows = LightShadows.Soft;
-            sun.shadowStrength = 0.42f;
-            sunObject.transform.rotation = Quaternion.Euler(50f, -35f, 0f);
+            sun.shadowStrength = 0.68f;
+            // shadows fall to the left, a little up the lane, as in the game
+            sunObject.transform.rotation = Quaternion.Euler(44f, -62f, 0f);
             // a bright, slightly cool fill, so the shaded sides stay soft as in the game
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
             RenderSettings.ambientLight = new Color(0.60f, 0.63f, 0.70f);
@@ -171,7 +172,8 @@ namespace MobControl.EditorTools
             GameObject cannon = (GameObject)PrefabUtility.InstantiatePrefab(model);
             cannon.name = "Cannon";
             cannon.transform.position = Vector3.zero;
-            cannon.transform.localScale = Vector3.one * 0.85f;
+            // the game's cannon fills a third of the lane's width
+            cannon.transform.localScale = Vector3.one * 1.25f;
             Material cannonMaterial = AssetDatabase.LoadAssetAtPath<Material>(MATERIALS + "Cannon.mat");
             List<Renderer> body = new List<Renderer>();
             foreach (Renderer renderer in cannon.GetComponentsInChildren<Renderer>())
@@ -219,7 +221,8 @@ namespace MobControl.EditorTools
             GameObject tower = (GameObject)PrefabUtility.InstantiatePrefab(model);
             tower.name = "Enemy Tower";
             tower.transform.position = new Vector3(0f, 0f, TOWER_Z + 0.6f);
-            tower.transform.localScale = Vector3.one * 1.6f;
+            // the game's tower stands about as tall as the lane is wide over three
+            tower.transform.localScale = Vector3.one * 2.4f;
             Material towerMaterial = AssetDatabase.LoadAssetAtPath<Material>(MATERIALS + "Tower.mat");
             Renderer[] renderers = tower.GetComponentsInChildren<Renderer>();
             for (int i = 0; i < renderers.Length; i++)
@@ -265,10 +268,11 @@ namespace MobControl.EditorTools
             Vector3 middle = (from + to) * 0.5f;
             float length = Vector3.Distance(from, to);
             float angle = -Mathf.Atan2(to.z - from.z, to.x - from.x) * Mathf.Rad2Deg;
-            GameObject slanted = Flat("Beam slanted", PrimitiveType.Cube, wood, middle + new Vector3(0f, 0.25f, 0f), new Vector3(length, 0.5f, 0.9f));
+            GameObject slanted = Flat("Beam slanted", PrimitiveType.Cube, wood, middle + new Vector3(0f, 0.3f, 0f), new Vector3(length, 0.6f, 0.9f));
+            Bevel(slanted, 0.6f, length, 0.9f);
             slanted.transform.rotation = Quaternion.Euler(0f, angle, 0f);
             slanted.transform.SetParent(root.transform, true);
-            SceneryBuilder.Decal(root.transform, "Beam shade", "SoftRect.png", new Color(0.35f, 0.25f, 0.12f, 0.5f), middle + new Vector3(0.15f, 0f, -0.1f), length + 0.9f, 1.7f, angle);
+            SceneryBuilder.Decal(root.transform, "Beam shade", "SoftRect.png", new Color(0.35f, 0.25f, 0.12f, 0.5f), middle + new Vector3(-0.22f, 0f, 0.06f), length + 0.9f, 1.7f, angle);
             for (int k = 0; k < 5; k++)
             {
                 Vector3 at = Vector3.Lerp(from, to, (k + 0.5f) / 5f);
@@ -287,11 +291,15 @@ namespace MobControl.EditorTools
             tube.transform.SetParent(root.transform, true);
             for (int end = -1; end <= 1; end += 2)
             {
-                GameObject ring = Flat("Pipe end", PrimitiveType.Cylinder, pipeEnd, new Vector3(3.6f, 0.6f, 10.2f + end * 3.72f), new Vector3(0.95f, 0.02f, 0.95f));
+                // a thicker lip at each mouth, as the game's pipe, and the dark inside
+                GameObject lip = Flat("Pipe lip", PrimitiveType.Cylinder, pipe, new Vector3(3.6f, 0.6f, 10.2f + end * 3.55f), new Vector3(1.42f, 0.16f, 1.42f));
+                lip.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+                lip.transform.SetParent(root.transform, true);
+                GameObject ring = Flat("Pipe end", PrimitiveType.Cylinder, pipeEnd, new Vector3(3.6f, 0.6f, 10.2f + end * 3.72f), new Vector3(1.0f, 0.02f, 1.0f));
                 ring.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
                 ring.transform.SetParent(root.transform, true);
             }
-            SceneryBuilder.Decal(root.transform, "Pipe shade", "SoftRect.png", new Color(0.35f, 0.25f, 0.12f, 0.5f), new Vector3(3.75f, 0f, 10.1f), 2.2f, 8.2f, 0f);
+            SceneryBuilder.Decal(root.transform, "Pipe shade", "SoftRect.png", new Color(0.35f, 0.25f, 0.12f, 0.5f), new Vector3(3.38f, 0f, 10.26f), 2.2f, 8.2f, 0f);
             // the pipe is a passage: soldiers going its way run through it and come out the other end
             Obstacle tubeBox = tube.AddComponent<Obstacle>();
             tubeBox.HalfWidth = 0.6f;
@@ -304,10 +312,11 @@ namespace MobControl.EditorTools
 
         private static Obstacle Beam(Transform parent, Material wood, Vector3 at, float width, float depth, float turn)
         {
-            GameObject beam = Flat("Beam", PrimitiveType.Cube, wood, at + new Vector3(0f, 0.25f, 0f), new Vector3(width, 0.5f, depth));
+            GameObject beam = Flat("Beam", PrimitiveType.Cube, wood, at + new Vector3(0f, 0.3f, 0f), new Vector3(width, 0.6f, depth));
+            Bevel(beam, 0.6f, width, depth);
             beam.transform.rotation = Quaternion.Euler(0f, turn, 0f);
             beam.transform.SetParent(parent, true);
-            SceneryBuilder.Decal(parent, "Beam shade", "SoftRect.png", new Color(0.35f, 0.25f, 0.12f, 0.5f), at + new Vector3(0.15f, 0f, -0.1f), width + 0.9f, depth + 0.8f, turn);
+            SceneryBuilder.Decal(parent, "Beam shade", "SoftRect.png", new Color(0.35f, 0.25f, 0.12f, 0.5f), at + new Vector3(-0.22f, 0f, 0.06f), width + 0.9f, depth + 0.8f, turn);
             Obstacle obstacle = beam.AddComponent<Obstacle>();
             obstacle.HalfWidth = width * 0.5f;
             obstacle.HalfDepth = depth * 0.5f;
@@ -336,7 +345,7 @@ namespace MobControl.EditorTools
             float depth = 1.35f;
             // the pad is a picture (navy frame, glowing panel) on a flat quad, with a soft shade under it and two
             // navy posts at its back corners: crisp from any distance, three draw calls
-            SceneryBuilder.Decal(root.transform, "Pad shade", "SoftRect.png", new Color(0.35f, 0.25f, 0.12f, 0.45f), at + new Vector3(0.12f, 0f, -0.1f), width + 0.9f, depth + 0.9f, 0f);
+            SceneryBuilder.Decal(root.transform, "Pad shade", "SoftRect.png", new Color(0.35f, 0.25f, 0.12f, 0.45f), at + new Vector3(-0.16f, 0f, 0.05f), width + 0.9f, depth + 0.9f, 0f);
             GameObject face = new GameObject("Top");
             face.transform.SetParent(root.transform, false);
             face.transform.position = at + new Vector3(0f, 0.03f, 0f);
@@ -374,7 +383,7 @@ namespace MobControl.EditorTools
         private static CrowdGpuRenderer BuildCrowd(string name, string materialName, Color colour, bool facingCamera, int capacity)
         {
             Material material = Material(materialName, Shader.Find("MobControl/Crowd"), colour);
-            material.SetColor("_ShadowColor", SAND * 0.84f);
+            material.SetColor("_ShadowColor", SAND * 0.88f);
             GameObject root = new GameObject(name);
             CrowdGpuRenderer renderer = root.AddComponent<CrowdGpuRenderer>();
             SerializedObject serialized = new SerializedObject(renderer);
@@ -464,7 +473,7 @@ namespace MobControl.EditorTools
                 // the value printed on the pad itself, as in the game
                 Image plate = Panel(canvasRect, "Gate sign " + i, rounded, new Color(0f, 0f, 0f, 0f), Vector2.zero, new Vector2(128f, 54f));
                 Projected(plate.rectTransform);
-                Text label = Label(plate.rectTransform, "Text", font, 54, Color.white, "x2", new Vector2(0f, 2f), new Vector2(200f, 70f));
+                Text label = Label(plate.rectTransform, "Text", font, 66, Color.white, "x2", new Vector2(0f, 2f), new Vector2(240f, 80f));
                 label.GetComponent<Outline>().effectColor = new Color(0.10f, 0.22f, 0.52f, 1f);
                 label.GetComponent<Outline>().effectDistance = new Vector2(3f, -3f);
                 labels.GetArrayElementAtIndex(i).objectReferenceValue = label;
@@ -472,9 +481,9 @@ namespace MobControl.EditorTools
             }
 
             // the tower's hit points in a dark pill
-            Image pill = Panel(canvasRect, "Tower HP", rounded, new Color(0.13f, 0.11f, 0.18f, 0.92f), Vector2.zero, new Vector2(170f, 62f));
+            Image pill = Panel(canvasRect, "Tower HP", rounded, new Color(0.08f, 0.07f, 0.10f, 0.95f), Vector2.zero, new Vector2(150f, 54f));
             Projected(pill.rectTransform);
-            Text hp = Label(pill.rectTransform, "Text", font, 46, Color.white, "350", Vector2.zero, new Vector2(170f, 62f));
+            Text hp = Label(pill.rectTransform, "Text", font, 38, Color.white, "3.0K", Vector2.zero, new Vector2(150f, 54f));
             hp.GetComponent<Outline>().enabled = false;
             serialized.FindProperty("_towerPill").objectReferenceValue = pill.rectTransform;
             serialized.FindProperty("_towerLabel").objectReferenceValue = hp;
@@ -658,6 +667,16 @@ namespace MobControl.EditorTools
         }
 
         #endregion
+
+        /// <summary>Gives a scaled cube the chamfered stone beam's mesh: a 0.12 m bevel whatever the beam's size.</summary>
+        private static void Bevel(GameObject cube, float height, float width, float depth)
+        {
+            const float BEVEL = 0.12f;
+            Mesh mesh = SceneryMeshes.BevelBox(BEVEL / width, BEVEL / height, BEVEL / depth);
+            // one asset per beam size: they differ in their bevel's share of the unit box
+            mesh.name = "Bevel_" + Mathf.RoundToInt(width * 100f) + "_" + Mathf.RoundToInt(depth * 100f);
+            cube.GetComponent<MeshFilter>().sharedMesh = SceneryMeshes.Save(mesh);
+        }
 
         private static GameObject Flat(string name, PrimitiveType type, Material material, Vector3 at, Vector3 scale)
         {

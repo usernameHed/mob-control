@@ -65,8 +65,9 @@ namespace MobControl.Gameplay
             {
                 Punch = Mathf.Max(0f, Punch - dt * 3f);
                 float p = Punch * Punch;
-                transform.localScale = new Vector3(1f + 0.08f * p, 1f, 1f + 0.08f * p);
-                _material.SetColor(_baseColorId, Color.Lerp(_topColor, Color.white, p * 0.7f));
+                transform.localScale = new Vector3(1f + 0.06f * p, 1f, 1f + 0.10f * p);
+                // the panel lights up: past white the colour multiplies the picture up
+                _material.SetColor(_baseColorId, Color.Lerp(_topColor, new Color(1.5f, 1.5f, 1.5f, 1f), p));
             }
         }
     }

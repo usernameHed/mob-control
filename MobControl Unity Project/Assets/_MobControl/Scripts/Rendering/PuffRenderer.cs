@@ -14,6 +14,10 @@ namespace MobControl.Rendering
         public const int TOWER = 1;
         public const int CONFETTI = 2;
         public const int SHOT = 3;
+        public const int MUZZLE = 4;
+        public const int SPARKLE = 5;
+        // a soldier popping: CANCEL for blue, CANCEL_RED for red
+        public const int CANCEL_RED = 6;
         private const int QUADS = 7;
 
         [SerializeField] private Material _material = null;

@@ -23,7 +23,7 @@ namespace MobControl.EditorTools
         }
 
         private static readonly float[] SHORE_Z = { -20f, -6f, 0f, 4f, 9f, 13f, 17f, 22f, 26f, 30f, 36f, 70f };
-        private static readonly float[] SHORE_W = { 7.2f, 6.5f, 6.1f, 5.7f, 5.45f, 5.7f, 6.6f, 7.2f, 7.0f, 6.4f, 6.0f, 6.0f };
+        private static readonly float[] SHORE_W = { 8.0f, 7.4f, 7.0f, 6.6f, 6.3f, 6.5f, 7.4f, 8.2f, 8.0f, 7.4f, 7.0f, 7.0f };
 
         private static float Table(float z, float[] zs, float[] ws)
         {
@@ -59,9 +59,9 @@ namespace MobControl.EditorTools
                 vertices.Add(new Vector3(left, 0f, z));
                 vertices.Add(new Vector3(0f, 0f, z));
                 vertices.Add(new Vector3(right, 0f, z));
-                uvs.Add(new Vector2(left / 10f, z / 10f));
-                uvs.Add(new Vector2(0f, z / 10f));
-                uvs.Add(new Vector2(right / 10f, z / 10f));
+                uvs.Add(new Vector2(left / 14f, z / 14f));
+                uvs.Add(new Vector2(0f, z / 14f));
+                uvs.Add(new Vector2(right / 14f, z / 14f));
                 if (r > 0)
                 {
                     int a = (r - 1) * 3;
@@ -135,8 +135,9 @@ namespace MobControl.EditorTools
                 for (int k = 0; k < 3; k++)
                 {
                     uvs.Add(new Vector2(t, k * 0.5f));
-                    // darker toward the trunk
-                    colours.Add(Color.Lerp(new Color(0.72f, 0.80f, 0.55f), Color.white, t));
+                    // darker toward the trunk, the rib lighter than the blade's edges
+                    Color tint = Color.Lerp(new Color(0.80f, 0.86f, 0.62f), Color.white, t);
+                    colours.Add(k == 1 ? Color.Lerp(tint, Color.white, 0.4f) : tint);
                 }
                 if (s > 0)
                 {
@@ -155,6 +156,41 @@ namespace MobControl.EditorTools
                 triangles.Add(triangles[i + 1]);
             }
             return (Finish("Leaf", vertices, uvs, colours, triangles));
+        }
+
+        /// <summary>
+        /// A unit box (-0.5..0.5) with its top edges chamfered, flat shaded: the stone beams' soft lit edge. The
+        /// chamfer is `bevel` of the unit size; the object's scale then makes it a beam.
+        /// </summary>
+        public static Mesh BevelBox(float bevelX, float bevelY, float bevelZ)
+        {
+            float h = 0.5f;
+            float tx = h - bevelX;
+            float tz = h - bevelZ;
+            float ty = h - bevelY;
+            Vector3[] top = { new Vector3(-tx, h, -tz), new Vector3(tx, h, -tz), new Vector3(tx, h, tz), new Vector3(-tx, h, tz) };
+            Vector3[] mid = { new Vector3(-h, ty, -h), new Vector3(h, ty, -h), new Vector3(h, ty, h), new Vector3(-h, ty, h) };
+            Vector3[] bottom = { new Vector3(-h, -h, -h), new Vector3(h, -h, -h), new Vector3(h, -h, h), new Vector3(-h, -h, h) };
+            List<Vector3> vertices = new List<Vector3>();
+            List<Vector2> uvs = new List<Vector2>();
+            List<int> triangles = new List<int>();
+            // one quad per face, its own four vertices (flat shading), wound so it faces out
+            void Face(Vector3 a, Vector3 b, Vector3 c, Vector3 d)
+            {
+                int i = vertices.Count;
+                vertices.Add(a); vertices.Add(b); vertices.Add(c); vertices.Add(d);
+                uvs.Add(Vector2.zero); uvs.Add(Vector2.right); uvs.Add(Vector2.one); uvs.Add(Vector2.up);
+                triangles.Add(i); triangles.Add(i + 1); triangles.Add(i + 2);
+                triangles.Add(i); triangles.Add(i + 2); triangles.Add(i + 3);
+            }
+            Face(top[0], top[3], top[2], top[1]);
+            for (int k = 0; k < 4; k++)
+            {
+                int n = (k + 1) % 4;
+                Face(mid[k], top[k], top[n], mid[n]);
+                Face(bottom[k], mid[k], mid[n], bottom[n]);
+            }
+            return (Finish("BevelBox", vertices, uvs, null, triangles));
         }
 
         /// <summary>A lumpy boulder: a subdivided octahedron pushed in and out, flat shaded.</summary>

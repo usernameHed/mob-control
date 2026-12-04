@@ -27,11 +27,14 @@ namespace MobControl.Crowd
         // where the cannon is: red soldiers close to the bottom veer toward it, as attackers do
         public float CannonX;
         public float ChargeFromZ = 7f;
+        // past the walls, blue soldiers head for the tower: the game's "next point of interest" pathing
+        public float TowerX;
+        public float HomeFromZ = 13.5f;
         public float TowerZ = 20f;
         public float BlueSpeed = 3.6f;
         public float RedSpeed = 2.4f;
         // half the width of a soldier at Size 1 (giants scale it)
-        public float Radius = 0.24f;
+        public float Radius = 0.28f;
         public float SoldierScale = 0.45f;
         // how far a soldier is pushed at most in one step: a packed crowd settles instead of exploding
         public float MaxPush = 0.08f;
@@ -62,8 +65,9 @@ namespace MobControl.Crowd
             State = state;
             Gates = gates;
             LaneHalfWidth = laneHalfWidth;
-            // cell = a giant and a soldier side by side at the biggest size used (giant 2.4 x 0.26 + 0.26) x 0.45
-            _grid = new CrowdGrid(-laneHalfWidth - 1f, laneHalfWidth + 1f, minZ - 2f, maxZ + 2f, 0.5f, state.Capacity);
+            // cell = a giant and a soldier side by side at the size used (giant 2.3 x 0.24 + 0.24 at scale 1): every
+            // contact stays within the 9 cells around a soldier
+            _grid = new CrowdGrid(-laneHalfWidth - 1f, laneHalfWidth + 1f, minZ - 2f, maxZ + 2f, 0.8f, state.Capacity);
             _pushX = new float[state.Capacity];
             _pushZ = new float[state.Capacity];
             _previousZ = new float[state.Capacity];
@@ -163,6 +167,13 @@ namespace MobControl.Crowd
                 }
                 s.VZ[i] += (target - s.VZ[i]) * ease;
                 s.Z[i] += s.VZ[i] * dt;
+                if (team == CrowdState.BLUE && s.Z[i] > HomeFromZ)
+                {
+                    // the nearer the tower line, the harder they turn to it
+                    float home = (s.Z[i] - HomeFromZ) / (TowerZ - HomeFromZ);
+                    float pull = home * home * 2.6f * dt;
+                    s.X[i] += (TowerX - s.X[i]) * (pull > 1f ? 1f : pull);
+                }
                 if (team == CrowdState.RED && s.Z[i] < ChargeFromZ)
                 {
                     // the closer to the cannon, the harder they aim at it
@@ -327,8 +338,8 @@ namespace MobControl.Crowd
                                     nx = (i & 1) == 0 ? 1f : -1f;
                                     nz = 0f;
                                 }
-                                // the lighter one moves the most
-                                float share = s.Size[j] / (s.Size[i] + s.Size[j]);
+                                // the lighter one moves the most; a champion ploughs through soldiers, they part around it
+                                float share = s.Size[i] > s.Size[j] * 1.5f ? 0f : s.Size[i] * 1.5f < s.Size[j] ? 1f : s.Size[j] / (s.Size[i] + s.Size[j]);
                                 _pushX[i] += nx * overlap * share;
                                 _pushZ[i] += nz * overlap * share;
                             }
@@ -414,7 +425,7 @@ namespace MobControl.Crowd
                 }
                 for (int i = 0; i < count; i++)
                 {
-                    if (s.Team[i] != CrowdState.BLUE || (s.GateMask[i] & gate.Bit) != 0 || s.Tunnel[i] > 0f)
+                    if (s.Team[i] != CrowdState.BLUE || (s.GateMask[i] & gate.Bit) != 0 || s.Tunnel[i] > 0f || s.Kind[i] == CrowdState.GIANT)
                     {
                         continue;
                     }

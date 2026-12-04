@@ -13,9 +13,9 @@ namespace MobControl.EditorTools
     {
         public const string FOLDER = "Assets/_MobControl/Art/Textures/";
 
-        private static readonly Color SAND = new Color(0.97f, 0.85f, 0.53f);
-        private static readonly Color SAND_SHADE = new Color(0.92f, 0.78f, 0.47f);
-        private static readonly Color SAND_RIDGE = new Color(1f, 0.92f, 0.66f);
+        private static readonly Color SAND = new Color(0.99f, 0.82f, 0.45f);
+        private static readonly Color SAND_SHADE = new Color(0.93f, 0.68f, 0.33f);
+        private static readonly Color SAND_RIDGE = new Color(1f, 0.90f, 0.60f);
         private static readonly Color WATER = new Color(0.50f, 0.90f, 0.85f);
         private static readonly Color WATER_LIGHT = new Color(0.78f, 0.99f, 0.97f);
 
@@ -86,13 +86,16 @@ namespace MobControl.EditorTools
                     float u = x / (float)size;
                     float v = y / (float)size;
                     // dunes run across the lane: the noise is stretched along u, so the streaks are long and soft
-                    float broad = Noise(u, v * 0.5f, 1);
-                    float fine = Noise(u * 1.5f, v * 0.5f, 5);
-                    Color colour = Color.Lerp(SAND, SAND_SHADE, Mathf.Clamp01(0.5f - broad * 0.4f));
-                    // ridges: soft bright bands where a wavy field crosses zero
-                    float ridge = Mathf.Clamp01(1f - Mathf.Abs(fine + broad * 0.5f) * 2.2f);
-                    ridge = ridge * ridge;
-                    colour = Color.Lerp(colour, SAND_RIDGE, ridge * 0.28f);
+                    // whole-number frequencies only, so the picture tiles with no seam
+                    float broad = Noise(u, v, 1);
+                    float fine = Noise(u * 2f, v, 5);
+                    // wind ripples as in the game: a darker trough just below each bright crest, in long wavy bands
+                    float wave = Mathf.Sin((v * 3f + fine * 0.22f + broad * 0.35f) * 6.2832f);
+                    // soft wide dunes: a gentle gradient up to each crest, a quicker fall behind it
+                    float trough = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(-wave * 0.9f));
+                    float crest = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(wave * 1.2f - 0.35f));
+                    Color colour = Color.Lerp(SAND, SAND_SHADE, Mathf.Clamp01(0.15f - broad * 0.2f + trough * 0.42f));
+                    colour = Color.Lerp(colour, SAND_RIDGE, crest * 0.4f);
                     colour.a = 1f;
                     pixels[y * size + x] = colour;
                 }

@@ -73,7 +73,7 @@ namespace MobControl.EditorTools
             MeshBuilder builder = new MeshBuilder();
             AddBody(builder, p, true);
             // the shadow under the soldier: an opaque dark disc on the sand (tag 2: the shader neither swings nor lights it)
-            builder.Disc(new Vector3(0f, 0.02f, 0.02f), 0.3f, 8);
+            builder.Disc(new Vector3(0f, 0.02f, 0.02f), 0.27f, 12);
             builder.Tag(2f, Vector3.zero);
             Mesh mesh = builder.ToMesh();
             mesh.name = "Soldier_Rest";
@@ -216,7 +216,14 @@ namespace MobControl.EditorTools
             // The body starts a little above the hips so its round end does not swallow the thighs.
             Vector3 bodyBottom = Vector3.Lerp(p[(int)Joint.Hips], p[(int)Joint.Neck], 0.2f);
             builder.Tube(new[] { bodyBottom, p[(int)Joint.Neck] }, BODY_RADIUS, BODY_SIDES);
-            builder.Sphere(head, HEAD_RADIUS, 7, 5);
+            builder.Sphere(head, HEAD_RADIUS, 12, 8);
+            // two small pointed ears, leaning out: the game's mascot silhouette
+            for (int side = -1; side <= 1; side += 2)
+            {
+                Vector3 earBase = head + new Vector3(side * HEAD_RADIUS * 0.52f, HEAD_RADIUS * 0.6f, 0f);
+                Vector3 earTip = head + new Vector3(side * HEAD_RADIUS * 0.98f, HEAD_RADIUS * 1.6f, -HEAD_RADIUS * 0.1f);
+                builder.Cone(earBase, earTip, HEAD_RADIUS * 0.42f, 6);
+            }
             builder.Tag(0f, Vector3.zero);
             // Each arm swings with the opposite leg, as in a run.
             builder.Tube(new[] { p[(int)Joint.LShoulder], p[(int)Joint.LElbow], p[(int)Joint.LHand] }, LIMB_RADIUS, LIMB_SIDES);
@@ -417,6 +424,35 @@ namespace MobControl.EditorTools
                 Vector3 endDirection = (points[points.Length - 1] - points[points.Length - 2]).normalized;
                 Cap(first, sides, points[0] + startDirection * radius, true);
                 Cap(first + (points.Length - 1) * sides, sides, points[points.Length - 1] + endDirection * radius, false);
+            }
+
+            /// <summary>A cone from a round base to a point (an ear): a ring and its tip, the base closed.</summary>
+            public void Cone(Vector3 baseCentre, Vector3 tip, float radius, int sides)
+            {
+                int first = _vertices.Count;
+                Vector3 axis = (tip - baseCentre).normalized;
+                Vector3 u = Vector3.Cross(axis, Vector3.forward).normalized;
+                if (u.sqrMagnitude < 0.01f)
+                {
+                    u = Vector3.Cross(axis, Vector3.right).normalized;
+                }
+                Vector3 v = Vector3.Cross(axis, u).normalized;
+                for (int s = 0; s < sides; s++)
+                {
+                    float angle = s * Mathf.PI * 2f / sides;
+                    _vertices.Add(baseCentre + (u * Mathf.Cos(angle) + v * Mathf.Sin(angle)) * radius);
+                }
+                int tipIndex = _vertices.Count;
+                _vertices.Add(tip);
+                int centreIndex = _vertices.Count;
+                _vertices.Add(baseCentre);
+                for (int s = 0; s < sides; s++)
+                {
+                    int a = first + s;
+                    int b = first + (s + 1) % sides;
+                    AddTriangle(a, tipIndex, b);
+                    AddTriangle(a, b, centreIndex);
+                }
             }
 
             /// <summary>A flat disc facing up (a fan around its centre).</summary>

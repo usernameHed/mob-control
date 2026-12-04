@@ -17,13 +17,13 @@ namespace MobControl.EditorTools
 
         private static readonly Color TRUNK = new Color(0.64f, 0.46f, 0.30f);
         private static readonly Color TRUNK_RING = new Color(0.56f, 0.39f, 0.25f);
-        private static readonly Color LEAF = new Color(0.52f, 0.80f, 0.36f);
+        private static readonly Color LEAF = new Color(0.62f, 0.86f, 0.34f);
         private static readonly Color CROWN = new Color(0.45f, 0.30f, 0.18f);
         private static readonly Color ROCK_TAN = new Color(0.88f, 0.74f, 0.53f);
         private static readonly Color ROCK_PURPLE = new Color(0.66f, 0.58f, 0.82f);
         private static readonly Color ROCK_BLUE = new Color(0.55f, 0.62f, 0.78f);
         private static readonly Color CLAY = new Color(0.86f, 0.50f, 0.33f);
-        private static readonly Color RAIL = new Color(0.72f, 0.78f, 0.82f);
+        private static readonly Color RAIL = new Color(0.78f, 0.88f, 0.96f);
         private static readonly Color SHADOW = new Color(0.35f, 0.25f, 0.12f, 0.5f);
         private static readonly Color[] PEBBLES =
         {
@@ -68,7 +68,7 @@ namespace MobControl.EditorTools
             Pots();
             Pebbles(laneHalfWidth);
             // the tower's own soft shadow, a little toward the camera as the sun is behind it
-            Shadow(new Vector3(0.2f, 0f, towerZ + 0.3f), 5.2f, 4.2f);
+            Shadow(new Vector3(-0.6f, 0f, towerZ + 0.5f), 5.2f, 4.2f);
 
             if (cannon != null)
             {
@@ -158,9 +158,13 @@ namespace MobControl.EditorTools
         private static void Rails(float laneHalfWidth, float towerZ)
         {
             Material rail = PlainMaterial("Rail", RAIL);
-            Matrix4x4 near = Matrix4x4.TRS(new Vector3(0f, 0.015f, 0f), Quaternion.identity, new Vector3(laneHalfWidth * 2f - 0.3f, 0.03f, 0.14f));
+            // the cannon's rail: a pale blue round bar, as the game's
+            float half = laneHalfWidth - 0.2f;
+            Matrix4x4 near = Matrix4x4.TRS(new Vector3(0f, 0.13f, 0f), Quaternion.Euler(0f, 0f, 90f), new Vector3(0.26f, half, 0.26f));
+            Add("Rail", rail, s_sphere, Matrix4x4.TRS(new Vector3(-half, 0.13f, 0f), Quaternion.identity, Vector3.one * 0.26f));
+            Add("Rail", rail, s_sphere, Matrix4x4.TRS(new Vector3(half, 0.13f, 0f), Quaternion.identity, Vector3.one * 0.26f));
             Matrix4x4 far = Matrix4x4.TRS(new Vector3(0f, 0.015f, towerZ + 8.8f), Quaternion.identity, new Vector3(laneHalfWidth * 2f - 0.3f, 0.03f, 0.14f));
-            Add("Rail", rail, PrimitiveMesh(PrimitiveType.Cube), near);
+            Add("Rail", rail, s_cylinder, near);
             Add("Rail", rail, PrimitiveMesh(PrimitiveType.Cube), far);
         }
 
@@ -168,14 +172,15 @@ namespace MobControl.EditorTools
         {
             Material trunk = PlainMaterial("Trunk", TRUNK);
             Material ring = PlainMaterial("TrunkRing", TRUNK_RING);
-            Material leaf = PlainMaterial("Leaf", LEAF);
+            Material leaf = MaterialAsset("Leaf", Shader.Find("MobControl/Foliage"));
+            leaf.SetColor("_BaseColor", LEAF);
             Material crown = PlainMaterial("Crown", CROWN);
             // (side, z, metres past the shore line, lean toward the lane, size): the near ones frame the cannon, the far ones the tower
             float[,] spots =
             {
-                { -1f, -3.9f, -1.3f, 0.35f, 1.05f }, { 1f, -4.6f, -1.2f, 0.30f, 1f }, { -1f, 5.5f, -0.2f, 0.3f, 0.9f }, { 1f, 21f, 0.1f, 0.25f, 1.0f },
+                { -1f, -3.9f, -2.0f, 0.35f, 1.05f }, { 1f, -4.6f, -1.9f, 0.30f, 1f }, { -1f, 5.5f, -1.2f, 0.3f, 0.9f }, { 1f, 21f, -0.8f, 0.25f, 1.0f },
                 { -1f, 28.7f, 0.3f, 0.2f, 1.1f }, { 1f, 29.5f, 0.2f, 0.2f, 1.05f }, { -1f, 38f, 0.8f, 0.15f, 1.2f }, { 1f, 40f, 0.6f, 0.15f, 1.15f },
-                { 1f, 11f, 0.4f, 0.3f, 0.7f }, { -1f, 17f, 0.5f, 0.2f, 0.8f }
+                { 1f, 11f, -0.5f, 0.3f, 0.7f }, { -1f, 17f, -0.5f, 0.2f, 0.8f }
             };
             for (int i = 0; i < spots.GetLength(0); i++)
             {
@@ -209,7 +214,7 @@ namespace MobControl.EditorTools
                     float scale = size * Random.Range(0.92f, 1.08f);
                     Add("Leaf", leaf, s_leaf, Matrix4x4.TRS(top + Vector3.up * 0.05f, rotation, Vector3.one * scale));
                 }
-                Shadow(at + new Vector3(lean * 0.3f, 0f, 0.1f), 1.4f * size, 1.1f * size);
+                Shadow(at + new Vector3(lean * 0.3f - 0.3f, 0f, 0.1f), 1.4f * size, 1.1f * size);
             }
         }
 
@@ -235,7 +240,7 @@ namespace MobControl.EditorTools
                 string batch = kind == 0 ? "RockTan" : kind == 1 ? "RockPurple" : "RockBlue";
                 Material material = kind == 0 ? tan : kind == 1 ? purple : blue;
                 Add(batch, material, mesh, Matrix4x4.TRS(at + Vector3.up * size * 0.22f, turn, new Vector3(size, size * 0.8f, size * 0.9f)));
-                Shadow(at + new Vector3(0.15f * size, 0f, -0.1f * size), size * 2.4f, size * 2.1f);
+                Shadow(at + new Vector3(-0.25f * size, 0f, 0.08f * size), size * 2.4f, size * 2.1f);
             }
         }
 
@@ -249,7 +254,7 @@ namespace MobControl.EditorTools
                 float size = spots[i, 2];
                 Add("Clay", clay, s_sphere, Matrix4x4.TRS(at + Vector3.up * size * 0.5f, Quaternion.identity, new Vector3(size, size * 0.95f, size)));
                 Add("Clay", clay, s_cylinder, Matrix4x4.TRS(at + Vector3.up * size * 0.98f, Quaternion.identity, new Vector3(size * 0.62f, size * 0.05f, size * 0.62f)));
-                Shadow(at + new Vector3(0.1f * size, 0f, -0.05f * size), size * 2.3f, size * 2f);
+                Shadow(at + new Vector3(-0.2f * size, 0f, 0.05f * size), size * 2.3f, size * 2f);
             }
         }
 

@@ -15,7 +15,7 @@ namespace MobControl.Gameplay
     public sealed class Game : MonoBehaviour
     {
         [LunaPlaygroundField("Shots per second", 1, "Gameplay")]
-        [SerializeField] private float _fireRate = 18f;
+        [SerializeField] private float _fireRate = 6f;
         [LunaPlaygroundField("Blue speed (m/s)", 2, "Gameplay")]
         [SerializeField] private float _blueSpeed = 3.8f;
         [LunaPlaygroundField("Red speed (m/s)", 3, "Gameplay")]
@@ -39,14 +39,14 @@ namespace MobControl.Gameplay
         [LunaPlaygroundField("Force the ending at (s)", 12, "Gameplay")]
         [SerializeField] private float _autoEndAt = 40f;
         [LunaPlaygroundField("Soldier size", 13, "Gameplay")]
-        [SerializeField] private float _soldierSize = 0.62f;
+        [SerializeField] private float _soldierSize = 1.0f;
         [LunaPlaygroundField("Show FPS (development)", 14, "Gameplay")]
         [SerializeField] private bool _showFps = true;
 
         [LunaPlaygroundField("Blue team colour", 1, "Look")]
-        [SerializeField] private Color _blueColor = new Color(0.30f, 0.64f, 1f);
+        [SerializeField] private Color _blueColor = new Color(0.30f, 0.72f, 1f);
         [LunaPlaygroundField("Red team colour", 2, "Look")]
-        [SerializeField] private Color _redColor = new Color(0.98f, 0.30f, 0.36f);
+        [SerializeField] private Color _redColor = new Color(1f, 0.34f, 0.40f);
         [LunaPlaygroundField("End card title (win)", 3, "Look")]
         [SerializeField] private string _winTitle = "VICTORY!";
         [LunaPlaygroundField("End card title (fail)", 4, "Look")]
@@ -66,8 +66,12 @@ namespace MobControl.Gameplay
 
         private const float LANE_HALF_WIDTH = 4.8f;
         private const float TOWER_Z = 18f;
-        private const float GIANT_SIZE = 2.3f;
+        private const float GIANT_SIZE = 3.0f;
         private const float STRIDE = 0.42f;
+        private const float FLASH_TIME = 0.25f;
+        private float _trailAt;
+        private float _towerSparkAt;
+        private float[] _sparkleAt = new float[8];
         private int _shots;
         private const float POP_TIME = 0.18f;
 
@@ -313,9 +317,9 @@ namespace MobControl.Gameplay
         private void Shoot(byte kind)
         {
             // two or three abreast, as the game's stream
-            // three abreast in turn, as the game's tight stream
+            // single file, as the game's cannon: the multipliers make the crowd
             _shots++;
-            float x = _cannon.X + (_shots % 3 - 1) * 0.3f + (Random.value - 0.5f) * 0.1f;
+            float x = _cannon.X + (Random.value - 0.5f) * 0.16f;
             // shot out faster than they run, then they settle to the run speed
             float hp = kind == CrowdState.GIANT ? _giantHp : 1f;
             float size = kind == CrowdState.GIANT ? GIANT_SIZE : 1f;
@@ -325,6 +329,7 @@ namespace MobControl.Gameplay
                 return;
             }
             _cannon.Kick();
+            _puffs.Burst(_cannon.X, Cannon.MUZZLE_Z + 0.15f, PuffRenderer.MUZZLE, _time);
             _audio.Shot();
         }
 
@@ -359,7 +364,7 @@ namespace MobControl.Gameplay
 
         private void OnDied(float x, float z, byte team, byte kind)
         {
-            _puffs.Burst(x, z, PuffRenderer.CANCEL, _time);
+            _puffs.Burst(x, z, team == CrowdState.RED ? PuffRenderer.CANCEL_RED : PuffRenderer.CANCEL, _time);
             _audio.Pop();
             if (kind == CrowdState.GIANT)
             {
@@ -370,6 +375,12 @@ namespace MobControl.Gameplay
         private void OnGatePassed(int gate, float x, float z, int clones)
         {
             _gates[gate].Passed();
+            // a star where they cross, a few a second per pad at most
+            if (_time >= _sparkleAt[gate])
+            {
+                _sparkleAt[gate] = _time + 0.09f;
+                _puffs.Burst(x, z + 0.25f, PuffRenderer.SPARKLE, _time);
+            }
             _audio.Gate();
         }
 
@@ -379,7 +390,12 @@ namespace MobControl.Gameplay
             {
                 return;
             }
-            _puffs.Burst(x, z - 0.6f, PuffRenderer.TOWER, _time);
+            // a spark where it lands, a few a second at most: hundreds of hits must not wall the lane in dust
+            if (_time >= _towerSparkAt)
+            {
+                _towerSparkAt = _time + 0.07f;
+                _puffs.Burst(x, z + 0.2f, PuffRenderer.TOWER, _time);
+            }
             _audio.Pop();
             if (_tower.Hit(amount))
             {
@@ -503,11 +519,23 @@ namespace MobControl.Gameplay
                 cycle -= (int)cycle;
                 if (team == CrowdState.BLUE)
                 {
-                    _blue.Add(s.X[i], s.Z[i], scale, cycle);
+                    // fresh out of the cannon: white, back to blue in a quarter second; the champion always glows
+                    float flash = age < FLASH_TIME ? 1f - age / FLASH_TIME : 0f;
+                    if (s.Kind[i] == CrowdState.GIANT)
+                    {
+                        flash = Mathf.Max(flash, 0.22f + 0.12f * Mathf.Sin(now * 14f));
+                        if (now >= _trailAt)
+                        {
+                            // white streaks on the sand behind it
+                            _trailAt = now + 0.06f;
+                            _puffs.Burst(s.X[i] + (Random.value - 0.5f) * 0.6f, s.Z[i] - 0.5f, PuffRenderer.SHOT, now);
+                        }
+                    }
+                    _blue.Add(s.X[i], s.Z[i], scale, cycle, flash);
                 }
                 else
                 {
-                    _red.Add(s.X[i], s.Z[i], scale, cycle);
+                    _red.Add(s.X[i], s.Z[i], scale, cycle, 0f);
                 }
             }
             _blue.Flush();

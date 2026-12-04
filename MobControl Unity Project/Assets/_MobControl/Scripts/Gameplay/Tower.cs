@@ -23,7 +23,8 @@ namespace MobControl.Gameplay
 
         public Vector3 LabelPoint
         {
-            get { return (_basePosition + new Vector3(0f, 3.4f, 0f)); }
+            // on the tower's front, as the game's plate
+            get { return (_basePosition + new Vector3(0f, 1.5f, -1.5f)); }
         }
 
         public void Init(int hp)
@@ -86,7 +87,8 @@ namespace MobControl.Gameplay
                 transform.localScale = new Vector3(_baseScale.x * (1f + 0.12f * p), _baseScale.y * (1f - 0.10f * p), _baseScale.z * (1f + 0.12f * p));
                 for (int i = 0; i < _materials.Length; i++)
                 {
-                    _materials[i].SetColor(_baseColorId, Color.Lerp(_baseColors[i], new Color(1f, 0.35f, 0.3f), p * 0.8f));
+                    // flashes white on each blow, as the game's tower
+                    _materials[i].SetColor(_baseColorId, Color.Lerp(_baseColors[i], new Color(1.6f, 1.6f, 1.6f), p * 0.55f));
                 }
             }
         }

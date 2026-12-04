@@ -31,6 +31,6 @@ Material:
     m_Colors:
     - _Ambient: {r: 0.31999996, g: 0.35999998, b: 0.45, a: 1}
     - _BaseColor: {r: 0.95, g: 0.22, b: 0.3, a: 1}
-    - _ShadowColor: {r: 0.8232, g: 0.70559996, b: 0.42, a: 0.84}
+    - _ShadowColor: {r: 0.8624, g: 0.7392, b: 0.44, a: 0.88}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

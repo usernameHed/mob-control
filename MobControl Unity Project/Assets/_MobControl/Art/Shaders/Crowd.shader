@@ -52,6 +52,8 @@ Shader "MobControl/Crowd"
                 half3 normal : TEXCOORD0;
                 // 1 on the shadow disc
                 half shade : TEXCOORD1;
+                // 1 on a soldier just shot: drawn white, fading to its colour
+                half flash : TEXCOORD2;
             };
 
             Varyings Vert(Attributes input)
@@ -79,6 +81,7 @@ Shader "MobControl/Crowd"
                 output.position = TransformWorldToHClip(position);
                 output.normal = normal;
                 output.shade = shade;
+                output.flash = floor(unit.z / 6.2831853) / 7.0;
                 return output;
             }
 
@@ -87,11 +90,11 @@ Shader "MobControl/Crowd"
                 Light sun = GetMainLight();
                 half3 n = normalize(input.normal);
                 // half-Lambert: the toy look of the game, no black undersides
-                half light = dot(n, sun.direction) * 0.5 + 0.5;
-                light *= light;
-                half3 lit = _BaseColor.rgb * (sun.color * light + _Ambient.rgb);
-                // a light rim on the top edges, so round heads read as round
-                lit += _BaseColor.rgb * saturate(n.y) * 0.12;
+                half light = saturate(dot(n, sun.direction)) * 0.5 + 0.5;
+                // bright and soft, as the game's toys: lit from the sun and from above, never dark
+                // light as brightness only: the warm sun colour would grey the team colour, the game keeps it pure
+                half3 lit = _BaseColor.rgb * (0.58 + 0.52 * light);
+                lit += _BaseColor.rgb * saturate(n.y) * 0.22;
                 // the plastic toy sheen: a soft highlight toward the sun
                 half3 toCamera = -UNITY_MATRIX_V[2].xyz;
                 half3 halfway = normalize(sun.direction + toCamera);
@@ -99,8 +102,9 @@ Shader "MobControl/Crowd"
                 lit += gloss * sun.color;
                 // a dark edge where the surface turns away from the camera: the game's outlined toy look
                 half edge = 1.0 - saturate(dot(n, toCamera));
-                edge = edge * edge * edge * edge;
-                lit = lerp(lit, _BaseColor.rgb * 0.3, edge * 0.65);
+                edge = edge * edge * edge * edge * edge;
+                lit = lerp(lit, _BaseColor.rgb * 0.38, edge * 0.55);
+                lit = lerp(lit, half3(1.0, 1.0, 1.0), input.flash * 0.9);
                 half3 colour = lerp(lit, _ShadowColor.rgb, input.shade);
                 return half4(colour, 1.0);
             }

@@ -12,7 +12,7 @@ namespace MobControl.Gameplay
         [SerializeField] private Camera _camera = null;
         [SerializeField] private Renderer[] _body = new Renderer[0];
         // the texture is already blue: white keeps it as drawn
-        [SerializeField] private Color _bodyColor = Color.white;
+        [SerializeField] private Color _bodyColor = new Color(0.78f, 0.78f, 0.8f);
         [SerializeField] private Texture _goldTexture = null;
         [SerializeField] private Renderer _glow = null;
 
@@ -22,7 +22,7 @@ namespace MobControl.Gameplay
         public bool Charged;
         public bool TouchedOnce;
         // where a shot appears, in front of the barrel
-        public const float MUZZLE_Z = 1.1f;
+        public const float MUZZLE_Z = 1.6f;
 
         // a test can play instead of a finger (the editor dry run)
         public static bool AutoHold;
@@ -32,6 +32,9 @@ namespace MobControl.Gameplay
         private float _dragStartFinger;
         private float _dragStartX;
         private float _kick;
+        private float _lean;
+        private float _lastX;
+        private Vector3 _baseScale;
         private float _shake;
         private Material _material;
         private int _baseColorId;
@@ -50,6 +53,7 @@ namespace MobControl.Gameplay
             {
                 _body[i].sharedMaterial = _material;
             }
+            _baseScale = transform.localScale;
             _baseColorId = Shader.PropertyToID("_BaseColor");
             _baseMapId = Shader.PropertyToID("_BaseMap");
             _blueTexture = _material.GetTexture(_baseMapId);
@@ -114,16 +118,22 @@ namespace MobControl.Gameplay
             _flash = Mathf.Max(0f, _flash - dt * 4f);
 
             float wobble = Mathf.Sin(Time.time * 40f) * _shake * 0.25f;
-            transform.position = new Vector3(X + wobble, 0f, 0f);
-            // a squash on each shot: shorter and wider, back in a tenth of a second
+            // on each shot it jumps back a hand's width and comes back, squashed then stretched
             float k = _kick * _kick;
-            transform.localScale = new Vector3(1f + 0.10f * k, 1f - 0.08f * k, 1f - 0.06f * k);
+            transform.position = new Vector3(X + wobble, 0f, -0.32f * k);
+            transform.localScale = new Vector3(_baseScale.x * (1f + 0.12f * k), _baseScale.y * (1f - 0.10f * k), _baseScale.z * (1f - 0.12f * k));
+            // it leans into the drag, as the game's cannon rolling on its rail
+            float speed = dt > 0f ? (X - _lastX) / dt : 0f;
+            _lastX = X;
+            _lean = Mathf.Lerp(_lean, Mathf.Clamp(-speed * 2.2f, -14f, 14f), 1f - Mathf.Exp(-dt * 12f));
+            transform.rotation = Quaternion.Euler(0f, _lean * 0.6f, _lean);
             // charged: the cannon turns gold at once in a white flash, as in the game, and glows
             if (Charged != _isGold && _goldTexture != null)
             {
                 _isGold = Charged;
                 _material.SetTexture(_baseMapId, _isGold ? _goldTexture : _blueTexture);
-                _flash = 1f;
+                // the flash marks the charge only; back to blue it simply turns
+                _flash = _isGold ? 1f : 0f;
                 if (_glow != null)
                 {
                     _glow.gameObject.SetActive(_isGold);

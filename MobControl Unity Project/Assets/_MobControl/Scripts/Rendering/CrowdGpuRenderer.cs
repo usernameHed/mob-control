@@ -134,7 +134,9 @@ namespace MobControl.Rendering
         }
 
         /// <summary>Adds one soldier. cycle: where it is in its run, 0 to 1 is one stride of both legs.</summary>
-        public void Add(float x, float z, float scale, float cycle)
+        /// <summary>One soldier this frame. `flash` (0-1) whitens it: a soldier just shot out of the cannon pops white,
+        /// as in the game. It rides in the phase as whole extra turns (sin does not see them), so no extra data.</summary>
+        public void Add(float x, float z, float scale, float cycle, float flash)
         {
             if (_count >= _capacity)
             {
@@ -145,7 +147,7 @@ namespace MobControl.Rendering
             int i = _count % BATCH;
             units[i].x = x;
             units[i].y = z;
-            units[i].z = cycle * TWO_PI;
+            units[i].z = (cycle + (int)(flash * 7.99f)) * TWO_PI;
             units[i].w = scale;
             _count++;
         }
