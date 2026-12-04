@@ -11,7 +11,7 @@ namespace UnityEssentials.Claude
     /// <summary>
     /// A picture or a video of the chat shown big inside the window, as the dashboard's PicsView: previewed in
     /// Unity first, the browser only for links and artifacts. Left and right go through every picture and video of
-    /// the chat, Escape or a click beside it closes it, ↗ opens it in the browser. The wheel zooms where the mouse is, a drag
+    /// the chat, Escape or a click beside it closes it, ↗ opens it in its app, ↓ saves a copy. The wheel zooms where the mouse is, a drag
     /// moves the zoomed picture, a double-click zooms in or back.
     /// </summary>
     public class MediaView : VisualElement
@@ -131,7 +131,8 @@ namespace UnityEssentials.Claude
             _count.AddToClassList("mv-count");
             bar.Add(_count);
             bar.Add(new VisualElement { style = { flexGrow = 1 } });
-            BarButton(bar, "↗", DashboardClient.LocalPath(Src) != null ? "Open it" : "Open it in the browser", () => DashboardClient.OpenSent(Src));
+            BarButton(bar, "↓", "Save it (a copy, where you choose)", SaveCopy);
+            BarButton(bar, "↗", "Open it in its app", OpenOutside);
             BarButton(bar, "×", "Close (Escape)", Close);
             Add(bar);
             if (items.Count > 1)
@@ -248,6 +249,44 @@ namespace UnityEssentials.Claude
             b.AddToClassList("mv-button");
             bar.Add(b);
             return (b);
+        }
+
+        // the copy the viewer already reads: the dashboard gives a file only with the session cookie, so a browser tab or
+        // a download link of its address was refused
+        private async void OpenOutside()
+        {
+            string src = Src;
+            try
+            {
+                EditorUtility.OpenWithDefaultApp(await MediaFiles.Local(src));
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning($"Claude: {src} could not be opened: {e.GetBaseException().Message}");
+                DashboardClient.OpenSent(src);
+            }
+        }
+
+        private async void SaveCopy()
+        {
+            string src = Src;
+            string name = SentFile.Parse(src)?.name ?? Path.GetFileName(src.Split('?')[0]);
+            string to = EditorUtility.SaveFilePanel("Save", Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads"),
+                name, Path.GetExtension(name).TrimStart('.'));
+            if (string.IsNullOrEmpty(to))
+            {
+                return;
+            }
+            try
+            {
+                string from = await MediaFiles.Local(src);
+                await System.Threading.Tasks.Task.Run(() => File.Copy(from, to, true));
+                EditorUtility.RevealInFinder(to);
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning($"Claude: {src} could not be saved: {e.GetBaseException().Message}");
+            }
         }
 
         private void SideButton(string text, string cls, Action click)
