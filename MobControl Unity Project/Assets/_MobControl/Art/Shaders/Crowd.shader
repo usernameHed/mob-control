@@ -92,6 +92,11 @@ Shader "MobControl/Crowd"
                 half3 lit = _BaseColor.rgb * (sun.color * light + _Ambient.rgb);
                 // a light rim on the top edges, so round heads read as round
                 lit += _BaseColor.rgb * saturate(n.y) * 0.12;
+                // a dark edge where the surface turns away from the camera: the game's outlined toy look
+                half3 toCamera = -UNITY_MATRIX_V[2].xyz;
+                half edge = 1.0 - saturate(dot(n, toCamera));
+                edge = edge * edge * edge * edge;
+                lit = lerp(lit, _BaseColor.rgb * 0.3, edge * 0.65);
                 half3 colour = lerp(lit, _ShadowColor.rgb, input.shade);
                 return half4(colour, 1.0);
             }

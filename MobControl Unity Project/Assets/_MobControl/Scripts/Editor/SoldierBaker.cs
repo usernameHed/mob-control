@@ -26,9 +26,9 @@ namespace MobControl.EditorTools
         // Height of a soldier in metres; the cannon is 2.3 m tall, units in the game reach about half of it.
         private const float HEIGHT = 1.1f;
         // Mob Control's units are chubby: thick limbs, a big round head, no neck, no hands.
-        private const float LIMB_RADIUS = 0.075f;
-        private const float BODY_RADIUS = 0.17f;
-        private const float HEAD_RADIUS = 0.2f;
+        private const float LIMB_RADIUS = 0.1f;
+        private const float BODY_RADIUS = 0.22f;
+        private const float HEAD_RADIUS = 0.28f;
         // Five sides is the fewest that still reads round from the game's camera.
         private const int LIMB_SIDES = 5;
         private const int BODY_SIDES = 7;

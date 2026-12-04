@@ -150,13 +150,13 @@ namespace MobControl.Crowd
                 }
                 if (_obstacleCount > 0)
                 {
-                    LeaveObstacles(i);
+                    LeaveObstacles(i, dt);
                 }
             }
         }
 
         /// <summary>A soldier inside a box is moved out through its nearest face: it slides along the wall.</summary>
-        private void LeaveObstacles(int i)
+        private void LeaveObstacles(int i, float dt)
         {
             CrowdState s = State;
             float r = RadiusOf(i);
@@ -180,8 +180,14 @@ namespace MobControl.Crowd
                 if (front < smallest) { smallest = front; way = 3; }
                 if (way == 0) { x -= left; }
                 else if (way == 1) { x += right; }
-                else if (way == 2) { z -= back; if (s.VZ[i] > 0f) { s.VZ[i] *= 0.3f; } }
-                else { z += front; if (s.VZ[i] < 0f) { s.VZ[i] *= 0.3f; } }
+                else
+                {
+                    // ran into the end of a wall: slow down and slide toward its nearer side
+                    if (way == 2) { z -= back; if (s.VZ[i] > 0f) { s.VZ[i] *= 0.3f; } }
+                    else { z += front; if (s.VZ[i] < 0f) { s.VZ[i] *= 0.3f; } }
+                    float middle = (_obstacleMinX[o] + _obstacleMaxX[o]) * 0.5f;
+                    x += (x < middle ? -1.6f : 1.6f) * dt;
+                }
             }
             s.X[i] = x;
             s.Z[i] = z;

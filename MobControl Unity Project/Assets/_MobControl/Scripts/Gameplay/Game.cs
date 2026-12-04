@@ -39,14 +39,14 @@ namespace MobControl.Gameplay
         [LunaPlaygroundField("Force the ending at (s)", 12, "Gameplay")]
         [SerializeField] private float _autoEndAt = 40f;
         [LunaPlaygroundField("Soldier size", 13, "Gameplay")]
-        [SerializeField] private float _soldierSize = 0.55f;
+        [SerializeField] private float _soldierSize = 0.62f;
         [LunaPlaygroundField("Show FPS (development)", 14, "Gameplay")]
         [SerializeField] private bool _showFps = true;
 
         [LunaPlaygroundField("Blue team colour", 1, "Look")]
-        [SerializeField] private Color _blueColor = new Color(0.2f, 0.55f, 1f);
+        [SerializeField] private Color _blueColor = new Color(0.30f, 0.64f, 1f);
         [LunaPlaygroundField("Red team colour", 2, "Look")]
-        [SerializeField] private Color _redColor = new Color(0.95f, 0.22f, 0.3f);
+        [SerializeField] private Color _redColor = new Color(0.98f, 0.30f, 0.36f);
         [LunaPlaygroundField("End card title (win)", 3, "Look")]
         [SerializeField] private string _winTitle = "VICTORY!";
         [LunaPlaygroundField("End card title (fail)", 4, "Look")]

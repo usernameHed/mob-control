@@ -514,6 +514,11 @@ namespace MobControl.EditorTools
             fpsRect.pivot = new Vector2(1f, 1f);
             fpsRect.anchoredPosition = new Vector2(-24f, -40f);
             fpsRect.sizeDelta = new Vector2(600f, 200f);
+            // a dark plate behind the numbers: white text on sand was unreadable on the phone
+            Image fpsBack = Panel(fpsRect, "Back", rounded, new Color(0.1f, 0.08f, 0.14f, 0.55f), new Vector2(16f, 12f), new Vector2(420f, 170f));
+            fpsBack.rectTransform.anchorMin = new Vector2(1f, 1f);
+            fpsBack.rectTransform.anchorMax = new Vector2(1f, 1f);
+            fpsBack.rectTransform.pivot = new Vector2(1f, 1f);
             Font small = AssetDatabase.LoadAssetAtPath<Font>(ROOT + "/UI/Outfit-VariableFont.ttf");
             Text fpsText = Corner(fpsRect, small, "FPS", 0f);
             Text worstText = Corner(fpsRect, small, "worst", -44f);
