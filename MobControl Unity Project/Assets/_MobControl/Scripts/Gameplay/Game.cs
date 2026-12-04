@@ -36,11 +36,14 @@ namespace MobControl.Gameplay
         [SerializeField] private float _championCharge = 3.5f;
         [LunaPlaygroundField("Enemies through before defeat", 11, "Gameplay")]
         [SerializeField] private int _enemiesToLose = 20;
-        [LunaPlaygroundField("Force the ending at (s)", 12, "Gameplay")]
+        // seconds at the start when reds reaching the cannon do not count toward losing
+        [LunaPlaygroundField("Grace before a loss counts (s)", 12, "Gameplay")]
+        [SerializeField] private float _loseGrace = 12f;
+        [LunaPlaygroundField("Force the ending at (s)", 13, "Gameplay")]
         [SerializeField] private float _autoEndAt = 40f;
-        [LunaPlaygroundField("Soldier size", 13, "Gameplay")]
+        [LunaPlaygroundField("Soldier size", 14, "Gameplay")]
         [SerializeField] private float _soldierSize = 1.0f;
-        [LunaPlaygroundField("Show FPS (development)", 14, "Gameplay")]
+        [LunaPlaygroundField("Show FPS (development)", 15, "Gameplay")]
         [SerializeField] private bool _showFps = true;
 
         [LunaPlaygroundField("Blue team colour", 1, "Look")]
@@ -159,7 +162,7 @@ namespace MobControl.Gameplay
             _hud.Init(_towerHp, _showFps);
             _hud.SetGateLabels(_gates);
             _cameraBase = _camera.transform.position;
-            _waveTimer = 3.5f;
+            _waveTimer = 7f;
 
             // the hook: enemies already on their way, so holding the screen is urgent from the first second
             // the game's opening: a column marching down the left corridor, into the x3 and x2
@@ -448,10 +451,15 @@ namespace MobControl.Gameplay
             {
                 return;
             }
-            _puffs.Burst(x, z + 0.5f, PuffRenderer.CANCEL, _time);
+            _puffs.Burst(x, z + 0.5f, PuffRenderer.CANCEL_RED, _time);
             _cannon.Shake();
             _audio.Smash();
             _shake = 0.5f;
+            // the first seconds only scare: a first-time player learns where to aim before a loss can count
+            if (_time < _loseGrace)
+            {
+                return;
+            }
             _enemiesThrough += amount;
             if (_enemiesThrough >= _enemiesToLose)
             {
