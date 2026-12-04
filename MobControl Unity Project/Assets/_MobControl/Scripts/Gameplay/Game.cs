@@ -21,7 +21,7 @@ namespace MobControl.Gameplay
         [LunaPlaygroundField("Red speed (m/s)", 3, "Gameplay")]
         [SerializeField] private float _redSpeed = 2.2f;
         [LunaPlaygroundField("Tower hit points", 4, "Gameplay")]
-        [SerializeField] private int _towerHp = 900;
+        [SerializeField] private int _towerHp = 3000;
         [LunaPlaygroundField("Red soldiers per wave", 5, "Gameplay")]
         [SerializeField] private int _waveSize = 22;
         [LunaPlaygroundField("Seconds between waves", 6, "Gameplay")]
@@ -59,12 +59,13 @@ namespace MobControl.Gameplay
         [SerializeField] private Cannon _cannon = null;
         [SerializeField] private Tower _tower = null;
         [SerializeField] private Gate[] _gates = new Gate[0];
+        [SerializeField] private Obstacle[] _obstacles = new Obstacle[0];
         [SerializeField] private Hud _hud = null;
         [SerializeField] private GameAudio _audio = null;
         [SerializeField] private FpsCounter _fps = null;
 
         private const float LANE_HALF_WIDTH = 4.8f;
-        private const float TOWER_Z = 20f;
+        private const float TOWER_Z = 18f;
         private const float GIANT_SIZE = 2.3f;
         private const float STRIDE = 0.42f;
         private int _shots;
@@ -109,6 +110,15 @@ namespace MobControl.Gameplay
             _sim.RedSpeed = _redSpeed;
             _sim.SoldierScale = _soldierSize;
             _sim.TowerZ = TOWER_Z;
+            float[] boxes = new float[_obstacles.Length * 4];
+            for (int i = 0; i < _obstacles.Length; i++)
+            {
+                boxes[i * 4] = _obstacles[i].MinX;
+                boxes[i * 4 + 1] = _obstacles[i].MaxX;
+                boxes[i * 4 + 2] = _obstacles[i].MinZ;
+                boxes[i * 4 + 3] = _obstacles[i].MaxZ;
+            }
+            _sim.SetObstacles(boxes);
             _sim.CannonZ = 0.2f;
             _sim.Died = OnDied;
             _sim.GatePassed = OnGatePassed;

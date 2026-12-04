@@ -21,6 +21,7 @@ namespace MobControl.EditorTools
         private static readonly Color CROWN = new Color(0.45f, 0.30f, 0.18f);
         private static readonly Color ROCK_TAN = new Color(0.88f, 0.74f, 0.53f);
         private static readonly Color ROCK_PURPLE = new Color(0.66f, 0.58f, 0.82f);
+        private static readonly Color ROCK_BLUE = new Color(0.55f, 0.62f, 0.78f);
         private static readonly Color CLAY = new Color(0.86f, 0.50f, 0.33f);
         private static readonly Color RAIL = new Color(0.72f, 0.78f, 0.82f);
         private static readonly Color SHADOW = new Color(0.35f, 0.25f, 0.12f, 0.5f);
@@ -143,7 +144,7 @@ namespace MobControl.EditorTools
         {
             Material rail = PlainMaterial("Rail", RAIL);
             Matrix4x4 near = Matrix4x4.TRS(new Vector3(0f, 0.015f, 0f), Quaternion.identity, new Vector3(laneHalfWidth * 2f - 0.3f, 0.03f, 0.14f));
-            Matrix4x4 far = Matrix4x4.TRS(new Vector3(0f, 0.015f, towerZ - 3.2f), Quaternion.identity, new Vector3(laneHalfWidth * 2f - 0.3f, 0.03f, 0.14f));
+            Matrix4x4 far = Matrix4x4.TRS(new Vector3(0f, 0.015f, towerZ + 8.8f), Quaternion.identity, new Vector3(laneHalfWidth * 2f - 0.3f, 0.03f, 0.14f));
             Add("Rail", rail, PrimitiveMesh(PrimitiveType.Cube), near);
             Add("Rail", rail, PrimitiveMesh(PrimitiveType.Cube), far);
         }
@@ -157,9 +158,9 @@ namespace MobControl.EditorTools
             // (side, z, metres past the shore line, lean toward the lane, size): the near ones frame the cannon, the far ones the tower
             float[,] spots =
             {
-                { -1f, -2.5f, 0.1f, 0.35f, 1.05f }, { 1f, -0.5f, 0.2f, 0.30f, 1f }, { -1f, 12.5f, 0.15f, 0.3f, 1.1f }, { 1f, 14.5f, 0.1f, 0.25f, 0.95f },
-                { -1f, 27f, 1.2f, 0.2f, 1.1f }, { 1f, 25f, 1.0f, 0.2f, 1.05f }, { -1f, 38f, 0.8f, 0.15f, 1.2f }, { 1f, 40f, 0.6f, 0.15f, 1.15f },
-                { -1f, 5.5f, 0.6f, 0.3f, 0.75f }, { 1f, 32f, 1.5f, 0.2f, 0.8f }
+                { -1f, -3.9f, -1.3f, 0.35f, 1.05f }, { 1f, -4.6f, -1.2f, 0.30f, 1f }, { -1f, 5.5f, -0.2f, 0.3f, 0.9f }, { 1f, 21f, 0.1f, 0.25f, 1.0f },
+                { -1f, 28.7f, 0.3f, 0.2f, 1.1f }, { 1f, 29.5f, 0.2f, 0.2f, 1.05f }, { -1f, 38f, 0.8f, 0.15f, 1.2f }, { 1f, 40f, 0.6f, 0.15f, 1.15f },
+                { 1f, 11f, 0.4f, 0.3f, 0.7f }, { -1f, 17f, 0.5f, 0.2f, 0.8f }
             };
             for (int i = 0; i < spots.GetLength(0); i++)
             {
@@ -201,12 +202,13 @@ namespace MobControl.EditorTools
         {
             Material tan = PlainMaterial("RockTan", ROCK_TAN);
             Material purple = PlainMaterial("RockPurple", ROCK_PURPLE);
+            Material blue = PlainMaterial("RockBlue", ROCK_BLUE);
             // (x, z, size, purple)
             float[,] spots =
             {
-                { -7.2f, 30f, 1.3f, 0f }, { -8.4f, 31.5f, 0.9f, 1f }, { -6.4f, 32.3f, 0.7f, 0f }, { 7.6f, 29f, 1.4f, 0f }, { 9f, 30.6f, 0.8f, 1f },
-                { -6.6f, 20f, 0.55f, 1f }, { 7.9f, 19f, 0.6f, 0f }, { -5.9f, 7.8f, 0.45f, 1f }, { 6.2f, 9f, 0.5f, 0f },
-                { -8.8f, 42f, 1.6f, 0f }, { 8.2f, 45f, 1.5f, 0f }, { -7.5f, 36f, 0.8f, 1f }, { 9.6f, 36f, 0.7f, 1f }
+                { -5.6f, 23.2f, 1.1f, 2f }, { -6.6f, 24.6f, 0.8f, 2f }, { -6.2f, 26.5f, 1.3f, 0f }, { 6.6f, 24f, 0.7f, 1f }, { 7.3f, 25.3f, 0.5f, 1f },
+                { 6.4f, 17.5f, 0.9f, 0f }, { 7.4f, 18.6f, 0.6f, 2f }, { -6.5f, 33f, 1.4f, 0f }, { 6.9f, 33f, 1.2f, 0f },
+                { -7f, 42f, 1.6f, 0f }, { 7.2f, 45f, 1.5f, 0f }, { -5.9f, 30f, 0.6f, 1f }, { 6.1f, 36.5f, 0.7f, 2f }
             };
             for (int i = 0; i < spots.GetLength(0); i++)
             {
@@ -214,7 +216,10 @@ namespace MobControl.EditorTools
                 float size = spots[i, 2];
                 Mesh mesh = s_rocks[i % s_rocks.Length];
                 Quaternion turn = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f);
-                Add(spots[i, 3] > 0.5f ? "RockPurple" : "RockTan", spots[i, 3] > 0.5f ? purple : tan, mesh, Matrix4x4.TRS(at + Vector3.up * size * 0.22f, turn, new Vector3(size, size * 0.8f, size * 0.9f)));
+                int kind = (int)spots[i, 3];
+                string batch = kind == 0 ? "RockTan" : kind == 1 ? "RockPurple" : "RockBlue";
+                Material material = kind == 0 ? tan : kind == 1 ? purple : blue;
+                Add(batch, material, mesh, Matrix4x4.TRS(at + Vector3.up * size * 0.22f, turn, new Vector3(size, size * 0.8f, size * 0.9f)));
                 Shadow(at + new Vector3(0.15f * size, 0f, -0.1f * size), size * 2.4f, size * 2.1f);
             }
         }
@@ -222,7 +227,7 @@ namespace MobControl.EditorTools
         private static void Pots()
         {
             Material clay = PlainMaterial("Clay", CLAY);
-            float[,] spots = { { -7.9f, 23.5f, 0.55f }, { -7.0f, 24.6f, 0.45f }, { -8.3f, 25.2f, 0.4f }, { 8.6f, 22f, 0.5f }, { 9.4f, 23.1f, 0.4f } };
+            float[,] spots = { { -6.6f, 20.8f, 0.55f }, { -7.3f, 21.9f, 0.45f }, { -5.9f, 21.6f, 0.4f }, { 7.0f, 27.5f, 0.5f }, { 7.8f, 28.4f, 0.4f } };
             for (int i = 0; i < spots.GetLength(0); i++)
             {
                 Vector3 at = new Vector3(spots[i, 0], 0f, spots[i, 1]);

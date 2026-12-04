@@ -26,7 +26,7 @@ namespace MobControl.EditorTools
         private const string MATERIALS = ROOT + "/Art/Materials/";
 
         public const float LANE_HALF_WIDTH = 5f;
-        public const float TOWER_Z = 20f;
+        public const float TOWER_Z = 18f;
 
         private static readonly Color SAND = new Color(0.98f, 0.84f, 0.50f);
         private static readonly Color WATER = new Color(0.46f, 0.90f, 0.86f);
@@ -34,6 +34,9 @@ namespace MobControl.EditorTools
         private static readonly Color PAD_RIM = new Color(0.78f, 0.93f, 1f);
         private static readonly Color PAD_BASE = new Color(0.10f, 0.22f, 0.52f);
         private static readonly Color INK = new Color(0.13f, 0.11f, 0.20f);
+        private static readonly Color BEAM = new Color(0.86f, 0.74f, 0.56f);
+        private static readonly Color PIPE = new Color(0.46f, 0.80f, 0.24f);
+        private static readonly Color PIPE_END = new Color(0.10f, 0.14f, 0.08f);
 
         [MenuItem("Mob Control/Setup/Build playable scene")]
         public static void Build()
@@ -59,6 +62,7 @@ namespace MobControl.EditorTools
             SceneryBuilder.Build(LANE_HALF_WIDTH, TOWER_Z, cannon.transform);
             Tower tower = BuildTower();
             Gate[] gates = BuildGates();
+            Obstacle[] obstacles = BuildWalls();
             CrowdGpuRenderer blue = BuildCrowd("Crowd Blue", "Crowd_Blue", new Color(0.2f, 0.55f, 1f), false, 512);
             CrowdGpuRenderer red = BuildCrowd("Crowd Red", "Crowd_Red", new Color(0.95f, 0.22f, 0.3f), true, 256);
             PuffRenderer puffs = BuildPuffs();
@@ -80,6 +84,12 @@ namespace MobControl.EditorTools
             for (int i = 0; i < gates.Length; i++)
             {
                 gateList.GetArrayElementAtIndex(i).objectReferenceValue = gates[i];
+            }
+            SerializedProperty obstacleList = serialized.FindProperty("_obstacles");
+            obstacleList.arraySize = obstacles.Length;
+            for (int i = 0; i < obstacles.Length; i++)
+            {
+                obstacleList.GetArrayElementAtIndex(i).objectReferenceValue = obstacles[i];
             }
             serialized.FindProperty("_hud").objectReferenceValue = hud;
             serialized.FindProperty("_audio").objectReferenceValue = audio;
@@ -216,33 +226,103 @@ namespace MobControl.EditorTools
         /// <summary>Three pads: a choice near the cannon (x2 left, x3 right), a sliding x2 half way up.</summary>
         private static Material s_padBase;
 
+        /// <summary>
+        /// The level's walls, measured on the game's recording: on the right two tan beams with a green pipe between
+        /// them, on the left a beam with a short one across its top and a slanted one toward the shore. Soldiers walk
+        /// around them (Obstacle), the slanted beam being a row of small boxes.
+        /// </summary>
+        private static Obstacle[] BuildWalls()
+        {
+            Shader lit = Shader.Find("Universal Render Pipeline/Simple Lit");
+            Material wood = Material("Beam", lit, BEAM);
+            Material pipe = Material("Pipe", lit, PIPE);
+            Material pipeEnd = Material("PipeEnd", lit, PIPE_END);
+            GameObject root = new GameObject("Walls");
+            List<Obstacle> obstacles = new List<Obstacle>();
+
+            obstacles.Add(Beam(root.transform, wood, new Vector3(2.25f, 0f, 10.1f), 1.05f, 7.4f, 0f));
+            obstacles.Add(Beam(root.transform, wood, new Vector3(4.95f, 0f, 10.3f), 1.1f, 7f, 0f));
+            obstacles.Add(Beam(root.transform, wood, new Vector3(-2.8f, 0f, 10.25f), 1.05f, 7.3f, 0f));
+            obstacles.Add(Beam(root.transform, wood, new Vector3(-3.85f, 0f, 15.1f), 2.9f, 0.9f, 24f));
+            // the slanted beam: one renderer, five boxes under it for the crowd
+            Vector3 from = new Vector3(-6.2f, 0f, 3.8f);
+            Vector3 to = new Vector3(-2.5f, 0f, 6.7f);
+            Vector3 middle = (from + to) * 0.5f;
+            float length = Vector3.Distance(from, to);
+            float angle = -Mathf.Atan2(to.z - from.z, to.x - from.x) * Mathf.Rad2Deg;
+            GameObject slanted = Flat("Beam slanted", PrimitiveType.Cube, wood, middle + new Vector3(0f, 0.25f, 0f), new Vector3(length, 0.5f, 0.9f));
+            slanted.transform.rotation = Quaternion.Euler(0f, angle, 0f);
+            slanted.transform.SetParent(root.transform, true);
+            for (int k = 0; k < 5; k++)
+            {
+                Vector3 at = Vector3.Lerp(from, to, (k + 0.5f) / 5f);
+                GameObject box = new GameObject("Slanted box " + k);
+                box.transform.SetParent(root.transform, true);
+                box.transform.position = at;
+                Obstacle piece = box.AddComponent<Obstacle>();
+                piece.HalfWidth = 0.55f;
+                piece.HalfDepth = 0.55f;
+                obstacles.Add(piece);
+            }
+
+            // the pipe lies along the lane between the two right beams, open at both ends
+            GameObject tube = Flat("Pipe", PrimitiveType.Cylinder, pipe, new Vector3(3.6f, 0.6f, 10.2f), new Vector3(1.2f, 3.7f, 1.2f));
+            tube.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+            tube.transform.SetParent(root.transform, true);
+            for (int end = -1; end <= 1; end += 2)
+            {
+                GameObject ring = Flat("Pipe end", PrimitiveType.Cylinder, pipeEnd, new Vector3(3.6f, 0.6f, 10.2f + end * 3.72f), new Vector3(0.95f, 0.02f, 0.95f));
+                ring.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+                ring.transform.SetParent(root.transform, true);
+            }
+            Obstacle tubeBox = tube.AddComponent<Obstacle>();
+            tubeBox.HalfWidth = 0.6f;
+            tubeBox.HalfDepth = 3.7f;
+            obstacles.Add(tubeBox);
+            SetStatic(root);
+            return (obstacles.ToArray());
+        }
+
+        private static Obstacle Beam(Transform parent, Material wood, Vector3 at, float width, float depth, float turn)
+        {
+            GameObject beam = Flat("Beam", PrimitiveType.Cube, wood, at + new Vector3(0f, 0.25f, 0f), new Vector3(width, 0.5f, depth));
+            beam.transform.rotation = Quaternion.Euler(0f, turn, 0f);
+            beam.transform.SetParent(parent, true);
+            Obstacle obstacle = beam.AddComponent<Obstacle>();
+            obstacle.HalfWidth = width * 0.5f;
+            obstacle.HalfDepth = depth * 0.5f;
+            return (obstacle);
+        }
+
         private static Gate[] BuildGates()
         {
             Shader lit = Shader.Find("Universal Render Pipeline/Simple Lit");
             Material top = Material("PadTop", lit, PAD_TOP);
             Material rim = Material("PadRim", lit, PAD_RIM);
             s_padBase = Material("PadBase", lit, PAD_BASE);
+            // the game's beach level: x3 then x2 stacked on the left of the cannon, x10 at the top right past the beams
             Gate[] gates = new Gate[3];
-            gates[0] = Pad("Gate x2", new Vector3(-2.35f, 0f, 6f), 2, 0f, top, rim);
-            gates[1] = Pad("Gate x3", new Vector3(2.35f, 0f, 6f), 3, 0f, top, rim);
-            gates[2] = Pad("Gate x2 sliding", new Vector3(0f, 0f, 12.5f), 2, 2.9f, top, rim);
+            gates[0] = Pad("Gate x3", new Vector3(-1.25f, 0f, 4.6f), 3, 1.8f, top, rim);
+            gates[1] = Pad("Gate x2", new Vector3(-1.25f, 0f, 6.9f), 2, 1.8f, top, rim);
+            gates[2] = Pad("Gate x10", new Vector3(3.5f, 0f, 15.8f), 10, 1.5f, top, rim);
             return (gates);
         }
 
-        private static Gate Pad(string name, Vector3 at, int multiply, float amplitude, Material top, Material rim)
+        private static Gate Pad(string name, Vector3 at, int multiply, float halfWidth, Material top, Material rim)
         {
             GameObject root = new GameObject(name);
             root.transform.position = at;
-            GameObject under = Flat("Base", PrimitiveType.Cube, s_padBase, at + new Vector3(0f, 0.05f, 0f), new Vector3(2.95f, 0.1f, 1.75f));
+            float width = halfWidth * 2f;
+            GameObject under = Flat("Base", PrimitiveType.Cube, s_padBase, at + new Vector3(0f, 0.05f, 0f), new Vector3(width + 0.3f, 0.1f, 1.5f));
             under.transform.SetParent(root.transform, true);
-            GameObject frame = Flat("Rim", PrimitiveType.Cube, rim, at + new Vector3(0f, 0.12f, 0f), new Vector3(2.8f, 0.14f, 1.6f));
+            GameObject frame = Flat("Rim", PrimitiveType.Cube, rim, at + new Vector3(0f, 0.12f, 0f), new Vector3(width + 0.1f, 0.14f, 1.3f));
             frame.transform.SetParent(root.transform, true);
-            GameObject face = Flat("Top", PrimitiveType.Cube, top, at + new Vector3(0f, 0.21f, 0f), new Vector3(2.55f, 0.1f, 1.36f));
+            GameObject face = Flat("Top", PrimitiveType.Cube, top, at + new Vector3(0f, 0.21f, 0f), new Vector3(width - 0.2f, 0.1f, 1.05f));
             face.transform.SetParent(root.transform, true);
             Gate gate = root.AddComponent<Gate>();
             gate.Multiply = multiply;
-            gate.HalfWidth = 1.3f;
-            gate.MoveAmplitude = amplitude;
+            gate.HalfWidth = halfWidth;
+            gate.MoveAmplitude = 0f;
             gate.MoveSpeed = 0.2f;
             SerializedObject serialized = new SerializedObject(gate);
             serialized.FindProperty("_top").objectReferenceValue = face.GetComponent<Renderer>();

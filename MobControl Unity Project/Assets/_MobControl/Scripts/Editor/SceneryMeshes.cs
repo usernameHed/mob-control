@@ -16,9 +16,32 @@ namespace MobControl.EditorTools
         public static float Shore(float z, float sign)
         {
             float phase = sign > 0f ? 2.3f : 0.4f;
-            // a narrow strip of water beside the lane up to the gates, then a wide sandy field around the tower
-            float grow = Mathf.Clamp(z + 6f, 0f, 24f) * 0.05f + Mathf.Clamp(z - 18f, 0f, 22f) * 0.22f;
-            return (4.9f + grow + 0.3f * Mathf.Sin(z * 0.31f + phase) + 0.15f * Mathf.Sin(z * 0.87f + phase * 2f));
+            // measured on the game's recording: wide at the bottom, pinched beside the beams, wide around the
+            // tower, water again in the top corners
+            float width = Table(z, SHORE_Z, SHORE_W);
+            return (width + 0.25f * Mathf.Sin(z * 0.31f + phase) + 0.12f * Mathf.Sin(z * 0.87f + phase * 2f));
+        }
+
+        private static readonly float[] SHORE_Z = { -20f, -6f, 0f, 4f, 9f, 13f, 17f, 22f, 26f, 30f, 36f, 70f };
+        private static readonly float[] SHORE_W = { 7.2f, 6.5f, 6.1f, 5.7f, 5.45f, 5.7f, 6.6f, 7.2f, 7.0f, 6.4f, 6.0f, 6.0f };
+
+        private static float Table(float z, float[] zs, float[] ws)
+        {
+            if (z <= zs[0])
+            {
+                return (ws[0]);
+            }
+            for (int i = 1; i < zs.Length; i++)
+            {
+                if (z <= zs[i])
+                {
+                    float t = (z - zs[i - 1]) / (zs[i] - zs[i - 1]);
+                    // smooth between the points
+                    t = t * t * (3f - 2f * t);
+                    return (Mathf.Lerp(ws[i - 1], ws[i], t));
+                }
+            }
+            return (ws[ws.Length - 1]);
         }
 
         /// <summary>The beach: rows of two shore points from zFrom to zTo, textured in world metres (one tile per 10 m).</summary>

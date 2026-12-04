@@ -19,6 +19,11 @@ about 300 lines, move the oldest entries word for word to `SESSION_HISTORY.md` (
 - **Scenery like the game (2026-12-04, 76f8688)**: `SceneryBuilder` + `SceneryMeshes` + `TextureFactory` + `Overlay.shader`:
   textured sand and water, wavy shore with foam, palms, rocks, pots, pebbles, soft shadows, ~15 draw calls
   (`Docs/Images/playable_look_v2.png`, iPhone 13 size). Ugo's order: look first, then gameplay and performance.
+- **The game's own level (2026-12-04)**: measured on Ugo's recording of the real game (camera mapping of a frame):
+  x3 and x2 stacked left of the cannon, x10 top right, two tan beams + green pipe on the right, L-shaped beams on the
+  left, tower line z 18, far track line z 27, shore pinched beside the beams, rocks/pots top-left. Beams and pipe are
+  `Obstacle`s the crowd slides around (`CrowdSim.SetObstacles`). Tower 3000 HP for now (x3·x2·x10 = x60).
+  `Docs/Images/playable_look_v3.png`. Original recording: dashboard upload up_3i1p681a0v17013x2e563l4c626e21.
 
 ---
 

@@ -45,7 +45,7 @@ namespace MobControl.Gameplay
         private Vector2 _canvasSize;
         private Canvas _canvasComponent;
         private bool _placed;
-        private int _firstFrame = -1;
+        private int _ticks;
 
         public bool EndCardShown { get { return (_endShown); } }
 
@@ -136,12 +136,8 @@ namespace MobControl.Gameplay
             {
                 // the canvas scaler sets its scale on its first update: until then (or 20 frames at most, when the
                 // screen happens to match the reference size) a projected position would be off
-                if (_firstFrame < 0)
-                {
-                    _firstFrame = Time.frameCount;
-                }
-                int frames = Time.frameCount - _firstFrame;
-                _placed = _canvasSize.x > 0f && frames >= 3 && (Mathf.Abs(_canvasComponent.scaleFactor - 1f) > 0.001f || frames > 20);
+                _ticks++;
+                _placed = _canvasSize.x > 0f && _ticks >= 3 && (Mathf.Abs(_canvasComponent.scaleFactor - 1f) > 0.001f || _ticks > 20);
                 if (!_placed)
                 {
                     return;

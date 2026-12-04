@@ -38,6 +38,13 @@ namespace MobControl.Crowd
         // a soldier is only multiplied once it is on the lane, not while still popping out of the cannon
         public float GateMinZ = 1f;
 
+        // the level's boxes (beams, pipe): soldiers slide around them
+        private float[] _obstacleMinX = new float[0];
+        private float[] _obstacleMaxX = new float[0];
+        private float[] _obstacleMinZ = new float[0];
+        private float[] _obstacleMaxZ = new float[0];
+        private int _obstacleCount;
+
         private readonly CrowdGrid _grid;
         private readonly float[] _pushX;
         private readonly float[] _pushZ;
@@ -54,6 +61,23 @@ namespace MobControl.Crowd
             _pushX = new float[state.Capacity];
             _pushZ = new float[state.Capacity];
             _previousZ = new float[state.Capacity];
+        }
+
+        /// <summary>The level's boxes, as minX, maxX, minZ, maxZ for each (four values per box).</summary>
+        public void SetObstacles(float[] boxes)
+        {
+            _obstacleCount = boxes.Length / 4;
+            _obstacleMinX = new float[_obstacleCount];
+            _obstacleMaxX = new float[_obstacleCount];
+            _obstacleMinZ = new float[_obstacleCount];
+            _obstacleMaxZ = new float[_obstacleCount];
+            for (int i = 0; i < _obstacleCount; i++)
+            {
+                _obstacleMinX[i] = boxes[i * 4];
+                _obstacleMaxX[i] = boxes[i * 4 + 1];
+                _obstacleMinZ[i] = boxes[i * 4 + 2];
+                _obstacleMaxZ[i] = boxes[i * 4 + 3];
+            }
         }
 
         /// <summary>A soldier put on the lane by the game (the cannon, a wave): the slot, or -1 when full.</summary>
@@ -124,7 +148,43 @@ namespace MobControl.Crowd
                 {
                     s.X[i] = -limit;
                 }
+                if (_obstacleCount > 0)
+                {
+                    LeaveObstacles(i);
+                }
             }
+        }
+
+        /// <summary>A soldier inside a box is moved out through its nearest face: it slides along the wall.</summary>
+        private void LeaveObstacles(int i)
+        {
+            CrowdState s = State;
+            float r = RadiusOf(i);
+            float x = s.X[i];
+            float z = s.Z[i];
+            for (int o = 0; o < _obstacleCount; o++)
+            {
+                float left = x - (_obstacleMinX[o] - r);
+                float right = (_obstacleMaxX[o] + r) - x;
+                float back = z - (_obstacleMinZ[o] - r);
+                float front = (_obstacleMaxZ[o] + r) - z;
+                if (left <= 0f || right <= 0f || back <= 0f || front <= 0f)
+                {
+                    continue;
+                }
+                // the smallest overlap is the way out
+                float smallest = left;
+                int way = 0;
+                if (right < smallest) { smallest = right; way = 1; }
+                if (back < smallest) { smallest = back; way = 2; }
+                if (front < smallest) { smallest = front; way = 3; }
+                if (way == 0) { x -= left; }
+                else if (way == 1) { x += right; }
+                else if (way == 2) { z -= back; if (s.VZ[i] > 0f) { s.VZ[i] *= 0.3f; } }
+                else { z += front; if (s.VZ[i] < 0f) { s.VZ[i] *= 0.3f; } }
+            }
+            s.X[i] = x;
+            s.Z[i] = z;
         }
 
         /// <summary>Same team: pushed apart (Jacobi: everyone reads the old positions, the pushes apply after).
