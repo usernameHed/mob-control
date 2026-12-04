@@ -25,7 +25,7 @@ namespace MobControl.EditorTools
         {
             EditorSettings.asyncShaderCompilation = false;
             Camera camera = Camera.main;
-            RenderTexture target = new RenderTexture(540, 960, 24);
+            RenderTexture target = new RenderTexture(540, 1170, 24);
             camera.targetTexture = target;
             camera.Render();
             camera.Render();
