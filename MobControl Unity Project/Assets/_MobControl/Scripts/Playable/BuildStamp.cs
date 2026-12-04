@@ -16,7 +16,7 @@ namespace MobControl.Playable
             {
                 if (s_text == null)
                 {
-                    s_text = "v" + Application.version + " · " + BuildTime();
+                    s_text = "v" + Application.version + " - " + BuildTime();
                 }
                 return (s_text);
             }

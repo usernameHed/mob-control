@@ -1,0 +1,489 @@
+using MobControl.Crowd;
+using MobControl.Playable;
+using MobControl.Rendering;
+using UnityEngine;
+
+namespace MobControl.Gameplay
+{
+    /// <summary>
+    /// The playable, start to end card: holds the crowd, runs the cannon, the waves, the gates, the tower, draws the
+    /// soldiers and the bursts, and decides win and loss. One level, about thirty seconds, never paused for a tutorial:
+    /// the hand shows over a game that is already running, with red soldiers already on their way down.
+    /// Every number a UA team may want to tune is a Playground field.
+    /// </summary>
+    [LunaPlaygroundSection("Gameplay", 1)]
+    public sealed class Game : MonoBehaviour
+    {
+        [LunaPlaygroundField("Shots per second", 1, "Gameplay")]
+        [SerializeField] private float _fireRate = 18f;
+        [LunaPlaygroundField("Blue speed (m/s)", 2, "Gameplay")]
+        [SerializeField] private float _blueSpeed = 3.8f;
+        [LunaPlaygroundField("Red speed (m/s)", 3, "Gameplay")]
+        [SerializeField] private float _redSpeed = 2.2f;
+        [LunaPlaygroundField("Tower hit points", 4, "Gameplay")]
+        [SerializeField] private int _towerHp = 900;
+        [LunaPlaygroundField("Red soldiers per wave", 5, "Gameplay")]
+        [SerializeField] private int _waveSize = 22;
+        [LunaPlaygroundField("Seconds between waves", 6, "Gameplay")]
+        [SerializeField] private float _waveInterval = 2.4f;
+        [LunaPlaygroundField("Red soldiers already running at start", 7, "Gameplay")]
+        [SerializeField] private int _introRed = 14;
+        [LunaPlaygroundField("Red giant at (s), 0 = none", 8, "Gameplay")]
+        [SerializeField] private float _redGiantAt = 14f;
+        [LunaPlaygroundField("Giant hit points", 9, "Gameplay")]
+        [SerializeField] private int _giantHp = 18;
+        [LunaPlaygroundField("Champion charge (s of fire)", 10, "Gameplay")]
+        [SerializeField] private float _championCharge = 3.5f;
+        [LunaPlaygroundField("Enemies through before defeat", 11, "Gameplay")]
+        [SerializeField] private int _enemiesToLose = 6;
+        [LunaPlaygroundField("Force the ending at (s)", 12, "Gameplay")]
+        [SerializeField] private float _autoEndAt = 40f;
+        [LunaPlaygroundField("Soldier size", 13, "Gameplay")]
+        [SerializeField] private float _soldierSize = 0.55f;
+        [LunaPlaygroundField("Show FPS (development)", 14, "Gameplay")]
+        [SerializeField] private bool _showFps = true;
+
+        [LunaPlaygroundField("Blue team colour", 1, "Look")]
+        [SerializeField] private Color _blueColor = new Color(0.2f, 0.55f, 1f);
+        [LunaPlaygroundField("Red team colour", 2, "Look")]
+        [SerializeField] private Color _redColor = new Color(0.95f, 0.22f, 0.3f);
+        [LunaPlaygroundField("End card title (win)", 3, "Look")]
+        [SerializeField] private string _winTitle = "VICTORY!";
+        [LunaPlaygroundField("End card title (fail)", 4, "Look")]
+        [SerializeField] private string _failTitle = "SO CLOSE!";
+
+        [SerializeField] private Camera _camera = null;
+        [SerializeField] private CrowdGpuRenderer _blue = null;
+        [SerializeField] private CrowdGpuRenderer _red = null;
+        [SerializeField] private PuffRenderer _puffs = null;
+        [SerializeField] private Cannon _cannon = null;
+        [SerializeField] private Tower _tower = null;
+        [SerializeField] private Gate[] _gates = new Gate[0];
+        [SerializeField] private Hud _hud = null;
+        [SerializeField] private GameAudio _audio = null;
+        [SerializeField] private FpsCounter _fps = null;
+
+        private const float LANE_HALF_WIDTH = 4.8f;
+        private const float TOWER_Z = 20f;
+        private const float GIANT_SIZE = 2.3f;
+        private const float STRIDE = 0.42f;
+        private int _shots;
+        private const float POP_TIME = 0.18f;
+
+        private enum Phase { Playing, Finishing, Ended }
+
+        private CrowdState _state;
+        private CrowdSim _sim;
+        private Phase _phase = Phase.Playing;
+        private float _time;
+        private float _shotTimer;
+        private float _waveTimer;
+        private float _charge;
+        private bool _charged;
+        private float _chargedSince;
+        private bool _giantSent;
+        private int _enemiesThrough;
+        private bool _won;
+        private float _finishTimer;
+        private float _shake;
+        private Vector3 _cameraBase;
+        private int _redKillCursor;
+        private float _blockTapUntil;
+
+        private void Start()
+        {
+            LunaBridge.Init();
+            LunaBridge.Paused += OnPaused;
+            LunaBridge.Resumed += OnResumed;
+
+            int capacity = _blue.Capacity + _red.Capacity;
+            _state = new CrowdState(capacity);
+            GateDef[] defs = new GateDef[_gates.Length];
+            for (int i = 0; i < _gates.Length; i++)
+            {
+                _gates[i].Init(i);
+                defs[i] = _gates[i].Def;
+            }
+            _sim = new CrowdSim(_state, defs, LANE_HALF_WIDTH, -2f, TOWER_Z + 2f);
+            _sim.BlueSpeed = _blueSpeed;
+            _sim.RedSpeed = _redSpeed;
+            _sim.SoldierScale = _soldierSize;
+            _sim.TowerZ = TOWER_Z;
+            _sim.CannonZ = 0.2f;
+            _sim.Died = OnDied;
+            _sim.GatePassed = OnGatePassed;
+            _sim.TowerHit = OnTowerHit;
+            _sim.CannonReached = OnCannonReached;
+
+            _blue.SetColor(_blueColor);
+            _red.SetColor(_redColor);
+            _cannon.LaneHalfWidth = LANE_HALF_WIDTH - 0.8f;
+            _tower.Init(_towerHp);
+            _hud.Init(_towerHp, _showFps);
+            _hud.SetGateLabels(_gates);
+            _cameraBase = _camera.transform.position;
+            _waveTimer = 3.5f;
+
+            // the hook: enemies already on their way, so holding the screen is urgent from the first second
+            Clump(0f, 9.5f, _introRed, 0f);
+            LunaBridge.TutorialStarted();
+        }
+
+        private void OnDestroy()
+        {
+            LunaBridge.Paused -= OnPaused;
+            LunaBridge.Resumed -= OnResumed;
+        }
+
+        private void OnPaused()
+        {
+            Time.timeScale = 0f;
+            _audio.SetPaused(true);
+        }
+
+        private void OnResumed()
+        {
+            Time.timeScale = 1f;
+            _audio.SetPaused(false);
+        }
+
+        private void Update()
+        {
+            Tick(Time.deltaTime);
+        }
+
+        /// <summary>One frame of the game; Update calls it, and so can a test with a fixed step.</summary>
+        public void Tick(float dt)
+        {
+            // a long frame (a tab switch) must not jump the simulation
+            if (dt > 0.05f)
+            {
+                dt = 0.05f;
+            }
+            _time += dt;
+
+            if (_phase == Phase.Ended)
+            {
+                if (Input.GetMouseButtonDown(0) && Time.unscaledTime >= _blockTapUntil)
+                {
+                    LunaBridge.OpenStore();
+                }
+                Draw();
+                _hud.Tick(dt, _gates, _tower, _cannon.transform.position, _charge / _championCharge, false);
+                return;
+            }
+
+            if (_phase == Phase.Playing)
+            {
+                Play(dt);
+            }
+            else
+            {
+                Finish(dt);
+            }
+
+            // two half steps when the frame is long: packed soldiers stay packed
+            if (dt > 0.025f)
+            {
+                _sim.Step(dt * 0.5f, _time);
+                _sim.Step(dt * 0.5f, _time);
+            }
+            else
+            {
+                _sim.Step(dt, _time);
+            }
+
+            for (int i = 0; i < _gates.Length; i++)
+            {
+                _gates[i].Tick(dt);
+            }
+            _cannon.Tick(dt);
+            _tower.Tick(dt);
+            Draw();
+            _hud.Tick(dt, _gates, _tower, _cannon.transform.position, _charge / _championCharge, _charged);
+            _hud.SetTowerHp(_tower.Hp);
+            if (_fps != null)
+            {
+                _fps.Soldiers = _state.BlueAlive + _state.RedAlive;
+            }
+        }
+
+        private void LateUpdate()
+        {
+            if (_shake > 0f)
+            {
+                _shake = Mathf.Max(0f, _shake - Time.deltaTime * 3f);
+                float s = _shake * _shake * 0.35f;
+                _camera.transform.position = _cameraBase + new Vector3(Mathf.Sin(Time.time * 47f) * s, Mathf.Sin(Time.time * 39f) * s, 0f);
+            }
+        }
+
+        private void Play(float dt)
+        {
+            bool held = _cannon.UpdateInput();
+            _sim.CannonX = _cannon.X;
+            if (_cannon.TouchedOnce)
+            {
+                _hud.HideTutorial();
+            }
+
+            if (held)
+            {
+                _shotTimer += dt;
+                float interval = 1f / _fireRate;
+                while (_shotTimer >= interval)
+                {
+                    _shotTimer -= interval;
+                    Shoot(CrowdState.SOLDIER);
+                }
+                if (!_charged)
+                {
+                    _charge += dt;
+                    if (_charge >= _championCharge)
+                    {
+                        _charge = _championCharge;
+                        _charged = true;
+                        _chargedSince = _time;
+                    }
+                }
+                else if (_time - _chargedSince > 2.5f)
+                {
+                    // a player who never lets go still gets the champion
+                    SendChampion();
+                }
+            }
+            else
+            {
+                _shotTimer = 1f / _fireRate;
+                if (_charged)
+                {
+                    SendChampion();
+                }
+            }
+            _cannon.Charged = _charged;
+
+            _waveTimer -= dt;
+            if (_waveTimer <= 0f)
+            {
+                _waveTimer = _waveInterval;
+                SpawnWave(_waveSize);
+            }
+            if (!_giantSent && _redGiantAt > 0f && _time >= _redGiantAt)
+            {
+                _giantSent = true;
+                _sim.Spawn(CrowdState.RED, CrowdState.GIANT, (Random.value - 0.5f) * 3f, TOWER_Z - 1.5f, -_redSpeed * 0.8f, _giantHp, GIANT_SIZE, _time);
+                _audio.Smash();
+                _shake = 0.5f;
+            }
+            if (_autoEndAt > 0f && _time >= _autoEndAt)
+            {
+                // the ad must end on its climax even for a player who barely played
+                Win();
+            }
+        }
+
+        private void Shoot(byte kind)
+        {
+            // two or three abreast, as the game's stream
+            // three abreast in turn, as the game's tight stream
+            _shots++;
+            float x = _cannon.X + (_shots % 3 - 1) * 0.3f + (Random.value - 0.5f) * 0.1f;
+            // shot out faster than they run, then they settle to the run speed
+            float hp = kind == CrowdState.GIANT ? _giantHp : 1f;
+            float size = kind == CrowdState.GIANT ? GIANT_SIZE : 1f;
+            int i = _sim.Spawn(CrowdState.BLUE, kind, x, Cannon.MUZZLE_Z, _blueSpeed * 1.8f, hp, size, _time);
+            if (i < 0)
+            {
+                return;
+            }
+            _cannon.Kick();
+            _audio.Shot();
+        }
+
+        private void SendChampion()
+        {
+            _charged = false;
+            _charge = 0f;
+            Shoot(CrowdState.GIANT);
+            _puffs.Burst(_cannon.X, Cannon.MUZZLE_Z + 0.5f, PuffRenderer.SHOT, _time);
+            _audio.Champion();
+            _shake = 0.6f;
+        }
+
+        private void SpawnWave(int count)
+        {
+            // dropped on the player's side of the lane: they fall onto the stream, as the game's red blobs do
+            float centre = Mathf.Clamp(_cannon.X * 0.7f + (Random.value - 0.5f) * 3f, -3.2f, 3.2f);
+            Clump(centre, TOWER_Z - 1.6f, count, _time);
+        }
+
+        /// <summary>A tight round group of enemies (a sunflower pattern: even, no holes), as the game's red blobs.</summary>
+        private void Clump(float centreX, float centreZ, int count, float now)
+        {
+            float spacing = _sim.Radius * 2f * 0.95f;
+            for (int k = 0; k < count; k++)
+            {
+                float r = spacing * 0.6f * Mathf.Sqrt(k + 0.5f);
+                float a = k * 2.39996f;
+                _sim.Spawn(CrowdState.RED, CrowdState.SOLDIER, centreX + Mathf.Cos(a) * r, centreZ + Mathf.Sin(a) * r, -_redSpeed, 1f, 1f, now);
+            }
+        }
+
+        private void OnDied(float x, float z, byte team, byte kind)
+        {
+            _puffs.Burst(x, z, PuffRenderer.CANCEL, _time);
+            _audio.Pop();
+            if (kind == CrowdState.GIANT)
+            {
+                _shake = Mathf.Max(_shake, 0.4f);
+            }
+        }
+
+        private void OnGatePassed(int gate, float x, float z, int clones)
+        {
+            _gates[gate].Passed();
+            _audio.Gate();
+        }
+
+        private void OnTowerHit(float x, float z, int amount)
+        {
+            if (_phase != Phase.Playing)
+            {
+                return;
+            }
+            _puffs.Burst(x, z - 0.6f, PuffRenderer.TOWER, _time);
+            _audio.Pop();
+            if (_tower.Hit(amount))
+            {
+                Win();
+            }
+        }
+
+        private void OnCannonReached(float x, float z, int amount)
+        {
+            if (_phase != Phase.Playing)
+            {
+                return;
+            }
+            _puffs.Burst(x, z + 0.5f, PuffRenderer.CANCEL, _time);
+            _cannon.Shake();
+            _audio.Smash();
+            _shake = 0.5f;
+            _enemiesThrough += amount;
+            if (_enemiesThrough >= _enemiesToLose)
+            {
+                Lose();
+            }
+        }
+
+        private void Win()
+        {
+            if (_phase != Phase.Playing)
+            {
+                return;
+            }
+            _phase = Phase.Finishing;
+            _won = true;
+            _finishTimer = 0f;
+            _shake = 1f;
+            _tower.Hit(_tower.Hp + 1);
+            _audio.Win();
+            _hud.ShowBanner(_winTitle, new Color(1f, 0.85f, 0.2f));
+            LunaBridge.LevelWon();
+        }
+
+        private void Lose()
+        {
+            if (_phase != Phase.Playing)
+            {
+                return;
+            }
+            _phase = Phase.Finishing;
+            _won = false;
+            _finishTimer = 0f;
+            _hud.ShowBanner("BATTLE FAILED", new Color(1f, 0.3f, 0.3f));
+            LunaBridge.LevelFailed();
+        }
+
+        /// <summary>The seconds between the last hit and the end card: confetti and the tower going down, or the
+        /// enemies pouring past the cannon.</summary>
+        private void Finish(float dt)
+        {
+            _cannon.UpdateInput();
+            _cannon.Charged = false;
+            _finishTimer += dt;
+            if (_won)
+            {
+                // the red army gives up, a few at a time, with a burst each
+                for (int n = 0; n < 6; n++)
+                {
+                    if (_state.RedAlive == 0)
+                    {
+                        break;
+                    }
+                    _redKillCursor = (_redKillCursor + 1) % _state.Count;
+                    if (_state.Team[_redKillCursor] == CrowdState.RED)
+                    {
+                        _puffs.Burst(_state.X[_redKillCursor], _state.Z[_redKillCursor], PuffRenderer.CANCEL, _time);
+                        _state.Kill(_redKillCursor);
+                    }
+                }
+                if (_finishTimer < 1.2f && Random.value < 0.5f)
+                {
+                    _puffs.Burst((Random.value - 0.5f) * 6f, TOWER_Z - 2f + Random.value * 3f, PuffRenderer.CONFETTI, _time);
+                }
+            }
+            float wait = _won ? 1.8f : 1.4f;
+            if (_finishTimer >= wait)
+            {
+                End();
+            }
+        }
+
+        private void End()
+        {
+            _phase = Phase.Ended;
+            // a finger still held from the game must not open the store by itself
+            _blockTapUntil = Time.unscaledTime + 0.6f;
+            _hud.ShowEndCard(_won ? _winTitle : _failTitle);
+            LunaBridge.EndCardShown();
+            LunaBridge.GameEnded();
+        }
+
+        private void Draw()
+        {
+            CrowdState s = _state;
+            int count = s.Count;
+            float now = _time;
+            _puffs.Now = now;
+            _blue.Clear();
+            _red.Clear();
+            for (int i = 0; i < count; i++)
+            {
+                byte team = s.Team[i];
+                if (team == CrowdState.NONE)
+                {
+                    continue;
+                }
+                // pops from nothing to its size in a few frames
+                float age = now - s.Spawn[i];
+                float pop = age >= POP_TIME ? 1f : age / POP_TIME;
+                pop = 1f - (1f - pop) * (1f - pop);
+                float scale = s.Size[i] * _soldierSize * pop;
+                float stride = s.Kind[i] == CrowdState.GIANT ? STRIDE * 1.9f : STRIDE;
+                float cycle = now / stride + s.Phase[i];
+                cycle -= (int)cycle;
+                if (team == CrowdState.BLUE)
+                {
+                    _blue.Add(s.X[i], s.Z[i], scale, cycle);
+                }
+                else
+                {
+                    _red.Add(s.X[i], s.Z[i], scale, cycle);
+                }
+            }
+            _blue.Flush();
+            _red.Flush();
+        }
+    }
+}

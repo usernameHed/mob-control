@@ -1,14 +1,13 @@
-using MobControl.Playable;
 using UnityEngine;
 using UnityEngine.UI;
 
-namespace MobControl.Spike
+namespace MobControl.Playable
 {
     /// <summary>
     /// Frame rate, worst frame and soldier count on screen, with no garbage: every string it can show is made once at
     /// start ("0 FPS" to "240 FPS", "worst 0 ms" to "worst 999 ms"), and a label is only given a new string when its value
     /// changes. Concatenating numbers into a string each refresh would make garbage for the browser's collector, whose
-    /// pauses show up as the very stutters this counter is there to catch. Test only.
+    /// pauses show up as the very stutters this counter is there to catch. Development only (a Playground switch).
     /// </summary>
     public sealed class FpsCounter : MonoBehaviour
     {
@@ -19,7 +18,9 @@ namespace MobControl.Spike
         [SerializeField] private Text _fpsLabel = null;
         [SerializeField] private Text _worstLabel = null;
         [SerializeField] private Text _infoLabel = null;
-        [SerializeField] private CrowdSpike _crowd = null;
+
+        // set by the game each frame; shown at the next refresh if it changed
+        public int Soldiers;
 
         private static string[] s_fpsTexts;
         private static string[] s_worstTexts;
@@ -29,7 +30,7 @@ namespace MobControl.Spike
         private float _worst;
         private int _shownFps = -1;
         private int _shownWorst = -1;
-        private int _shownTotal = -1;
+        private int _shownSoldiers = -1;
 
         private void Awake()
         {
@@ -70,11 +71,11 @@ namespace MobControl.Spike
                 _worstLabel.text = s_worstTexts[worstMs];
                 _shownWorst = worstMs;
             }
-            // Changes only when the Playground changes the counts: one string then, none after.
-            if (_crowd.Total != _shownTotal)
+            // twice a second at most, and only when it changed: a few small strings a second, not one a frame
+            if (Soldiers != _shownSoldiers)
             {
-                _shownTotal = _crowd.Total;
-                _infoLabel.text = _shownTotal + " soldiers\n" + BuildStamp.Text;
+                _shownSoldiers = Soldiers;
+                _infoLabel.text = Soldiers + " soldiers - " + Screen.width + " x " + Screen.height + "\n" + BuildStamp.Text;
             }
             _frames = 0;
             _elapsed = 0f;

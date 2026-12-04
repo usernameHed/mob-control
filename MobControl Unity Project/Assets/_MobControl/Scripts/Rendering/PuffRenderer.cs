@@ -1,0 +1,115 @@
+using UnityEngine;
+
+namespace MobControl.Rendering
+{
+    /// <summary>
+    /// The game's bursts (MobControl/Puff shader): 64 slots of 7 quads built once; starting a burst writes one float4
+    /// (x, z, time, kind) into the next slot, and each frame sends the time. The shader animates and fades them: no
+    /// particle system, no per-particle work in JavaScript.
+    /// </summary>
+    public sealed class PuffRenderer : MonoBehaviour
+    {
+        public const int SLOTS = 64;
+        public const int CANCEL = 0;
+        public const int TOWER = 1;
+        public const int CONFETTI = 2;
+        public const int SHOT = 3;
+        private const int QUADS = 7;
+
+        [SerializeField] private Material _material = null;
+
+        private Material _instance;
+        private Vector4[] _puffs;
+        private int _next;
+        private int _puffsId;
+        private int _nowId;
+        private bool _dirty;
+        private MeshRenderer _renderer;
+
+        // the game's clock (its own, paused with it), set by the game each frame
+        public float Now;
+
+        private void Awake()
+        {
+            _puffsId = Shader.PropertyToID("_Puffs");
+            _nowId = Shader.PropertyToID("_Now");
+            _puffs = new Vector4[SLOTS];
+            for (int i = 0; i < SLOTS; i++)
+            {
+                // kind -1: an empty slot, the shader draws nothing
+                _puffs[i] = new Vector4(0f, 0f, -100f, -1f);
+            }
+            _instance = new Material(_material);
+            _instance.SetVectorArray(_puffsId, _puffs);
+
+            GameObject child = new GameObject("Puffs");
+            child.transform.SetParent(transform, false);
+            child.AddComponent<MeshFilter>().sharedMesh = BuildMesh();
+            _renderer = child.AddComponent<MeshRenderer>();
+            _renderer.sharedMaterial = _instance;
+            _renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            _renderer.receiveShadows = false;
+        }
+
+        private static Mesh BuildMesh()
+        {
+            int quads = SLOTS * QUADS;
+            Vector3[] vertices = new Vector3[quads * 4];
+            Vector2[] corners = new Vector2[quads * 4];
+            Vector2[] which = new Vector2[quads * 4];
+            int[] triangles = new int[quads * 6];
+            for (int q = 0; q < quads; q++)
+            {
+                int slot = q / QUADS;
+                int petal = q % QUADS;
+                int v = q * 4;
+                corners[v] = new Vector2(-1f, -1f);
+                corners[v + 1] = new Vector2(1f, -1f);
+                corners[v + 2] = new Vector2(1f, 1f);
+                corners[v + 3] = new Vector2(-1f, 1f);
+                for (int k = 0; k < 4; k++)
+                {
+                    which[v + k] = new Vector2(slot, petal);
+                    vertices[v + k] = Vector3.zero;
+                }
+                int t = q * 6;
+                triangles[t] = v;
+                triangles[t + 1] = v + 2;
+                triangles[t + 2] = v + 1;
+                triangles[t + 3] = v;
+                triangles[t + 4] = v + 3;
+                triangles[t + 5] = v + 2;
+            }
+            Mesh mesh = new Mesh();
+            mesh.name = "Puffs";
+            mesh.vertices = vertices;
+            mesh.uv = corners;
+            mesh.uv2 = which;
+            mesh.triangles = triangles;
+            mesh.bounds = new Bounds(new Vector3(0f, 2f, 20f), new Vector3(40f, 12f, 60f));
+            return (mesh);
+        }
+
+        public void Burst(float x, float z, int kind, float now)
+        {
+            Vector4[] puffs = _puffs;
+            int i = _next;
+            puffs[i].x = x;
+            puffs[i].y = z;
+            puffs[i].z = now;
+            puffs[i].w = kind;
+            _next = (i + 1) % SLOTS;
+            _dirty = true;
+        }
+
+        private void LateUpdate()
+        {
+            _instance.SetFloat(_nowId, Now);
+            if (_dirty)
+            {
+                _instance.SetVectorArray(_puffsId, _puffs);
+                _dirty = false;
+            }
+        }
+    }
+}

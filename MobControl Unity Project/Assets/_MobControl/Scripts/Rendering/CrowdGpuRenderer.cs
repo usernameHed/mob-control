@@ -3,18 +3,18 @@ using UnityEngine;
 namespace MobControl.Rendering
 {
     /// <summary>
-    /// Draws a team of soldiers with the MobControl/Crowd shader: the soldiers' geometry is built once, in batches of
-    /// 128, and never touched again. Each frame only one Vector4 per soldier goes to the GPU (x, z, run phase, size),
-    /// so the JavaScript cost is a few hundred small writes instead of rewriting every vertex.
-    /// Same use as CrowdRenderer: Clear, Add per unit, Flush.
+    /// Draws a team of soldiers with the MobControl/Crowd shader. The soldiers' geometry (shadow disc included) is built
+    /// once, in batches of 128, and never touched again; each frame the CPU writes one float4 per soldier (x, z, run
+    /// phase, size) into arrays that already exist, so a frame makes no garbage, and hands each batch its array.
+    /// Use: Clear, Add per soldier, Flush.
     /// </summary>
     public sealed class CrowdGpuRenderer : MonoBehaviour
     {
         // Must match the _Units array size in Crowd.shader.
-        private const int BATCH = 128;
+        public const int BATCH = 128;
         private const float TWO_PI = 6.2831853f;
 
-        [SerializeField] private Mesh _soldier = null;
+        [SerializeField] private SoldierMeshData _soldier = null;
         [SerializeField] private Material _material = null;
         [SerializeField] private bool _facingCamera = false;
         [SerializeField] private int _capacity = 512;
@@ -25,11 +25,22 @@ namespace MobControl.Rendering
         private int _count;
         private int _drawnLastFlush;
         private int _unitsId;
+        private bool _ready;
 
         public int Capacity { get { return (_capacity); } }
 
         private void Awake()
         {
+            Initialise();
+        }
+
+        private void Initialise()
+        {
+            if (_ready)
+            {
+                return;
+            }
+            _ready = true;
             _unitsId = Shader.PropertyToID("_Units");
             int batches = (_capacity + BATCH - 1) / BATCH;
             _capacity = batches * BATCH;
@@ -46,24 +57,41 @@ namespace MobControl.Rendering
                 // Each batch needs its own copy of the material: the soldier positions are material values.
                 Material material = new Material(_material);
                 material.SetFloat("_Facing", _facingCamera ? -1f : 1f);
-                _units[b] = new Vector4[BATCH];
-                material.SetVectorArray(_unitsId, _units[b]);
+                Vector4[] units = new Vector4[BATCH];
+                for (int i = 0; i < BATCH; i++)
+                {
+                    units[i] = new Vector4(0f, 0f, 0f, 0f);
+                }
+                _units[b] = units;
+                material.SetVectorArray(_unitsId, units);
                 MeshRenderer batchRenderer = child.AddComponent<MeshRenderer>();
                 batchRenderer.sharedMaterial = material;
+                batchRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                batchRenderer.receiveShadows = false;
                 batchRenderer.enabled = false;
                 _batchMaterials[b] = material;
                 _batchRenderers[b] = batchRenderer;
             }
         }
 
+        /// <summary>The team's colour, for the Playground's colour fields.</summary>
+        public void SetColor(Color color)
+        {
+            Initialise();
+            for (int b = 0; b < _batchMaterials.Length; b++)
+            {
+                _batchMaterials[b].SetColor("_BaseColor", color);
+            }
+        }
+
         /// <summary>128 copies of the rest pose, each tagged with its index in the batch.</summary>
         private Mesh BuildBatchMesh()
         {
-            Vector3[] vertices = _soldier.vertices;
-            Vector3[] normals = _soldier.normals;
-            Vector2[] swing = _soldier.uv;
-            Vector2[] joints = _soldier.uv2;
-            int[] triangles = _soldier.triangles;
+            Vector3[] vertices = _soldier.Vertices;
+            Vector3[] normals = _soldier.Normals;
+            Vector2[] swing = _soldier.Swing;
+            Vector2[] joints = _soldier.Joint;
+            int[] triangles = _soldier.Triangles;
             int perUnit = vertices.Length;
 
             Vector3[] allVertices = new Vector3[perUnit * BATCH];
@@ -112,7 +140,13 @@ namespace MobControl.Rendering
             {
                 return;
             }
-            _units[_count / BATCH][_count % BATCH] = new Vector4(x, z, cycle * TWO_PI, scale);
+            // written field by field into the existing struct: no new object per soldier per frame in Luna
+            Vector4[] units = _units[_count / BATCH];
+            int i = _count % BATCH;
+            units[i].x = x;
+            units[i].y = z;
+            units[i].z = cycle * TWO_PI;
+            units[i].w = scale;
             _count++;
         }
 
@@ -121,9 +155,9 @@ namespace MobControl.Rendering
             // Soldiers that left since the last frame get size 0: their triangles collapse to a point.
             for (int i = _count; i < _drawnLastFlush; i++)
             {
-                _units[i / BATCH][i % BATCH] = Vector4.zero;
+                _units[i / BATCH][i % BATCH].w = 0f;
             }
-            int used = Mathf.Max(_count, _drawnLastFlush);
+            int used = _count > _drawnLastFlush ? _count : _drawnLastFlush;
             _drawnLastFlush = _count;
 
             for (int b = 0; b < _batchMaterials.Length; b++)

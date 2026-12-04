@@ -1,0 +1,220 @@
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace MobControl.Gameplay
+{
+    /// <summary>
+    /// Everything drawn over the game, on one screen-space canvas: the gate and tower labels projected from the lane,
+    /// the tutorial hand, the champion meter beside the cannon, the win / fail banner and the end card. Texts change
+    /// only when their value changes (the tower's hit points come from strings made once).
+    /// </summary>
+    public sealed class Hud : MonoBehaviour
+    {
+        [SerializeField] private Camera _camera = null;
+        [SerializeField] private RectTransform _canvas = null;
+        [SerializeField] private Text[] _gateLabels = new Text[0];
+        [SerializeField] private RectTransform[] _gatePlates = new RectTransform[0];
+        [SerializeField] private RectTransform _towerPill = null;
+        [SerializeField] private Text _towerLabel = null;
+        [SerializeField] private RectTransform _hand = null;
+        [SerializeField] private RectTransform _ring = null;
+        [SerializeField] private Image _ringImage = null;
+        [SerializeField] private CanvasGroup _tutorial = null;
+        [SerializeField] private RectTransform _meter = null;
+        [SerializeField] private RectTransform _meterFill = null;
+        [SerializeField] private Image _meterFillImage = null;
+        [SerializeField] private CanvasGroup _release = null;
+        [SerializeField] private Text _banner = null;
+        [SerializeField] private CanvasGroup _bannerGroup = null;
+        [SerializeField] private CanvasGroup _endCard = null;
+        [SerializeField] private Text _endTitle = null;
+        [SerializeField] private RectTransform _endButton = null;
+        [SerializeField] private GameObject _fpsRoot = null;
+
+        private static readonly Color METER_COLOR = new Color(0.35f, 0.75f, 1f);
+        private static readonly Color METER_READY = new Color(1f, 0.82f, 0.2f);
+
+        private string[] _hpTexts;
+        private int _shownHp = -1;
+        private float _meterHeight;
+        private float _tutorialAlpha = 1f;
+        private bool _tutorialShown = true;
+        private float _bannerTime = -1f;
+        private float _endTime = -1f;
+        private bool _endShown;
+        private Vector2 _canvasSize;
+
+        public bool EndCardShown { get { return (_endShown); } }
+
+        public void Init(int maxHp, bool showFps)
+        {
+            _hpTexts = new string[maxHp + 1];
+            for (int i = 0; i <= maxHp; i++)
+            {
+                _hpTexts[i] = i.ToString();
+            }
+            _meterHeight = _meterFill.sizeDelta.y;
+            _endCard.alpha = 0f;
+            _endCard.gameObject.SetActive(false);
+            _bannerGroup.alpha = 0f;
+            _release.alpha = 0f;
+            _fpsRoot.SetActive(showFps);
+            SetTowerHp(maxHp);
+            // out of sight until the first frame places them over the lane
+            Vector2 away = new Vector2(-5000f, -5000f);
+            for (int i = 0; i < _gatePlates.Length; i++)
+            {
+                _gatePlates[i].anchoredPosition = away;
+            }
+            _towerPill.anchoredPosition = away;
+        }
+
+        public void SetGateLabels(Gate[] gates)
+        {
+            for (int i = 0; i < gates.Length && i < _gateLabels.Length; i++)
+            {
+                _gateLabels[i].text = gates[i].Label;
+            }
+        }
+
+        public void SetTowerHp(int hp)
+        {
+            if (hp < 0)
+            {
+                hp = 0;
+            }
+            if (hp != _shownHp && hp < _hpTexts.Length)
+            {
+                _towerLabel.text = _hpTexts[hp];
+                _shownHp = hp;
+            }
+        }
+
+        public void HideTutorial()
+        {
+            _tutorialShown = false;
+        }
+
+        public void ShowBanner(string text, Color colour)
+        {
+            _banner.text = text;
+            _banner.color = colour;
+            _bannerTime = 0f;
+        }
+
+        public void ShowEndCard(string title)
+        {
+            if (_endShown)
+            {
+                return;
+            }
+            _endShown = true;
+            _endTitle.text = title;
+            _endCard.gameObject.SetActive(true);
+            _endTime = 0f;
+        }
+
+        /// <summary>Screen position of a world point, in the canvas' units, for an element anchored at the bottom-left.</summary>
+        private Vector2 Project(Vector3 world)
+        {
+            Vector3 screen = _camera.WorldToScreenPoint(world);
+            // the camera's own pixel size: the screen's in the playable, the picture's in an editor test
+            return (new Vector2(screen.x / _camera.pixelWidth * _canvasSize.x, screen.y / _camera.pixelHeight * _canvasSize.y));
+        }
+
+        public void Tick(float dt, Gate[] gates, Tower tower, Vector3 cannonPosition, float meter, bool charged)
+        {
+            _canvasSize = _canvas.rect.size;
+            if (_canvasSize.x <= 0f)
+            {
+                // the canvas has no size on the very first frame: nothing to place yet
+                return;
+            }
+
+            for (int i = 0; i < gates.Length && i < _gateLabels.Length; i++)
+            {
+                RectTransform label = _gatePlates[i];
+                label.anchoredPosition = Project(gates[i].LabelPoint);
+                float p = gates[i].Punch;
+                float scale = 1f + 0.45f * p * p;
+                label.localScale = new Vector3(scale, scale, 1f);
+            }
+
+            if (tower.gameObject.activeSelf && !tower.Collapsed)
+            {
+                _towerPill.anchoredPosition = Project(tower.LabelPoint);
+            }
+            else if (_towerPill.gameObject.activeSelf)
+            {
+                _towerPill.gameObject.SetActive(false);
+            }
+
+            // the meter rides beside the cannon
+            Vector2 cannon = Project(cannonPosition);
+            _meter.anchoredPosition = new Vector2(cannon.x - 115f, cannon.y + 10f);
+            float fill = Mathf.Clamp01(meter);
+            _meterFill.sizeDelta = new Vector2(_meterFill.sizeDelta.x, _meterHeight * fill);
+            _meterFillImage.color = charged ? Color.Lerp(METER_READY, Color.white, 0.3f + 0.3f * Mathf.Sin(Time.time * 10f)) : METER_COLOR;
+            float pulse = charged ? 1f + 0.06f * Mathf.Sin(Time.time * 10f) : 1f;
+            _meter.localScale = new Vector3(pulse, pulse, 1f);
+            _release.alpha = Mathf.MoveTowards(_release.alpha, charged ? 1f : 0f, dt * 6f);
+            _release.transform.localScale = new Vector3(pulse, pulse, 1f);
+
+            TickTutorial(dt, cannon);
+            TickBanner(dt);
+            TickEndCard(dt);
+        }
+
+        private void TickTutorial(float dt, Vector2 cannon)
+        {
+            if (!_tutorialShown)
+            {
+                _tutorialAlpha = Mathf.MoveTowards(_tutorialAlpha, 0f, dt * 4f);
+                _tutorial.alpha = _tutorialAlpha;
+                if (_tutorialAlpha <= 0f && _tutorial.gameObject.activeSelf)
+                {
+                    _tutorial.gameObject.SetActive(false);
+                }
+                return;
+            }
+            // the hand presses on the cannon and slides left and right: hold, and drag
+            float t = Time.time;
+            float slide = Mathf.Sin(t * 1.6f) * 150f;
+            float press = 0.5f + 0.5f * Mathf.Sin(t * 5f);
+            _hand.anchoredPosition = new Vector2(cannon.x + 40f + slide, cannon.y - 20f);
+            float handScale = 1f - 0.12f * press;
+            _hand.localScale = new Vector3(handScale, handScale, 1f);
+            _ring.anchoredPosition = new Vector2(cannon.x + slide, cannon.y + 40f);
+            float ringScale = 0.6f + 0.9f * press;
+            _ring.localScale = new Vector3(ringScale, ringScale, 1f);
+            _ringImage.color = new Color(1f, 1f, 1f, 1f - press);
+        }
+
+        private void TickBanner(float dt)
+        {
+            if (_bannerTime < 0f)
+            {
+                return;
+            }
+            _bannerTime += dt;
+            // pops in, holds, fades
+            float inT = Mathf.Clamp01(_bannerTime / 0.35f);
+            float overshoot = 1f + 0.35f * Mathf.Sin(inT * Mathf.PI) * (1f - inT);
+            float scale = inT * overshoot;
+            _banner.rectTransform.localScale = new Vector3(scale, scale, 1f);
+            _bannerGroup.alpha = _bannerTime > 2.2f ? Mathf.Clamp01(1f - (_bannerTime - 2.2f) / 0.5f) : inT;
+        }
+
+        private void TickEndCard(float dt)
+        {
+            if (_endTime < 0f)
+            {
+                return;
+            }
+            _endTime += dt;
+            _endCard.alpha = Mathf.Clamp01(_endTime / 0.4f);
+            float pulse = 1f + 0.05f * Mathf.Sin(_endTime * 6f);
+            _endButton.localScale = new Vector3(pulse, pulse, 1f);
+        }
+    }
+}

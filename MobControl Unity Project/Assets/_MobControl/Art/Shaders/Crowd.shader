@@ -1,16 +1,18 @@
 // The crowd, drawn and animated on the graphics chip. The mesh holds up to 128 soldiers in their rest pose, uploaded
 // once; each frame the CPU only sends one float4 per soldier (_Units: x, z, run phase in radians, size). Arms and legs
-// swing around their joint (stored per vertex), the body bobs. A size of 0 hides a soldier.
+// swing around their joint (stored per vertex), the body bobs. The disc under each soldier (tag 2) is its shadow: an
+// opaque dark patch of sand, so no blending and no shadow pass. A size of 0 hides a soldier.
 // Plain URP HLSL for WebGL2 (Luna): no instancing, no constant buffers of our own, no textures.
 Shader "MobControl/Crowd"
 {
     Properties
     {
-        _BaseColor ("Colour", Color) = (0.15, 0.42, 1, 1)
-        _Ambient ("Ambient", Color) = (0.32, 0.36, 0.45, 1)
+        _BaseColor ("Colour", Color) = (0.2, 0.55, 1, 1)
+        _ShadowColor ("Shadow on the sand", Color) = (0.72, 0.58, 0.34, 1)
+        _Ambient ("Ambient", Color) = (0.45, 0.5, 0.62, 1)
         _Facing ("Facing (1 up the lane, -1 toward the camera)", Float) = 1
-        _Swing ("Swing (radians)", Float) = 0.7
-        _Bob ("Bob (metres)", Float) = 0.06
+        _Swing ("Swing (radians)", Float) = 0.8
+        _Bob ("Bob (metres)", Float) = 0.05
     }
     SubShader
     {
@@ -30,6 +32,7 @@ Shader "MobControl/Crowd"
             // 128 float4 stays well under the 256 vertex uniform vectors every WebGL2 device must offer.
             float4 _Units[128];
             half4 _BaseColor;
+            half4 _ShadowColor;
             half4 _Ambient;
             float _Facing;
             float _Swing;
@@ -39,7 +42,7 @@ Shader "MobControl/Crowd"
             {
                 float3 position : POSITION;
                 float3 normal : NORMAL;
-                float2 swing : TEXCOORD0; // x: -1, 0 or 1 (which way the limb swings), y: the soldier's index
+                float2 swing : TEXCOORD0; // x: -1, 0 or 1 (which way the limb swings), 2 the shadow disc; y: the soldier's index
                 float2 joint : TEXCOORD1; // the joint's height and depth in the rest pose
             };
 
@@ -47,23 +50,27 @@ Shader "MobControl/Crowd"
             {
                 float4 position : SV_POSITION;
                 half3 normal : TEXCOORD0;
+                // 1 on the shadow disc
+                half shade : TEXCOORD1;
             };
 
             Varyings Vert(Attributes input)
             {
                 float4 unit = _Units[(int)input.swing.y];
+                float shade = input.swing.x > 1.5 ? 1.0 : 0.0;
+                float direction = input.swing.x * (1.0 - shade);
                 float stride = sin(unit.z);
 
                 // Turn the limb around its joint, around the side axis (forward and back).
-                float angle = _Swing * input.swing.x * stride;
+                float angle = _Swing * direction * stride;
                 float c = cos(angle);
                 float s = sin(angle);
                 float2 yz = input.position.yz - input.joint;
                 float3 position = float3(input.position.x, yz.x * c - yz.y * s + input.joint.x, yz.x * s + yz.y * c + input.joint.y);
                 float3 normal = float3(input.normal.x, input.normal.y * c - input.normal.z * s, input.normal.y * s + input.normal.z * c);
 
-                // Up twice per stride, once per foot.
-                position.y += abs(stride) * _Bob;
+                // Up twice per stride, once per foot; the shadow stays on the ground.
+                position.y += abs(stride) * _Bob * (1.0 - shade);
                 position.xz *= _Facing;
                 normal.xz *= _Facing;
                 position = position * unit.w + float3(unit.x, 0.0, unit.y);
@@ -71,14 +78,22 @@ Shader "MobControl/Crowd"
                 Varyings output;
                 output.position = TransformWorldToHClip(position);
                 output.normal = normal;
+                output.shade = shade;
                 return output;
             }
 
             half4 Frag(Varyings input) : SV_Target
             {
                 Light sun = GetMainLight();
-                half light = saturate(dot(normalize(input.normal), sun.direction));
-                return half4(_BaseColor.rgb * (sun.color * light + _Ambient.rgb), 1.0);
+                half3 n = normalize(input.normal);
+                // half-Lambert: the toy look of the game, no black undersides
+                half light = dot(n, sun.direction) * 0.5 + 0.5;
+                light *= light;
+                half3 lit = _BaseColor.rgb * (sun.color * light + _Ambient.rgb);
+                // a light rim on the top edges, so round heads read as round
+                lit += _BaseColor.rgb * saturate(n.y) * 0.12;
+                half3 colour = lerp(lit, _ShadowColor.rgb, input.shade);
+                return half4(colour, 1.0);
             }
             ENDHLSL
         }

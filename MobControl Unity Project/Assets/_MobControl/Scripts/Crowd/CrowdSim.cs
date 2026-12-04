@@ -1,0 +1,366 @@
+using UnityEngine;
+
+namespace MobControl.Crowd
+{
+    /// <summary>
+    /// One step of the crowd: run, keep apart from your own team, cancel with the other team one for one (a giant
+    /// takes as many as its hit points), multiply through gates, hit the tower at the top, reach the cannon at the
+    /// bottom. Plain loops over the CrowdState arrays and a grid rebuilt each step; what happened is reported through
+    /// the callbacks so the game can draw puffs, play sounds and count. Nothing here touches a GameObject.
+    /// </summary>
+    public sealed class CrowdSim
+    {
+        public delegate void UnitEvent(float x, float z, byte team, byte kind);
+        public delegate void GateEvent(int gateIndex, float x, float z, int clones);
+        public delegate void HitEvent(float x, float z, int amount);
+
+        public UnitEvent Died;
+        public GateEvent GatePassed;
+        public HitEvent TowerHit;
+        public HitEvent CannonReached;
+
+        public readonly CrowdState State;
+        public readonly GateDef[] Gates;
+
+        public float LaneHalfWidth = 4.8f;
+        public float CannonZ;
+        // where the cannon is: red soldiers close to the bottom veer toward it, as attackers do
+        public float CannonX;
+        public float ChargeFromZ = 7f;
+        public float TowerZ = 20f;
+        public float BlueSpeed = 3.6f;
+        public float RedSpeed = 2.4f;
+        // half the width of a soldier at Size 1 (giants scale it)
+        public float Radius = 0.24f;
+        public float SoldierScale = 0.45f;
+        // how far a soldier is pushed at most in one step: a packed crowd settles instead of exploding
+        public float MaxPush = 0.08f;
+        // a soldier is only multiplied once it is on the lane, not while still popping out of the cannon
+        public float GateMinZ = 1f;
+
+        private readonly CrowdGrid _grid;
+        private readonly float[] _pushX;
+        private readonly float[] _pushZ;
+        private readonly float[] _previousZ;
+        private float _now;
+
+        public CrowdSim(CrowdState state, GateDef[] gates, float laneHalfWidth, float minZ, float maxZ)
+        {
+            State = state;
+            Gates = gates;
+            LaneHalfWidth = laneHalfWidth;
+            // cell = a giant and a soldier side by side at the biggest size used (giant 2.4 x 0.26 + 0.26) x 0.45
+            _grid = new CrowdGrid(-laneHalfWidth - 1f, laneHalfWidth + 1f, minZ - 2f, maxZ + 2f, 0.5f, state.Capacity);
+            _pushX = new float[state.Capacity];
+            _pushZ = new float[state.Capacity];
+            _previousZ = new float[state.Capacity];
+        }
+
+        /// <summary>A soldier put on the lane by the game (the cannon, a wave): the slot, or -1 when full.</summary>
+        public int Spawn(byte team, byte kind, float x, float z, float vz, float hp, float size, float now)
+        {
+            int i = State.Add(team, kind, x, z, vz, hp, size, 0, now, Random.value);
+            if (i >= 0)
+            {
+                // a fresh soldier has not crossed anything yet
+                _previousZ[i] = z;
+            }
+            return (i);
+        }
+
+        public float RadiusOf(int i)
+        {
+            return (Radius * State.Size[i] * SoldierScale);
+        }
+
+        public void Step(float dt, float now)
+        {
+            _now = now;
+            Move(dt);
+            _grid.Build(State);
+            Contacts();
+            ApplyPushes();
+            PassGates();
+            Ends();
+        }
+
+        private void Move(float dt)
+        {
+            CrowdState s = State;
+            int count = s.Count;
+            float ease = dt * 5f;
+            if (ease > 1f)
+            {
+                ease = 1f;
+            }
+            for (int i = 0; i < count; i++)
+            {
+                byte team = s.Team[i];
+                if (team == CrowdState.NONE)
+                {
+                    continue;
+                }
+                _previousZ[i] = s.Z[i];
+                float target = team == CrowdState.BLUE ? BlueSpeed : -RedSpeed;
+                // a giant lumbers
+                if (s.Kind[i] == CrowdState.GIANT)
+                {
+                    target *= 0.8f;
+                }
+                s.VZ[i] += (target - s.VZ[i]) * ease;
+                s.Z[i] += s.VZ[i] * dt;
+                if (team == CrowdState.RED && s.Z[i] < ChargeFromZ)
+                {
+                    // the closer to the cannon, the harder they aim at it
+                    float pull = (1f - s.Z[i] / ChargeFromZ) * 1.6f * dt;
+                    s.X[i] += (CannonX - s.X[i]) * (pull > 1f ? 1f : pull);
+                }
+                float limit = LaneHalfWidth - RadiusOf(i);
+                if (s.X[i] > limit)
+                {
+                    s.X[i] = limit;
+                }
+                else if (s.X[i] < -limit)
+                {
+                    s.X[i] = -limit;
+                }
+            }
+        }
+
+        /// <summary>Same team: pushed apart (Jacobi: everyone reads the old positions, the pushes apply after).
+        /// Other team: both lose hit points, the weaker dies; each pair is handled once, from its lower index.</summary>
+        private void Contacts()
+        {
+            CrowdState s = State;
+            int count = s.Count;
+            int cols = _grid.Cols;
+            int rows = _grid.Rows;
+            int[] cellStart = _grid.CellStart;
+            int[] sorted = _grid.Sorted;
+            for (int i = 0; i < count; i++)
+            {
+                _pushX[i] = 0f;
+                _pushZ[i] = 0f;
+            }
+            for (int i = 0; i < count; i++)
+            {
+                byte team = s.Team[i];
+                if (team == CrowdState.NONE)
+                {
+                    continue;
+                }
+                float xi = s.X[i];
+                float zi = s.Z[i];
+                float ri = RadiusOf(i);
+                int column = _grid.ColumnOf(xi);
+                int row = _grid.RowOf(zi);
+                int c0 = column > 0 ? column - 1 : 0;
+                int c1 = column < cols - 1 ? column + 1 : cols - 1;
+                int r0 = row > 0 ? row - 1 : 0;
+                int r1 = row < rows - 1 ? row + 1 : rows - 1;
+                for (int r = r0; r <= r1; r++)
+                {
+                    for (int c = c0; c <= c1; c++)
+                    {
+                        int cell = r * cols + c;
+                        int end = cellStart[cell + 1];
+                        for (int k = cellStart[cell]; k < end; k++)
+                        {
+                            int j = sorted[k];
+                            if (j == i)
+                            {
+                                continue;
+                            }
+                            byte other = s.Team[j];
+                            if (other == CrowdState.NONE)
+                            {
+                                continue;
+                            }
+                            float dx = xi - s.X[j];
+                            float dz = zi - s.Z[j];
+                            float reach = ri + RadiusOf(j);
+                            float sq = dx * dx + dz * dz;
+                            if (sq >= reach * reach)
+                            {
+                                continue;
+                            }
+                            if (other == team)
+                            {
+                                float d = Mathf.Sqrt(sq);
+                                float overlap = reach - d;
+                                float nx;
+                                float nz;
+                                if (d > 0.0001f)
+                                {
+                                    nx = dx / d;
+                                    nz = dz / d;
+                                }
+                                else
+                                {
+                                    // two soldiers on the same spot (a fresh clone): split them sideways
+                                    nx = (i & 1) == 0 ? 1f : -1f;
+                                    nz = 0f;
+                                }
+                                // the lighter one moves the most
+                                float share = s.Size[j] / (s.Size[i] + s.Size[j]);
+                                _pushX[i] += nx * overlap * share;
+                                _pushZ[i] += nz * overlap * share;
+                            }
+                            else if (i < j)
+                            {
+                                Fight(i, j);
+                                if (s.Team[i] == CrowdState.NONE)
+                                {
+                                    // this one is gone: nothing more to check for it
+                                    r = r1 + 1;
+                                    c = c1 + 1;
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        private void Fight(int a, int b)
+        {
+            CrowdState s = State;
+            float damage = s.Hp[a] < s.Hp[b] ? s.Hp[a] : s.Hp[b];
+            s.Hp[a] -= damage;
+            s.Hp[b] -= damage;
+            if (s.Hp[a] <= 0f)
+            {
+                Die(a);
+            }
+            if (s.Hp[b] <= 0f)
+            {
+                Die(b);
+            }
+        }
+
+        private void Die(int i)
+        {
+            CrowdState s = State;
+            if (Died != null)
+            {
+                Died(s.X[i], s.Z[i], s.Team[i], s.Kind[i]);
+            }
+            s.Kill(i);
+        }
+
+        private void ApplyPushes()
+        {
+            CrowdState s = State;
+            int count = s.Count;
+            float max = MaxPush;
+            for (int i = 0; i < count; i++)
+            {
+                if (s.Team[i] == CrowdState.NONE)
+                {
+                    continue;
+                }
+                float px = _pushX[i];
+                float pz = _pushZ[i];
+                float sq = px * px + pz * pz;
+                if (sq > max * max)
+                {
+                    float k = max / Mathf.Sqrt(sq);
+                    px *= k;
+                    pz *= k;
+                }
+                s.X[i] += px;
+                s.Z[i] += pz;
+            }
+        }
+
+        private void PassGates()
+        {
+            CrowdState s = State;
+            int count = s.Count;
+            for (int g = 0; g < Gates.Length; g++)
+            {
+                GateDef gate = Gates[g];
+                int clones = gate.Clones;
+                if (clones <= 0)
+                {
+                    continue;
+                }
+                for (int i = 0; i < count; i++)
+                {
+                    if (s.Team[i] != CrowdState.BLUE || (s.GateMask[i] & gate.Bit) != 0)
+                    {
+                        continue;
+                    }
+                    if (_previousZ[i] >= gate.Z || s.Z[i] < gate.Z || _previousZ[i] < GateMinZ)
+                    {
+                        continue;
+                    }
+                    float dx = s.X[i] - gate.X;
+                    if (dx < -gate.HalfWidth || dx > gate.HalfWidth)
+                    {
+                        continue;
+                    }
+                    s.GateMask[i] |= gate.Bit;
+                    int made = 0;
+                    for (int n = 0; n < clones; n++)
+                    {
+                        float spread = RadiusOf(i) * 2.2f;
+                        float x = s.X[i] + (Random.value - 0.5f) * spread * 2f;
+                        float z = s.Z[i] + Random.value * spread;
+                        int j = s.Add(CrowdState.BLUE, s.Kind[i], x, z, s.VZ[i], s.Hp[i], s.Size[i], s.GateMask[i], _now, Random.value);
+                        if (j < 0)
+                        {
+                            break;
+                        }
+                        // a clone born past the gate must not be counted as crossing it again
+                        _previousZ[j] = z;
+                        made++;
+                    }
+                    if (GatePassed != null)
+                    {
+                        GatePassed(g, s.X[i], gate.Z, made);
+                    }
+                }
+            }
+        }
+
+        /// <summary>Blue soldiers reaching the tower's line hit it (a giant for its hit points), red ones reaching the
+        /// cannon's line are through the defence. Both leave the lane.</summary>
+        private void Ends()
+        {
+            CrowdState s = State;
+            int count = s.Count;
+            for (int i = 0; i < count; i++)
+            {
+                byte team = s.Team[i];
+                if (team == CrowdState.BLUE)
+                {
+                    if (s.Z[i] >= TowerZ)
+                    {
+                        int amount = s.Kind[i] == CrowdState.GIANT ? (int)s.Hp[i] : 1;
+                        float x = s.X[i];
+                        s.Kill(i);
+                        if (TowerHit != null)
+                        {
+                            TowerHit(x, TowerZ, amount);
+                        }
+                    }
+                }
+                else if (team == CrowdState.RED)
+                {
+                    if (s.Z[i] <= CannonZ)
+                    {
+                        int amount = s.Kind[i] == CrowdState.GIANT ? 3 : 1;
+                        float x = s.X[i];
+                        s.Kill(i);
+                        if (CannonReached != null)
+                        {
+                            CannonReached(x, CannonZ, amount);
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

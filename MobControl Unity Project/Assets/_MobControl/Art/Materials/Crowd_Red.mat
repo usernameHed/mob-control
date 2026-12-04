@@ -30,6 +30,7 @@ Material:
     - _Swing: 0.7
     m_Colors:
     - _Ambient: {r: 0.31999996, g: 0.35999998, b: 0.45, a: 1}
-    - _BaseColor: {r: 1, g: 0.25, b: 0.25, a: 1}
+    - _BaseColor: {r: 0.95, g: 0.22, b: 0.3, a: 1}
+    - _ShadowColor: {r: 0.7056, g: 0.6048, b: 0.36, a: 0.72}
   m_BuildTextureStacks: []
   m_AllowLocking: 1

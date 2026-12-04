@@ -72,20 +72,25 @@ namespace MobControl.EditorTools
             Vector3[] p = Normalise(pose[0], ScaleOf(pose[0]), FloorOf(pose));
             MeshBuilder builder = new MeshBuilder();
             AddBody(builder, p, true);
+            // the shadow under the soldier: an opaque dark disc on the sand (tag 2: the shader neither swings nor lights it)
+            builder.Disc(new Vector3(0f, 0.02f, 0.02f), 0.42f, 8);
+            builder.Tag(2f, Vector3.zero);
             Mesh mesh = builder.ToMesh();
             mesh.name = "Soldier_Rest";
 
-            Mesh existing = AssetDatabase.LoadAssetAtPath<Mesh>(REST_OUTPUT);
-            if (existing != null)
+            // plain arrays, not a Mesh asset: Luna's mesh pipeline would merge close vertices and lose the tags
+            SoldierMeshData data = AssetDatabase.LoadAssetAtPath<SoldierMeshData>(REST_OUTPUT);
+            if (data == null)
             {
-                EditorUtility.CopySerialized(mesh, existing);
-                existing.name = "Soldier_Rest";
-                EditorUtility.SetDirty(existing);
+                data = ScriptableObject.CreateInstance<SoldierMeshData>();
+                AssetDatabase.CreateAsset(data, REST_OUTPUT);
             }
-            else
-            {
-                AssetDatabase.CreateAsset(mesh, REST_OUTPUT);
-            }
+            data.Vertices = mesh.vertices;
+            data.Normals = mesh.normals;
+            data.Swing = mesh.uv;
+            data.Joint = mesh.uv2;
+            data.Triangles = mesh.triangles;
+            EditorUtility.SetDirty(data);
             AssetDatabase.SaveAssets();
             Debug.Log("[Soldier] Rest pose: " + mesh.vertexCount + " vertices, " + (mesh.triangles.Length / 3) + " triangles");
         }
@@ -412,6 +417,22 @@ namespace MobControl.EditorTools
                 Vector3 endDirection = (points[points.Length - 1] - points[points.Length - 2]).normalized;
                 Cap(first, sides, points[0] + startDirection * radius, true);
                 Cap(first + (points.Length - 1) * sides, sides, points[points.Length - 1] + endDirection * radius, false);
+            }
+
+            /// <summary>A flat disc facing up (a fan around its centre).</summary>
+            public void Disc(Vector3 centre, float radius, int sides)
+            {
+                int centreIndex = _vertices.Count;
+                _vertices.Add(centre);
+                for (int s = 0; s < sides; s++)
+                {
+                    float angle = s * Mathf.PI * 2f / sides;
+                    _vertices.Add(centre + new Vector3(Mathf.Cos(angle) * radius, 0f, Mathf.Sin(angle) * radius));
+                }
+                for (int s = 0; s < sides; s++)
+                {
+                    AddTriangle(centreIndex, centreIndex + 1 + (s + 1) % sides, centreIndex + 1 + s);
+                }
             }
 
             public void Sphere(Vector3 centre, float radius, int sides, int rings)
