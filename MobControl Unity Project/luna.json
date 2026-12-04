@@ -20312,7 +20312,7 @@
                     },
                     {
                         "name": "IsRebuildingLayout",
-                        "excluded": true
+                        "excluded": false
                     },
                     {
                         "name": "IsRebuildingGraphics",
@@ -24399,10 +24399,6 @@
                         "excluded": false
                     },
                     {
-                        "name": "Awake",
-                        "excluded": false
-                    },
-                    {
                         "name": "Clear",
                         "excluded": false
                     },
@@ -24413,6 +24409,10 @@
                     {
                         "name": "Flush",
                         "excluded": false
+                    },
+                    {
+                        "name": "Initialise",
+                        "excluded": true
                     }
                 ]
             },
@@ -24437,8 +24437,16 @@
                         "excluded": false
                     },
                     {
-                        "name": "UpdateGpu",
+                        "name": "RandomiseX",
                         "excluded": false
+                    },
+                    {
+                        "name": "DrawGpu",
+                        "excluded": false
+                    },
+                    {
+                        "name": "DrawCpu",
+                        "excluded": true
                     }
                 ]
             },
@@ -24452,6 +24460,10 @@
                     },
                     {
                         "name": "Update",
+                        "excluded": false
+                    },
+                    {
+                        "name": "Awake",
                         "excluded": false
                     }
                 ]
@@ -24881,6 +24893,34 @@
                     {
                         "name": "Has",
                         "excluded": true
+                    }
+                ]
+            },
+            {
+                "className": "MobControl.Playable.RenderQuality",
+                "staticMethods": [],
+                "instanceMethods": [
+                    {
+                        "name": "init",
+                        "excluded": false
+                    },
+                    {
+                        "name": "Awake",
+                        "excluded": false
+                    }
+                ]
+            },
+            {
+                "className": "MobControl.Playable.BuildStamp",
+                "staticMethods": [],
+                "instanceMethods": [
+                    {
+                        "name": "Text#get",
+                        "excluded": false
+                    },
+                    {
+                        "name": "BuildTime",
+                        "excluded": false
                     }
                 ]
             }

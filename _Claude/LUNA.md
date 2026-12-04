@@ -94,7 +94,9 @@ from a Playground field through `Bridge.Script.Write` (default 1.5).
 Opening Build Settings selects `MainBuildSetup`; with the PLAYABLE setup its Launch in Prod row is: **Settings**,
 **Size**, **Creatives** (website), **Build** (applies the setup: version, icon, scenes; then opens Playworks on Build &
 upload, click Build Develop there: Luna's code is obfuscated, its build cannot be started from ours), **Play in
-Chrome** (Luna's server if it runs, else `python3 -m http.server` on the same port), **Phone** (the LAN address).
+Chrome** and **Phone**: the playable's own server on port 8100 (Luna's port + 100), started by itself once a build
+exists: no cache, and its page reloads on a new Build Develop when it comes back to the screen (iOS home-screen
+shortcut: http://<Mac IP>:8100/).
 The FPS label shows `v<version> · <build time>` (`BuildStamp`, from the page's `document.lastModified`).
 
 ## Memory (LP1024 "Huge RAM usage")
