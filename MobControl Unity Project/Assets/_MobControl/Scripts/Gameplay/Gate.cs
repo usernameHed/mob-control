@@ -31,7 +31,7 @@ namespace MobControl.Gameplay
 
         public Vector3 LabelPoint
         {
-            get { return (transform.position + new Vector3(0f, 0.3f, 0.7f)); }
+            get { return (transform.position + new Vector3(0f, 0.3f, 0.1f)); }
         }
 
         public void Init(int index)

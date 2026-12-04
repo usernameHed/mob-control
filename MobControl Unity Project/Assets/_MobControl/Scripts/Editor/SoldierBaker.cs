@@ -73,7 +73,7 @@ namespace MobControl.EditorTools
             MeshBuilder builder = new MeshBuilder();
             AddBody(builder, p, true);
             // the shadow under the soldier: an opaque dark disc on the sand (tag 2: the shader neither swings nor lights it)
-            builder.Disc(new Vector3(0f, 0.02f, 0.02f), 0.42f, 8);
+            builder.Disc(new Vector3(0f, 0.02f, 0.02f), 0.3f, 8);
             builder.Tag(2f, Vector3.zero);
             Mesh mesh = builder.ToMesh();
             mesh.name = "Soldier_Rest";

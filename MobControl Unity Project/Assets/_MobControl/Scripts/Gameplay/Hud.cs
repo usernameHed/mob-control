@@ -43,6 +43,9 @@ namespace MobControl.Gameplay
         private float _endTime = -1f;
         private bool _endShown;
         private Vector2 _canvasSize;
+        private Canvas _canvasComponent;
+        private bool _placed;
+        private int _firstFrame = -1;
 
         public bool EndCardShown { get { return (_endShown); } }
 
@@ -54,6 +57,7 @@ namespace MobControl.Gameplay
                 _hpTexts[i] = i.ToString();
             }
             _meterHeight = _meterFill.sizeDelta.y;
+            _canvasComponent = _canvas.GetComponent<Canvas>();
             _endCard.alpha = 0f;
             _endCard.gameObject.SetActive(false);
             _bannerGroup.alpha = 0f;
@@ -114,21 +118,34 @@ namespace MobControl.Gameplay
             _endTime = 0f;
         }
 
-        /// <summary>Screen position of a world point, in the canvas' units, for an element anchored at the bottom-left.</summary>
+        /// <summary>Position of a world point in the canvas, for an element anchored at the canvas' centre.</summary>
         private Vector2 Project(Vector3 world)
         {
             Vector3 screen = _camera.WorldToScreenPoint(world);
-            // the camera's own pixel size: the screen's in the playable, the picture's in an editor test
-            return (new Vector2(screen.x / _camera.pixelWidth * _canvasSize.x, screen.y / _camera.pixelHeight * _canvasSize.y));
+            // overlay canvases take no camera; a camera-space one (editor tests) takes its own
+            Camera canvasCamera = _canvasComponent.renderMode == RenderMode.ScreenSpaceOverlay ? null : _canvasComponent.worldCamera;
+            Vector2 local;
+            RectTransformUtility.ScreenPointToLocalPointInRectangle(_canvas, screen, canvasCamera, out local);
+            return (local);
         }
 
         public void Tick(float dt, Gate[] gates, Tower tower, Vector3 cannonPosition, float meter, bool charged)
         {
             _canvasSize = _canvas.rect.size;
-            if (_canvasSize.x <= 0f)
+            if (!_placed)
             {
-                // the canvas has no size on the very first frame: nothing to place yet
-                return;
+                // the canvas scaler sets its scale on its first update: until then (or 20 frames at most, when the
+                // screen happens to match the reference size) a projected position would be off
+                if (_firstFrame < 0)
+                {
+                    _firstFrame = Time.frameCount;
+                }
+                int frames = Time.frameCount - _firstFrame;
+                _placed = _canvasSize.x > 0f && frames >= 3 && (Mathf.Abs(_canvasComponent.scaleFactor - 1f) > 0.001f || frames > 20);
+                if (!_placed)
+                {
+                    return;
+                }
             }
 
             for (int i = 0; i < gates.Length && i < _gateLabels.Length; i++)

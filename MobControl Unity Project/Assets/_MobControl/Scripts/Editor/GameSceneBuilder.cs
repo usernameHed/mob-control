@@ -27,19 +27,12 @@ namespace MobControl.EditorTools
 
         public const float LANE_HALF_WIDTH = 5f;
         public const float TOWER_Z = 20f;
-        private const float LANE_START = -8f;
-        private const float LANE_END = 52f;
 
         private static readonly Color SAND = new Color(0.98f, 0.84f, 0.50f);
-        private static readonly Color SAND_EDGE = new Color(0.90f, 0.74f, 0.48f);
         private static readonly Color WATER = new Color(0.46f, 0.90f, 0.86f);
-        private static readonly Color PAD_TOP = new Color(0.22f, 0.6f, 1f);
+        private static readonly Color PAD_TOP = new Color(0.47f, 0.80f, 1f);
         private static readonly Color PAD_RIM = new Color(0.78f, 0.93f, 1f);
-        private static readonly Color PAD_BASE = new Color(0.08f, 0.2f, 0.5f);
-        private static readonly Color RAIL = new Color(0.62f, 0.82f, 0.96f);
-        private static readonly Color TRUNK = new Color(0.58f, 0.40f, 0.26f);
-        private static readonly Color LEAF = new Color(0.36f, 0.76f, 0.32f);
-        private static readonly Color ROCK = new Color(0.62f, 0.56f, 0.72f);
+        private static readonly Color PAD_BASE = new Color(0.10f, 0.22f, 0.52f);
         private static readonly Color INK = new Color(0.13f, 0.11f, 0.20f);
 
         [MenuItem("Mob Control/Setup/Build playable scene")]
@@ -50,10 +43,7 @@ namespace MobControl.EditorTools
                 SpriteFactory.BakeAll();
             }
             EnsureSprite(ROOT + "/UI/MOC_Logo.png");
-            if (AssetDatabase.LoadAssetAtPath<SoldierMeshData>(ROOT + "/Art/Models/Soldier_Rest.asset") == null)
-            {
-                SoldierBaker.BakeRest();
-            }
+            SoldierBaker.BakeRest();
             // the game's numbers and banners are set in a very heavy face: the kit's Arial Black is the closest
             Font font = AssetDatabase.LoadAssetAtPath<Font>(ROOT + "/UI/ArialBlack.ttf");
             if (font == null)
@@ -61,11 +51,12 @@ namespace MobControl.EditorTools
                 font = AssetDatabase.LoadAssetAtPath<Font>(ROOT + "/UI/Outfit-VariableFont.ttf");
             }
 
+            TextureFactory.BakeAll();
+
             Scene_();
             Camera camera = BuildCameraAndLight();
-            BuildGround();
-            BuildDecor();
             Cannon cannon = BuildCannon(camera);
+            SceneryBuilder.Build(LANE_HALF_WIDTH, TOWER_Z, cannon.transform);
             Tower tower = BuildTower();
             Gate[] gates = BuildGates();
             CrowdGpuRenderer blue = BuildCrowd("Crowd Blue", "Crowd_Blue", new Color(0.2f, 0.55f, 1f), false, 512);
@@ -153,94 +144,19 @@ namespace MobControl.EditorTools
             GameObject sunObject = new GameObject("Sun");
             Light sun = sunObject.AddComponent<Light>();
             sun.type = LightType.Directional;
-            sun.color = new Color(1f, 0.96f, 0.88f);
-            sun.intensity = 1.05f;
+            sun.color = new Color(1f, 0.95f, 0.86f);
+            sun.intensity = 1.15f;
             sun.shadows = LightShadows.Soft;
-            sun.shadowStrength = 0.5f;
-            sunObject.transform.rotation = Quaternion.Euler(52f, -34f, 0f);
+            sun.shadowStrength = 0.55f;
+            sunObject.transform.rotation = Quaternion.Euler(50f, -35f, 0f);
+            // a bright, slightly cool fill, so the shaded sides stay soft as in the game
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
+            RenderSettings.ambientLight = new Color(0.60f, 0.63f, 0.70f);
             return (camera);
-        }
-
-        private static void BuildGround()
-        {
-            Shader lit = Shader.Find("Universal Render Pipeline/Simple Lit");
-            Material sand = Material("Sand", lit, SAND);
-            Material edge = Material("SandEdge", lit, SAND_EDGE);
-            Material water = Material("Water", lit, WATER);
-
-            GameObject sea = Flat("Water", PrimitiveType.Plane, water, new Vector3(0f, -0.4f, 22f), new Vector3(40f, 1f, 40f));
-            sea.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
-
-            float length = LANE_END - LANE_START;
-            float middle = (LANE_START + LANE_END) * 0.5f;
-            // the lane's low cliff: a darker, slightly wider sand slab just under it
-            Flat("Lane Edge", PrimitiveType.Cube, edge, new Vector3(0f, -0.26f, middle), new Vector3(LANE_HALF_WIDTH * 2f + 0.7f, 0.5f, length));
-            Flat("Lane", PrimitiveType.Plane, sand, new Vector3(0f, 0f, middle), new Vector3(LANE_HALF_WIDTH * 0.2f, 1f, length * 0.1f));
-        }
-
-        /// <summary>Little islands with palms, rocks and bushes along both shores, as in the game's beach levels.</summary>
-        private static void BuildDecor()
-        {
-            Shader lit = Shader.Find("Universal Render Pipeline/Simple Lit");
-            Material sand = Material("Sand", lit, SAND);
-            Material trunk = Material("Trunk", lit, TRUNK);
-            Material leaf = Material("Leaf", lit, LEAF);
-            Material rock = Material("Rock", lit, ROCK);
-            GameObject root = new GameObject("Decor");
-            Random.InitState(7);
-            float[] rows = { -3f, 3.5f, 10f, 16.5f, 23f, 30f };
-            for (int side = -1; side <= 1; side += 2)
-            {
-                for (int i = 0; i < rows.Length; i++)
-                {
-                    float z = rows[i] + Random.Range(-1f, 1f) + (side > 0 ? 3f : 0f);
-                    float x = side * (LANE_HALF_WIDTH + 2.4f + Random.Range(0f, 1.2f));
-                    Vector3 at = new Vector3(x, 0f, z);
-                    GameObject island = Flat("Island", PrimitiveType.Cylinder, sand, at + new Vector3(0f, -0.3f, 0f), new Vector3(2.6f, 0.18f, 2.2f));
-                    island.transform.SetParent(root.transform, true);
-                    Palm(root.transform, at + new Vector3(Random.Range(-0.4f, 0.4f), 0f, Random.Range(-0.4f, 0.4f)), trunk, leaf, Random.Range(0f, 360f));
-                    if ((i + side) % 2 == 0)
-                    {
-                        GameObject stone = Flat("Rock", PrimitiveType.Sphere, rock, at + new Vector3(-side * 1.1f, 0.1f, 0.8f), new Vector3(0.9f, 0.55f, 0.8f));
-                        stone.transform.SetParent(root.transform, true);
-                    }
-                    else
-                    {
-                        GameObject bush = Flat("Bush", PrimitiveType.Sphere, leaf, at + new Vector3(-side * 0.9f, 0.05f, -0.8f), new Vector3(0.7f, 0.45f, 0.7f));
-                        bush.transform.SetParent(root.transform, true);
-                    }
-                }
-            }
-            SetStatic(root);
-        }
-
-        private static void Palm(Transform parent, Vector3 at, Material trunk, Material leaf, float turn)
-        {
-            GameObject palm = new GameObject("Palm");
-            palm.transform.SetParent(parent, true);
-            palm.transform.position = at;
-            palm.transform.rotation = Quaternion.Euler(0f, turn, 0f);
-            GameObject stem = Flat("Trunk", PrimitiveType.Capsule, trunk, at + new Vector3(0.15f, 1.1f, 0f), new Vector3(0.24f, 1.15f, 0.24f));
-            stem.transform.rotation = Quaternion.Euler(0f, 0f, -8f);
-            stem.transform.SetParent(palm.transform, true);
-            Vector3 top = at + new Vector3(0.3f, 2.25f, 0f);
-            for (int f = 0; f < 4; f++)
-            {
-                GameObject frond = Flat("Frond", PrimitiveType.Sphere, leaf, top, new Vector3(1.9f, 0.28f, 0.55f));
-                frond.transform.rotation = Quaternion.Euler(0f, f * 90f + 45f, 0f) * Quaternion.Euler(0f, 0f, -18f);
-                frond.transform.position = top + frond.transform.right * 0.7f;
-                frond.transform.SetParent(palm.transform, true);
-            }
         }
 
         private static Cannon BuildCannon(Camera camera)
         {
-            Shader lit = Shader.Find("Universal Render Pipeline/Simple Lit");
-            Material rail = Material("Rail", lit, RAIL);
-            GameObject bar = Flat("Rail", PrimitiveType.Cylinder, rail, new Vector3(0f, 0.12f, 0f), new Vector3(0.14f, LANE_HALF_WIDTH - 0.1f, 0.14f));
-            bar.transform.rotation = Quaternion.Euler(0f, 0f, 90f);
-            SetStatic(bar);
-
             GameObject model = AssetDatabase.LoadAssetAtPath<GameObject>(ROOT + "/Art/Models/Cannon_Classic.fbx");
             GameObject cannon = (GameObject)PrefabUtility.InstantiatePrefab(model);
             cannon.name = "Cannon";
@@ -250,7 +166,7 @@ namespace MobControl.EditorTools
             List<Renderer> body = new List<Renderer>();
             foreach (Renderer renderer in cannon.GetComponentsInChildren<Renderer>())
             {
-                // the kit's flat quad for a shadow picture that is not in the kit
+                // the kit's flat quad for a shadow picture that is not in the kit: the scenery adds its own
                 if (renderer.name == "ShadowPlane")
                 {
                     renderer.gameObject.SetActive(false);
@@ -337,7 +253,7 @@ namespace MobControl.EditorTools
         private static CrowdGpuRenderer BuildCrowd(string name, string materialName, Color colour, bool facingCamera, int capacity)
         {
             Material material = Material(materialName, Shader.Find("MobControl/Crowd"), colour);
-            material.SetColor("_ShadowColor", SAND * 0.72f);
+            material.SetColor("_ShadowColor", SAND * 0.84f);
             GameObject root = new GameObject(name);
             CrowdGpuRenderer renderer = root.AddComponent<CrowdGpuRenderer>();
             SerializedObject serialized = new SerializedObject(renderer);
@@ -424,13 +340,12 @@ namespace MobControl.EditorTools
             plates.arraySize = gateCount;
             for (int i = 0; i < gateCount; i++)
             {
-                // a navy plate with the value, as the game's gate signs
-                Image plate = Panel(canvasRect, "Gate sign " + i, rounded, new Color(0.08f, 0.17f, 0.42f, 0.96f), Vector2.zero, new Vector2(128f, 54f));
+                // the value printed on the pad itself, as in the game
+                Image plate = Panel(canvasRect, "Gate sign " + i, rounded, new Color(0f, 0f, 0f, 0f), Vector2.zero, new Vector2(128f, 54f));
                 Projected(plate.rectTransform);
-                Image edge = Panel(plate.rectTransform, "Edge", rounded, new Color(0.55f, 0.82f, 1f, 1f), Vector2.zero, new Vector2(138f, 64f));
-                edge.transform.SetAsFirstSibling();
-                Text label = Label(plate.rectTransform, "Text", font, 42, Color.white, "x2", new Vector2(0f, 2f), new Vector2(128f, 54f));
-                label.GetComponent<Outline>().effectDistance = new Vector2(2f, -2f);
+                Text label = Label(plate.rectTransform, "Text", font, 54, Color.white, "x2", new Vector2(0f, 2f), new Vector2(200f, 70f));
+                label.GetComponent<Outline>().effectColor = new Color(0.10f, 0.22f, 0.52f, 1f);
+                label.GetComponent<Outline>().effectDistance = new Vector2(3f, -3f);
                 labels.GetArrayElementAtIndex(i).objectReferenceValue = label;
                 plates.GetArrayElementAtIndex(i).objectReferenceValue = plate.rectTransform;
             }
@@ -588,8 +503,8 @@ namespace MobControl.EditorTools
         /// <summary>Anchored at the canvas' bottom-left corner: the HUD sets its position from a projected point.</summary>
         private static void Projected(RectTransform rect)
         {
-            rect.anchorMin = Vector2.zero;
-            rect.anchorMax = Vector2.zero;
+            rect.anchorMin = new Vector2(0.5f, 0.5f);
+            rect.anchorMax = new Vector2(0.5f, 0.5f);
         }
 
         private static void Stretch(RectTransform rect)

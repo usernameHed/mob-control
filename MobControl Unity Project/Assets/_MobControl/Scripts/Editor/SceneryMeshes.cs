@@ -1,0 +1,248 @@
+using System.Collections.Generic;
+using UnityEditor;
+using UnityEngine;
+
+namespace MobControl.EditorTools
+{
+    /// <summary>
+    /// The few meshes the scenery needs and the kit does not have: the beach with its wavy shore, the foam strips,
+    /// a palm leaf, a lumpy rock. Each is built from plain lists and saved as an asset so the scene keeps it.
+    /// </summary>
+    public static class SceneryMeshes
+    {
+        public const string FOLDER = "Assets/_MobControl/Art/Models/Scenery/";
+
+        /// <summary>Where the shore is at depth z, for one side (sign -1 left, 1 right): the beach widens toward the tower.</summary>
+        public static float Shore(float z, float sign)
+        {
+            float phase = sign > 0f ? 2.3f : 0.4f;
+            // a narrow strip of water beside the lane up to the gates, then a wide sandy field around the tower
+            float grow = Mathf.Clamp(z + 6f, 0f, 24f) * 0.05f + Mathf.Clamp(z - 18f, 0f, 22f) * 0.22f;
+            return (4.9f + grow + 0.3f * Mathf.Sin(z * 0.31f + phase) + 0.15f * Mathf.Sin(z * 0.87f + phase * 2f));
+        }
+
+        /// <summary>The beach: rows of two shore points from zFrom to zTo, textured in world metres (one tile per 10 m).</summary>
+        public static Mesh Beach(float zFrom, float zTo, float step)
+        {
+            List<Vector3> vertices = new List<Vector3>();
+            List<Vector2> uvs = new List<Vector2>();
+            List<int> triangles = new List<int>();
+            int rows = Mathf.CeilToInt((zTo - zFrom) / step) + 1;
+            for (int r = 0; r < rows; r++)
+            {
+                float z = zFrom + r * step;
+                float left = -Shore(z, -1f) - 0.25f;
+                float right = Shore(z, 1f) + 0.25f;
+                vertices.Add(new Vector3(left, 0f, z));
+                vertices.Add(new Vector3(0f, 0f, z));
+                vertices.Add(new Vector3(right, 0f, z));
+                uvs.Add(new Vector2(left / 10f, z / 10f));
+                uvs.Add(new Vector2(0f, z / 10f));
+                uvs.Add(new Vector2(right / 10f, z / 10f));
+                if (r > 0)
+                {
+                    int a = (r - 1) * 3;
+                    int b = r * 3;
+                    Quad(triangles, a, a + 1, b + 1, b);
+                    Quad(triangles, a + 1, a + 2, b + 2, b + 1);
+                }
+            }
+            return (Finish("Beach", vertices, uvs, null, triangles));
+        }
+
+        /// <summary>
+        /// A band following one shore, from inner to outer metres past the shore line, with the alpha given at the
+        /// inner, middle and outer edge: the foam that laps onto the sand, and the fainter wave line offshore.
+        /// </summary>
+        public static Mesh ShoreBand(string name, float sign, float zFrom, float zTo, float step, float inner, float outer, float alphaInner, float alphaMiddle, float alphaOuter)
+        {
+            List<Vector3> vertices = new List<Vector3>();
+            List<Vector2> uvs = new List<Vector2>();
+            List<Color> colours = new List<Color>();
+            List<int> triangles = new List<int>();
+            int rows = Mathf.CeilToInt((zTo - zFrom) / step) + 1;
+            float middle = (inner + outer) * 0.5f;
+            for (int r = 0; r < rows; r++)
+            {
+                float z = zFrom + r * step;
+                float shore = Shore(z, sign);
+                // the band breathes a little along the shore, so it does not read as a ruled line
+                float sway = 0.12f * Mathf.Sin(z * 1.7f + sign);
+                vertices.Add(new Vector3(sign * (shore + inner + sway), 0f, z));
+                vertices.Add(new Vector3(sign * (shore + middle + sway), 0f, z));
+                vertices.Add(new Vector3(sign * (shore + outer + sway), 0f, z));
+                for (int k = 0; k < 3; k++)
+                {
+                    uvs.Add(new Vector2(0.5f, 0.5f));
+                }
+                colours.Add(new Color(1f, 1f, 1f, alphaInner));
+                colours.Add(new Color(1f, 1f, 1f, alphaMiddle));
+                colours.Add(new Color(1f, 1f, 1f, alphaOuter));
+                if (r > 0)
+                {
+                    int a = (r - 1) * 3;
+                    int b = r * 3;
+                    Quad(triangles, a, a + 1, b + 1, b);
+                    Quad(triangles, a + 1, a + 2, b + 2, b + 1);
+                }
+            }
+            return (Finish(name, vertices, uvs, colours, triangles));
+        }
+
+        /// <summary>A palm leaf along +X: a drooping rib with the blade widest near the base, double-sided.</summary>
+        public static Mesh Leaf(float length, float width)
+        {
+            List<Vector3> vertices = new List<Vector3>();
+            List<Vector2> uvs = new List<Vector2>();
+            List<Color> colours = new List<Color>();
+            List<int> triangles = new List<int>();
+            int segments = 7;
+            for (int s = 0; s <= segments; s++)
+            {
+                float t = s / (float)segments;
+                float x = t * length;
+                // rises a little then droops
+                float y = 0.35f * Mathf.Sin(t * 2.4f) - 0.55f * t * t;
+                float half = width * 0.5f * Mathf.Sin(Mathf.Pow(t, 0.6f) * Mathf.PI) + 0.02f;
+                // the blade folds down from the rib
+                float fold = half * 0.45f;
+                vertices.Add(new Vector3(x, y - fold, -half));
+                vertices.Add(new Vector3(x, y, 0f));
+                vertices.Add(new Vector3(x, y - fold, half));
+                for (int k = 0; k < 3; k++)
+                {
+                    uvs.Add(new Vector2(t, k * 0.5f));
+                    // darker toward the trunk
+                    colours.Add(Color.Lerp(new Color(0.72f, 0.80f, 0.55f), Color.white, t));
+                }
+                if (s > 0)
+                {
+                    int a = (s - 1) * 3;
+                    int b = s * 3;
+                    Quad(triangles, a, a + 1, b + 1, b);
+                    Quad(triangles, a + 1, a + 2, b + 2, b + 1);
+                }
+            }
+            // the back faces, so the leaf shows from below and from behind
+            int count = triangles.Count;
+            for (int i = 0; i < count; i += 3)
+            {
+                triangles.Add(triangles[i]);
+                triangles.Add(triangles[i + 2]);
+                triangles.Add(triangles[i + 1]);
+            }
+            return (Finish("Leaf", vertices, uvs, colours, triangles));
+        }
+
+        /// <summary>A lumpy boulder: a subdivided octahedron pushed in and out, flat shaded.</summary>
+        public static Mesh Rock(int seed, int passes)
+        {
+            Random.State saved = Random.state;
+            Random.InitState(seed);
+            List<Vector3> points = new List<Vector3>();
+            List<int> faces = new List<int>();
+            Vector3[] axes = { Vector3.right, Vector3.up, Vector3.forward, Vector3.left, Vector3.down, Vector3.back };
+            points.AddRange(axes);
+            int[] octa = { 0, 1, 2, 2, 1, 3, 3, 1, 5, 5, 1, 0, 2, 4, 0, 3, 4, 2, 5, 4, 3, 0, 4, 5 };
+            faces.AddRange(octa);
+            for (int pass = 0; pass < passes; pass++)
+            {
+                List<int> next = new List<int>();
+                for (int i = 0; i < faces.Count; i += 3)
+                {
+                    int a = faces[i];
+                    int b = faces[i + 1];
+                    int c = faces[i + 2];
+                    int ab = Mid(points, a, b);
+                    int bc = Mid(points, b, c);
+                    int ca = Mid(points, c, a);
+                    next.AddRange(new[] { a, ab, ca, ab, b, bc, ca, bc, c, ab, bc, ca });
+                }
+                faces = next;
+            }
+            // push each point in or out, more at the top so the rock sits flat
+            Vector3 bumps = new Vector3(Random.Range(0f, 9f), Random.Range(0f, 9f), Random.Range(0f, 9f));
+            for (int i = 0; i < points.Count; i++)
+            {
+                Vector3 p = points[i].normalized;
+                float n = Mathf.Sin(p.x * 3.1f + bumps.x) * Mathf.Sin(p.y * 2.7f + bumps.y) * 0.5f + Mathf.Sin(p.z * 4.3f + bumps.z) * 0.3f;
+                float r = 1f + n * 0.22f;
+                p *= r;
+                if (p.y < -0.25f)
+                {
+                    // a flat bottom, half buried
+                    p.y = -0.25f;
+                }
+                points[i] = p;
+            }
+            // flat shading: one vertex per face corner
+            List<Vector3> vertices = new List<Vector3>();
+            List<Vector2> uvs = new List<Vector2>();
+            List<int> triangles = new List<int>();
+            for (int i = 0; i < faces.Count; i++)
+            {
+                vertices.Add(points[faces[i]]);
+                uvs.Add(Vector2.zero);
+                triangles.Add(i);
+            }
+            Random.state = saved;
+            return (Finish("Rock" + seed, vertices, uvs, null, triangles));
+        }
+
+        private static int Mid(List<Vector3> points, int a, int b)
+        {
+            points.Add((points[a] + points[b]) * 0.5f);
+            return (points.Count - 1);
+        }
+
+        private static void Quad(List<int> triangles, int a, int b, int c, int d)
+        {
+            triangles.Add(a);
+            triangles.Add(c);
+            triangles.Add(b);
+            triangles.Add(a);
+            triangles.Add(d);
+            triangles.Add(c);
+        }
+
+        private static Mesh Finish(string name, List<Vector3> vertices, List<Vector2> uvs, List<Color> colours, List<int> triangles)
+        {
+            Mesh mesh = new Mesh();
+            mesh.name = name;
+            mesh.SetVertices(vertices);
+            mesh.SetUVs(0, uvs);
+            if (colours != null)
+            {
+                mesh.SetColors(colours);
+            }
+            mesh.SetTriangles(triangles, 0);
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            return (mesh);
+        }
+
+        /// <summary>Saves (or replaces) the mesh as an asset and returns the saved copy.</summary>
+        public static Mesh Save(Mesh mesh)
+        {
+            System.IO.Directory.CreateDirectory(FOLDER);
+            string path = FOLDER + mesh.name + ".asset";
+            Mesh existing = AssetDatabase.LoadAssetAtPath<Mesh>(path);
+            if (existing != null)
+            {
+                existing.Clear();
+                existing.indexFormat = mesh.indexFormat;
+                existing.SetVertices(mesh.vertices);
+                existing.SetUVs(0, mesh.uv);
+                existing.SetColors(mesh.colors);
+                existing.SetTriangles(mesh.triangles, 0);
+                existing.RecalculateNormals();
+                existing.RecalculateBounds();
+                EditorUtility.SetDirty(existing);
+                Object.DestroyImmediate(mesh);
+                return (existing);
+            }
+            AssetDatabase.CreateAsset(mesh, path);
+            return (mesh);
+        }
+    }
+}

@@ -1,0 +1,339 @@
+using System.Collections.Generic;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace MobControl.EditorTools
+{
+    /// <summary>
+    /// The beach level of the game: a sandy lane widening toward the tower, turquoise water with foam lapping the
+    /// shore, palms, boulders, clay pots and coloured pebbles along both sides, soft shadows under everything, and the
+    /// two grey track lines across the lane. Every piece that shares a material is combined into one mesh at build
+    /// time (world space), so the whole scenery is about fifteen draw calls whatever the device.
+    /// </summary>
+    public static class SceneryBuilder
+    {
+        private const string TEXTURES = TextureFactory.FOLDER;
+
+        private static readonly Color TRUNK = new Color(0.64f, 0.46f, 0.30f);
+        private static readonly Color TRUNK_RING = new Color(0.56f, 0.39f, 0.25f);
+        private static readonly Color LEAF = new Color(0.52f, 0.80f, 0.36f);
+        private static readonly Color CROWN = new Color(0.45f, 0.30f, 0.18f);
+        private static readonly Color ROCK_TAN = new Color(0.88f, 0.74f, 0.53f);
+        private static readonly Color ROCK_PURPLE = new Color(0.66f, 0.58f, 0.82f);
+        private static readonly Color CLAY = new Color(0.86f, 0.50f, 0.33f);
+        private static readonly Color RAIL = new Color(0.72f, 0.78f, 0.82f);
+        private static readonly Color SHADOW = new Color(0.35f, 0.25f, 0.12f, 0.5f);
+        private static readonly Color[] PEBBLES =
+        {
+            new Color(0.99f, 0.58f, 0.26f), new Color(0.99f, 0.48f, 0.62f), new Color(1f, 1f, 1f), new Color(0.56f, 0.82f, 1f)
+        };
+
+        /// <summary>One list of pieces per material, combined into one mesh at the end.</summary>
+        private sealed class Batch
+        {
+            public readonly Material Material;
+            public readonly List<CombineInstance> Pieces = new List<CombineInstance>();
+            public Batch(Material material) { Material = material; }
+        }
+
+        private static Dictionary<string, Batch> s_batches;
+        private static Mesh s_cylinder;
+        private static Mesh s_sphere;
+        private static Mesh s_quad;
+        private static Mesh s_leaf;
+        private static Mesh[] s_rocks;
+        private static Mesh s_pebble;
+
+        public static void Build(float laneHalfWidth, float towerZ, Transform cannon)
+        {
+            s_batches = new Dictionary<string, Batch>();
+            s_cylinder = PrimitiveMesh(PrimitiveType.Cylinder);
+            s_sphere = PrimitiveMesh(PrimitiveType.Sphere);
+            s_quad = SceneryMeshes.Save(QuadMesh());
+            s_leaf = SceneryMeshes.Save(SceneryMeshes.Leaf(2.4f, 0.78f));
+            s_rocks = new[] { SceneryMeshes.Save(SceneryMeshes.Rock(1, 2)), SceneryMeshes.Save(SceneryMeshes.Rock(2, 2)), SceneryMeshes.Save(SceneryMeshes.Rock(3, 2)) };
+            s_pebble = SceneryMeshes.Save(SceneryMeshes.Rock(9, 1));
+
+            Shader lit = Shader.Find("Universal Render Pipeline/Simple Lit");
+            Shader overlay = Shader.Find("MobControl/Overlay");
+            GameObject root = new GameObject("Scenery");
+
+            Ground(root.transform, lit, overlay);
+            Rails(laneHalfWidth, towerZ);
+            Random.InitState(2026);
+            Palms();
+            Rocks();
+            Pots();
+            Pebbles(laneHalfWidth);
+            // the tower's own soft shadow, a little toward the camera as the sun is behind it
+            Shadow(new Vector3(0.2f, 0f, towerZ + 0.3f), 5.2f, 4.2f);
+
+            if (cannon != null)
+            {
+                // the cannon's soft shadow rides with it
+                GameObject under = new GameObject("Soft Shadow");
+                under.transform.SetParent(cannon, false);
+                under.transform.localPosition = new Vector3(0f, 0.02f, 0f);
+                under.transform.localScale = new Vector3(3.2f, 1f, 3.2f);
+                under.AddComponent<MeshFilter>().sharedMesh = s_quad;
+                MeshRenderer underRenderer = under.AddComponent<MeshRenderer>();
+                underRenderer.sharedMaterial = OverlayMaterial("Shadow", overlay, "SoftShadow.png", SHADOW);
+                underRenderer.shadowCastingMode = ShadowCastingMode.Off;
+                underRenderer.receiveShadows = false;
+            }
+
+            foreach (KeyValuePair<string, Batch> pair in s_batches)
+            {
+                Mesh combined = new Mesh();
+                combined.name = "Scenery_" + pair.Key;
+                combined.indexFormat = IndexFormat.UInt32;
+                combined.CombineMeshes(pair.Value.Pieces.ToArray(), true, true);
+                combined.RecalculateBounds();
+                combined = SceneryMeshes.Save(combined);
+                GameObject piece = new GameObject(pair.Key);
+                piece.transform.SetParent(root.transform, false);
+                piece.AddComponent<MeshFilter>().sharedMesh = combined;
+                MeshRenderer renderer = piece.AddComponent<MeshRenderer>();
+                renderer.sharedMaterial = pair.Value.Material;
+                bool decal = pair.Value.Material.shader == overlay;
+                renderer.shadowCastingMode = decal || pair.Key.StartsWith("Pebble") ? ShadowCastingMode.Off : ShadowCastingMode.On;
+                renderer.receiveShadows = !decal;
+            }
+            foreach (Transform child in root.GetComponentsInChildren<Transform>())
+            {
+                child.gameObject.isStatic = true;
+            }
+            AssetDatabase.SaveAssets();
+        }
+
+        private static void Ground(Transform root, Shader lit, Shader overlay)
+        {
+            Material water = TexturedMaterial("Water", lit, "Water.png", Color.white);
+            water.mainTextureScale = new Vector2(16f, 16f);
+            GameObject sea = GameObject.CreatePrimitive(PrimitiveType.Plane);
+            sea.name = "Water";
+            sea.transform.SetParent(root, false);
+            sea.transform.position = new Vector3(0f, -0.08f, 22f);
+            sea.transform.localScale = new Vector3(20f, 1f, 20f);
+            Object.DestroyImmediate(sea.GetComponent<Collider>());
+            MeshRenderer seaRenderer = sea.GetComponent<MeshRenderer>();
+            seaRenderer.sharedMaterial = water;
+            seaRenderer.shadowCastingMode = ShadowCastingMode.Off;
+
+            Material sand = TexturedMaterial("Beach", lit, "Sand.png", Color.white);
+            GameObject beach = new GameObject("Beach");
+            beach.transform.SetParent(root, false);
+            beach.AddComponent<MeshFilter>().sharedMesh = SceneryMeshes.Save(SceneryMeshes.Beach(-18f, 66f, 1.5f));
+            MeshRenderer beachRenderer = beach.AddComponent<MeshRenderer>();
+            beachRenderer.sharedMaterial = sand;
+            beachRenderer.shadowCastingMode = ShadowCastingMode.Off;
+
+            // foam lapping onto the sand, and a fainter wave line a little offshore
+            Material foam = OverlayMaterial("Foam", overlay, null, Color.white);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                Add("Foam", foam, SceneryMeshes.Save(SceneryMeshes.ShoreBand("Foam" + (side < 0 ? "L" : "R"), side, -18f, 66f, 1f, -0.35f, 0.8f, 0f, 0.92f, 0f)), Matrix4x4.Translate(new Vector3(0f, 0.015f, 0f)));
+                Add("Foam", foam, SceneryMeshes.Save(SceneryMeshes.ShoreBand("Wave" + (side < 0 ? "L" : "R"), side, -18f, 66f, 1f, 1.25f, 1.95f, 0f, 0.45f, 0f)), Matrix4x4.Translate(new Vector3(0f, 0.015f, 0f)));
+            }
+        }
+
+        /// <summary>The grey lines across the lane: the cannon's track, and the enemies' line below the tower.</summary>
+        private static void Rails(float laneHalfWidth, float towerZ)
+        {
+            Material rail = PlainMaterial("Rail", RAIL);
+            Matrix4x4 near = Matrix4x4.TRS(new Vector3(0f, 0.015f, 0f), Quaternion.identity, new Vector3(laneHalfWidth * 2f - 0.3f, 0.03f, 0.14f));
+            Matrix4x4 far = Matrix4x4.TRS(new Vector3(0f, 0.015f, towerZ - 3.2f), Quaternion.identity, new Vector3(laneHalfWidth * 2f - 0.3f, 0.03f, 0.14f));
+            Add("Rail", rail, PrimitiveMesh(PrimitiveType.Cube), near);
+            Add("Rail", rail, PrimitiveMesh(PrimitiveType.Cube), far);
+        }
+
+        private static void Palms()
+        {
+            Material trunk = PlainMaterial("Trunk", TRUNK);
+            Material ring = PlainMaterial("TrunkRing", TRUNK_RING);
+            Material leaf = PlainMaterial("Leaf", LEAF);
+            Material crown = PlainMaterial("Crown", CROWN);
+            // (side, z, metres past the shore line, lean toward the lane, size): the near ones frame the cannon, the far ones the tower
+            float[,] spots =
+            {
+                { -1f, -2.5f, 0.1f, 0.35f, 1.05f }, { 1f, -0.5f, 0.2f, 0.30f, 1f }, { -1f, 12.5f, 0.15f, 0.3f, 1.1f }, { 1f, 14.5f, 0.1f, 0.25f, 0.95f },
+                { -1f, 27f, 1.2f, 0.2f, 1.1f }, { 1f, 25f, 1.0f, 0.2f, 1.05f }, { -1f, 38f, 0.8f, 0.15f, 1.2f }, { 1f, 40f, 0.6f, 0.15f, 1.15f },
+                { -1f, 5.5f, 0.6f, 0.3f, 0.75f }, { 1f, 32f, 1.5f, 0.2f, 0.8f }
+            };
+            for (int i = 0; i < spots.GetLength(0); i++)
+            {
+                float z = spots[i, 1];
+                float x = spots[i, 0] * (SceneryMeshes.Shore(z, spots[i, 0]) + spots[i, 2]);
+                float lean = spots[i, 3] * (x < 0f ? 1f : -1f);
+                float size = spots[i, 4];
+                Vector3 at = new Vector3(x, 0f, z);
+                Vector3 top = at;
+                float radius = 0.19f * size;
+                int segments = 6;
+                for (int s = 0; s < segments; s++)
+                {
+                    float height = 0.46f * size;
+                    Vector3 next = top + new Vector3(lean * height * 0.45f, height, 0f);
+                    Vector3 middle = (top + next) * 0.5f;
+                    Quaternion tilt = Quaternion.FromToRotation(Vector3.up, next - top);
+                    float r = radius * (1f - s * 0.07f);
+                    // a Unity cylinder is 2 units tall: half the height as its y scale
+                    Add(s % 2 == 0 ? "Trunk" : "TrunkRing", s % 2 == 0 ? trunk : ring, s_cylinder, Matrix4x4.TRS(middle, tilt, new Vector3(r * 2f, height * 0.56f, r * 2f)));
+                    top = next;
+                }
+                Add("Crown", crown, s_sphere, Matrix4x4.TRS(top, Quaternion.identity, Vector3.one * radius * 2.4f));
+                int leaves = 7;
+                float turn0 = Random.Range(0f, 360f);
+                for (int l = 0; l < leaves; l++)
+                {
+                    float turn = turn0 + l * 360f / leaves + Random.Range(-8f, 8f);
+                    float droop = Random.Range(-4f, 14f);
+                    Quaternion rotation = Quaternion.Euler(0f, turn, 0f) * Quaternion.Euler(0f, 0f, -droop);
+                    float scale = size * Random.Range(0.92f, 1.08f);
+                    Add("Leaf", leaf, s_leaf, Matrix4x4.TRS(top + Vector3.up * 0.05f, rotation, Vector3.one * scale));
+                }
+                Shadow(at + new Vector3(lean * 0.3f, 0f, 0.1f), 1.4f * size, 1.1f * size);
+            }
+        }
+
+        private static void Rocks()
+        {
+            Material tan = PlainMaterial("RockTan", ROCK_TAN);
+            Material purple = PlainMaterial("RockPurple", ROCK_PURPLE);
+            // (x, z, size, purple)
+            float[,] spots =
+            {
+                { -7.2f, 30f, 1.3f, 0f }, { -8.4f, 31.5f, 0.9f, 1f }, { -6.4f, 32.3f, 0.7f, 0f }, { 7.6f, 29f, 1.4f, 0f }, { 9f, 30.6f, 0.8f, 1f },
+                { -6.6f, 20f, 0.55f, 1f }, { 7.9f, 19f, 0.6f, 0f }, { -5.9f, 7.8f, 0.45f, 1f }, { 6.2f, 9f, 0.5f, 0f },
+                { -8.8f, 42f, 1.6f, 0f }, { 8.2f, 45f, 1.5f, 0f }, { -7.5f, 36f, 0.8f, 1f }, { 9.6f, 36f, 0.7f, 1f }
+            };
+            for (int i = 0; i < spots.GetLength(0); i++)
+            {
+                Vector3 at = new Vector3(spots[i, 0], 0f, spots[i, 1]);
+                float size = spots[i, 2];
+                Mesh mesh = s_rocks[i % s_rocks.Length];
+                Quaternion turn = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f);
+                Add(spots[i, 3] > 0.5f ? "RockPurple" : "RockTan", spots[i, 3] > 0.5f ? purple : tan, mesh, Matrix4x4.TRS(at + Vector3.up * size * 0.22f, turn, new Vector3(size, size * 0.8f, size * 0.9f)));
+                Shadow(at + new Vector3(0.15f * size, 0f, -0.1f * size), size * 2.4f, size * 2.1f);
+            }
+        }
+
+        private static void Pots()
+        {
+            Material clay = PlainMaterial("Clay", CLAY);
+            float[,] spots = { { -7.9f, 23.5f, 0.55f }, { -7.0f, 24.6f, 0.45f }, { -8.3f, 25.2f, 0.4f }, { 8.6f, 22f, 0.5f }, { 9.4f, 23.1f, 0.4f } };
+            for (int i = 0; i < spots.GetLength(0); i++)
+            {
+                Vector3 at = new Vector3(spots[i, 0], 0f, spots[i, 1]);
+                float size = spots[i, 2];
+                Add("Clay", clay, s_sphere, Matrix4x4.TRS(at + Vector3.up * size * 0.5f, Quaternion.identity, new Vector3(size, size * 0.95f, size)));
+                Add("Clay", clay, s_cylinder, Matrix4x4.TRS(at + Vector3.up * size * 0.98f, Quaternion.identity, new Vector3(size * 0.62f, size * 0.05f, size * 0.62f)));
+                Shadow(at + new Vector3(0.1f * size, 0f, -0.05f * size), size * 2.3f, size * 2f);
+            }
+        }
+
+        /// <summary>Little coloured stones on the sand, denser near the shore, a few on the lane's edges.</summary>
+        private static void Pebbles(float laneHalfWidth)
+        {
+            Material[] materials = new Material[PEBBLES.Length];
+            for (int i = 0; i < PEBBLES.Length; i++)
+            {
+                materials[i] = PlainMaterial("Pebble" + i, PEBBLES[i]);
+            }
+            for (int i = 0; i < 46; i++)
+            {
+                float z = Random.Range(-7f, 46f);
+                float side = Random.value < 0.5f ? -1f : 1f;
+                float shore = SceneryMeshes.Shore(z, side);
+                // two thirds beside the lane, one third on its edges
+                float x = i % 3 == 0 ? Random.Range(laneHalfWidth - 1.3f, laneHalfWidth - 0.2f) : Random.Range(laneHalfWidth + 0.3f, shore - 0.4f);
+                float size = Random.Range(0.1f, 0.2f);
+                int colour = Random.Range(0, PEBBLES.Length);
+                Add("Pebble" + colour, materials[colour], s_pebble, Matrix4x4.TRS(new Vector3(side * x, 0f, z), Quaternion.Euler(0f, Random.Range(0f, 360f), 0f), new Vector3(size, size * 0.55f, size * 0.85f)));
+            }
+        }
+
+        private static void Shadow(Vector3 at, float width, float depth)
+        {
+            Material shadow = OverlayMaterial("Shadow", Shader.Find("MobControl/Overlay"), "SoftShadow.png", SHADOW);
+            Add("Shadow", shadow, s_quad, Matrix4x4.TRS(at + Vector3.up * 0.01f, Quaternion.identity, new Vector3(width, 1f, depth)));
+        }
+
+        private static void Add(string batch, Material material, Mesh mesh, Matrix4x4 transform)
+        {
+            Batch list;
+            if (!s_batches.TryGetValue(batch, out list))
+            {
+                list = new Batch(material);
+                s_batches.Add(batch, list);
+            }
+            CombineInstance instance = new CombineInstance();
+            instance.mesh = mesh;
+            instance.transform = transform;
+            list.Pieces.Add(instance);
+        }
+
+        private static Mesh PrimitiveMesh(PrimitiveType type)
+        {
+            GameObject temporary = GameObject.CreatePrimitive(type);
+            Mesh mesh = temporary.GetComponent<MeshFilter>().sharedMesh;
+            Object.DestroyImmediate(temporary);
+            return (mesh);
+        }
+
+        /// <summary>A unit quad on the ground (x and z from -0.5 to 0.5), facing up, for the decals.</summary>
+        private static Mesh QuadMesh()
+        {
+            Mesh mesh = new Mesh();
+            mesh.name = "GroundQuad";
+            mesh.vertices = new[] { new Vector3(-0.5f, 0f, -0.5f), new Vector3(0.5f, 0f, -0.5f), new Vector3(0.5f, 0f, 0.5f), new Vector3(-0.5f, 0f, 0.5f) };
+            mesh.uv = new[] { new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(0f, 1f) };
+            mesh.colors = new[] { Color.white, Color.white, Color.white, Color.white };
+            mesh.triangles = new[] { 0, 2, 1, 0, 3, 2 };
+            mesh.RecalculateNormals();
+            return (mesh);
+        }
+
+        private static Material PlainMaterial(string name, Color colour)
+        {
+            Material material = MaterialAsset(name, Shader.Find("Universal Render Pipeline/Simple Lit"));
+            material.SetColor("_BaseColor", colour);
+            material.SetFloat("_Smoothness", 0f);
+            material.SetFloat("_SpecularHighlights", 0f);
+            material.DisableKeyword("_SPECULAR_COLOR");
+            return (material);
+        }
+
+        private static Material TexturedMaterial(string name, Shader shader, string texture, Color colour)
+        {
+            Material material = PlainMaterial(name, colour);
+            material.shader = shader;
+            material.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(TEXTURES + texture));
+            material.SetColor("_BaseColor", colour);
+            return (material);
+        }
+
+        private static Material OverlayMaterial(string name, Shader overlay, string texture, Color colour)
+        {
+            Material material = MaterialAsset(name, overlay);
+            material.SetColor("_BaseColor", colour);
+            material.SetTexture("_MainTex", texture == null ? null : AssetDatabase.LoadAssetAtPath<Texture2D>(TEXTURES + texture));
+            return (material);
+        }
+
+        private static Material MaterialAsset(string name, Shader shader)
+        {
+            string path = "Assets/_MobControl/Art/Materials/" + name + ".mat";
+            Material material = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (material == null)
+            {
+                material = new Material(shader);
+                AssetDatabase.CreateAsset(material, path);
+            }
+            material.shader = shader;
+            EditorUtility.SetDirty(material);
+            return (material);
+        }
+    }
+}
