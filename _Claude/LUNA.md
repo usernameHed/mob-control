@@ -43,12 +43,16 @@ prefer arrays over `List`, avoid passing big structs around (they are copied eac
 2. **Dependencies** (already on this Mac, checked 2026-12-04): .NET SDK (`dotnet --list-sdks`) and Mono with MSBuild
    (`/Library/Frameworks/Mono.framework/Versions/Current/bin/msbuild`). On a new Mac:
    `brew install --cask dotnet-sdk mono-mdk`.
-3. **Download the plugin** from your Playworks account (it is not on the Asset Store nor a package registry) [?]:
-   the account page has a "Download plugin" link. Unzip it **outside** the project: `/Users/hed/GIT/Unity/Luna/`
-   (one copy shared by every playable project; not in this repo, Voodoo gets it from their own account).
-4. **Add it to the project**: `Packages/manifest.json` gets
-   `"uk.lunalabs.luna": "file:../../../Luna/scripts"` (a relative path from `MobControl Unity Project/Packages/`; the
-   Package Manager's "Add package from disk" writes an absolute path, which breaks on another machine).
+3. **Download the plugin** (done 2026-12-04, 7.2.0): Playworks site > your name (top right) > **Downloads**:
+   https://playground.lunalabs.io/downloads > "Unity Playworks Plugin" > Download (a 213 MB zip, ~590 MB unzipped:
+   the converter, Node, ffmpeg, ImageMagick...). The same page has a **tutorial project**, worth a look once.
+   Unzip it **outside** the project: `/Users/hed/GIT/Unity/Luna/` (one copy for every playable project, not in git).
+4. **Add it to the project** (done): `Packages/manifest.json` has
+   `"com.unity.playworks.upp": "file:../../../Luna/scripts"` (relative to `MobControl Unity Project/Packages/`; the
+   Package Manager's "Add package from disk" writes an absolute path, which breaks on another machine). On first
+   import Unity runs its API Updater on the plugin DLLs and the plugin adds `Assets/SVC_Luna.asset` (its shader
+   variant list: commit it). For the zip sent to Voodoo, the path will not exist on their machine: say in the
+   readme that they add their own plugin (or embed `scripts/` in `Packages/`, 1.3 MB) [decide at Step 7].
    Docs: https://docs.lunalabs.io/docs/playable/setup/install-plugin
 5. **Open the window**: Unity menu **Tools > Playworks Plugin** (Cmd+E). Log in with the account.
 
