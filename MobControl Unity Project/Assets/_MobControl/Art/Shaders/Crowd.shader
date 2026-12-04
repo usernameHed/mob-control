@@ -8,6 +8,9 @@ Shader "MobControl/Crowd"
     Properties
     {
         _BaseColor ("Colour", Color) = (0.2, 0.55, 1, 1)
+        // the game's toy ramp: a deep saturated shade, the team colour, a bright cool highlight (CrowdGpuRenderer.SetColor)
+        _ShadeColor ("Shaded side", Color) = (0.05, 0.22, 0.62, 1)
+        _LightColor ("Lit top", Color) = (0.2, 0.85, 1, 1)
         _ShadowColor ("Shadow on the sand", Color) = (0.72, 0.58, 0.34, 1)
         _Ambient ("Ambient", Color) = (0.45, 0.5, 0.62, 1)
         _Facing ("Facing (1 up the lane, -1 toward the camera)", Float) = 1
@@ -32,6 +35,8 @@ Shader "MobControl/Crowd"
             // 128 float4 stays well under the 256 vertex uniform vectors every WebGL2 device must offer.
             float4 _Units[128];
             half4 _BaseColor;
+            half4 _ShadeColor;
+            half4 _LightColor;
             half4 _ShadowColor;
             half4 _Ambient;
             float _Facing;
@@ -95,24 +100,28 @@ Shader "MobControl/Crowd"
             {
                 Light sun = GetMainLight();
                 half3 n = normalize(input.normal);
-                // half-Lambert: the toy look of the game, no black undersides
-                // a clear lit side and shaded side (wrapped, never black), light as brightness only: the warm sun
-                // colour would grey the team colour, the game keeps it pure
-                half light = saturate(dot(n, sun.direction) * 0.6 + 0.4);
-                half3 lit = _BaseColor.rgb * (0.32 + 0.8 * light);
-                lit += _BaseColor.rgb * saturate(n.y) * 0.22;
-                // baked: occlusion (arms against the body, under the head) and a darker bottom near the sand
-                half ao = lerp(0.25, 1.0, saturate(input.ao));
-                lit *= ao * lerp(0.5, 1.0, saturate(input.height * 1.8));
-                // the plastic toy sheen: a soft highlight toward the sun
+                // the game's glossy toy: a three-colour ramp (deep shade, team colour, bright cool top) over the
+                // light, so the hue turns as it brightens instead of washing to white
                 half3 toCamera = -UNITY_MATRIX_V[2].xyz;
+                // the game's: most of the body in the deep shade, the team colour on the lit side, the bright top only
+                // where the surface faces the sky
+                half light = saturate(dot(n, sun.direction));
+                half up = saturate(n.y);
+                half3 lit = lerp(_ShadeColor.rgb, _BaseColor.rgb, smoothstep(0.05, 0.6, light + up * 0.4));
+                lit = lerp(lit, _LightColor.rgb, smoothstep(0.4, 0.9, max(up, light * 0.8)));
+                // baked: occlusion (arms against the body, under the head) and a darker bottom near the sand, pulling
+                // toward the shade colour rather than black
+                half ao = lerp(0.55, 1.0, saturate(input.ao)) * lerp(0.75, 1.0, saturate(input.height * 1.8));
+                lit = lerp(_ShadeColor.rgb * 0.8, lit, ao);
+                // the shine: a tight white spot toward the sun, and a thin bright rim on the top edges
                 half3 halfway = normalize(sun.direction + toCamera);
-                half gloss = pow(saturate(dot(n, halfway)), 18.0) * 0.35;
-                lit += gloss * sun.color;
-                // a dark edge where the surface turns away from the camera: the game's outlined toy look
+                half spot = pow(saturate(dot(n, halfway)), 64.0) * 0.35;
+                half rim = pow(1.0 - saturate(dot(n, toCamera)), 3.0) * saturate(n.y + 0.3) * 0.5;
+                lit += spot * half3(1.0, 1.0, 1.0) + rim * _LightColor.rgb;
+                // a thin darker edge at the very outline, where the surface turns away from the camera
                 half edge = 1.0 - saturate(dot(n, toCamera));
-                edge = edge * edge * edge * edge * edge;
-                lit = lerp(lit, _BaseColor.rgb * 0.38, edge * 0.55);
+                edge = edge * edge * edge * edge * edge * edge;
+                lit = lerp(lit, _ShadeColor.rgb * 0.7, edge * 0.6);
                 // just shot: gold, then white, then its own colour (the game's pop out of the cannon)
                 half3 gold = half3(1.0, 0.8, 0.25) * (0.75 + 0.35 * light);
                 half early = saturate((input.flash - 0.6) * 4.0);

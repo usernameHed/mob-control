@@ -57,9 +57,9 @@ namespace MobControl.Gameplay
         [SerializeField] private bool _showFps = true;
 
         [LunaPlaygroundField("Blue team colour", 1, "Look")]
-        [SerializeField] private Color _blueColor = new Color(0.16f, 0.58f, 1f);
+        [SerializeField] private Color _blueColor = new Color(0.03f, 0.55f, 1f);
         [LunaPlaygroundField("Red team colour", 2, "Look")]
-        [SerializeField] private Color _redColor = new Color(1f, 0.34f, 0.40f);
+        [SerializeField] private Color _redColor = new Color(0.99f, 0.26f, 0.32f);
         [LunaPlaygroundField("End card title (win)", 3, "Look")]
         [SerializeField] private string _winTitle = "VICTORY!";
         [LunaPlaygroundField("End card title (fail)", 4, "Look")]
