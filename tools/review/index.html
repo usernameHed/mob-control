@@ -22,6 +22,10 @@
   p { margin: 0 0 12px; color: var(--dim); }
   .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
   figure { margin: 0; }
+  figure.wide { margin: 0 0 16px; }
+  .tests { margin: 0; padding-left: 18px; }
+  .tests li { margin: 6px 0; }
+  .tests a { color: var(--gold); font-weight: 700; }
   figure img { display: block; width: 100%; height: auto; border-radius: 10px; background: #000; cursor: zoom-in; }
   figcaption { margin-top: 4px; font-size: 13px; color: var(--dim); }
   .tag { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--blue); }
@@ -37,10 +41,52 @@
 </header>
 <main>
   <nav>
-    <a href="#compare">Ours vs game</a><a href="#turret">Turret</a><a href="#tower">Tower</a><a href="#pipe">Pipe</a>
+    <a href="#audit">Audit</a><a href="#tests">Phone tests</a><a href="#compare">Ours vs game</a><a href="#turret">Turret</a><a href="#tower">Tower</a><a href="#pipe">Pipe</a>
     <a href="#soldiers">Soldiers</a><a href="#pads">x2 x3</a><a href="#beach">Beach</a><a href="#plants">Plants</a>
     <a href="#rocks">Rocks</a><a href="#walls">Walls</a>
   </nav>
+
+  <section id="audit">
+    <span class="tag">Audit</span>
+    <h2>Ours vs the game, feature by feature</h2>
+    <p>Each clip plays ours on the left and the game on the right, at the same framing and length.</p>
+    <figure class="wide"><img src="ref/audit/01_tutorial_hand.gif" alt="Tutorial hand: ours left, the game right" loading="lazy" decoding="async"><figcaption><b>Tutorial hand.</b> Now: a big hand sweeping the whole rail on a green band, as in the game. Still different: the game's finger leaves a green swish trail, and its first level opens with Dr. Normie's line before the hand.</figcaption></figure>
+    <figure class="wide"><img src="ref/audit/02_cannon_move.gif" alt="Cannon moving: ours left, the game right" loading="lazy" decoding="async"><figcaption><b>Cannon moving.</b> Now: wheels roll, it leans into the drag and puffs clouds (Tankistador's smoke sheet). Still different: the game's cannon is another skin (short round barrel); its wheels face forward, ours are turned a quarter as asked.</figcaption></figure>
+    <figure class="wide"><img src="ref/audit/03_cannon_shoot.gif" alt="Cannon shooting: ours left, the game right" loading="lazy" decoding="async"><figcaption><b>Cannon shooting.</b> Now: 2.5 shots a second as in the game, a white glow then a yellow star at the mouth, each soldier pops gold then white then blue. Still different: the game's star is bigger with a soft halo.</figcaption></figure>
+    <figure class="wide"><img src="ref/audit/04_champion.gif" alt="Champion: ours left, the game right" loading="lazy" decoding="async"><figcaption><b>Champion.</b> Now: a gold cannon, one big glowing champion ploughing up its stream. Missing: Dr. Normie's bubble “Release to shoot a Champion!” and the white flash at the release.</figcaption></figure>
+    <figure class="wide"><img src="ref/audit/05_tower_hit.gif" alt="Enemy tower under fire: ours left, the game right" loading="lazy" decoding="async"><figcaption><b>Enemy tower under fire.</b> Now: the game's pale pink-grey with red trims, a plate on its front. Still different: the kit's tower is another model (a block); the game's is a round turret with a red dome and two barrels, and its number shows as K.</figcaption></figure>
+    <figure class="wide"><img src="ref/audit/06_tower_fall.gif" alt="Tower falling and win: ours left, the game right" loading="lazy" decoding="async"><figcaption><b>Tower falling and win.</b> Ours: squash, white, spin, pop, confetti, VICTORY. The game: the tower bursts into a white smoke cloud with coins (+300), then a full-screen win.</figcaption></figure>
+    <figure class="wide"><img src="ref/audit/07_pipe.gif" alt="Pipe in and out: ours left, the game right" loading="lazy" decoding="async"><figcaption><b>Pipe in and out.</b> Now: our soldiers run in at the bottom and out at the top into the x10; reds never enter, nobody is stuck beside it. Still different: the game's pipe is a lighter green with a thicker lip.</figcaption></figure>
+    <figure class="wide"><img src="ref/audit/08_soldiers_path.gif" alt="Soldiers' path: ours left, the game right" loading="lazy" decoding="async"><figcaption><b>Soldiers' path.</b> Now: attraction zones (gizmo spheres, editable) pull them to the pipe, the x10 and the tower. Close to the game: a stream up the left corridor, a blob at the tower.</figcaption></figure>
+    <figure class="wide"><img src="ref/audit/09_pads.gif" alt="x2, x3 pads: ours left, the game right" loading="lazy" decoding="async"><figcaption><b>x2, x3 pads.</b> Close. Still different: the game's soldiers are a little bigger against the pad, and its panel is more glassy.</figcaption></figure>
+    <figure class="wide"><img src="ref/audit/10_fight.gif" alt="Blue meets red: ours left, the game right" loading="lazy" decoding="async"><figcaption><b>Blue meets red.</b> Close: small splashes in the colour of who pops. The game mixes in white star bursts.</figcaption></figure>
+    <figure class="wide"><img src="ref/audit/11_end.gif" alt="End: ours left, the game right" loading="lazy" decoding="async"><figcaption><b>End.</b> Ours: an ad end card (logo, VICTORY, PLAY NOW). The game: a full-screen “Battle successful”.</figcaption></figure>
+    <h2 style="margin-top:18px">Stills</h2>
+    <div class="grid">
+      <figure><img src="ref/audit/12_beach_full.png" alt="Whole frame: ours left, the game right" loading="lazy" decoding="async"><figcaption><b>Whole frame.</b> Road now narrowed to the game's measured widths, water on both sides, grassy banks at the top.</figcaption></figure>
+      <figure><img src="ref/audit/13_plants.png" alt="Plants, top left: ours left, the game right" loading="lazy" decoding="async"><figcaption><b>Plants, top left.</b> The game: coral and orange tube plants on a green bank. Ours: boulders and pots on the bank.</figcaption></figure>
+      <figure><img src="ref/audit/14_plants_bottom.png" alt="Plants, bottom: ours left, the game right" loading="lazy" decoding="async"><figcaption><b>Plants, bottom.</b> The game's palms are partly off-screen and smaller; ours are big and in full view.</figcaption></figure>
+      <figure><img src="ref/audit/15_rocks.png" alt="Rocks: ours left, the game right" loading="lazy" decoding="async"><figcaption><b>Rocks.</b> </figcaption></figure>
+      <figure><img src="ref/audit/16_walls.png" alt="Walls: ours left, the game right" loading="lazy" decoding="async"><figcaption><b>Walls.</b> Close. The game's beams have rounded ends and sit a little lower.</figcaption></figure>
+      <figure><img src="ref/audit/17_cannon_still.png" alt="Cannon: ours left, the game right" loading="lazy" decoding="async"><figcaption><b>Cannon.</b> Another skin in the game: short round barrel, chunkier wheels.</figcaption></figure>
+      <figure><img src="ref/audit/18_tower_still.png" alt="Tower: ours left, the game right" loading="lazy" decoding="async"><figcaption><b>Tower.</b> Another model in the game (round turret, red dome).</figcaption></figure>
+      <figure><img src="ref/audit/19_soldiers_close.png" alt="Soldiers: ours left, the game right" loading="lazy" decoding="async"><figcaption><b>Soldiers.</b> Close in colour now. The game's are a little bigger with arms held out.</figcaption></figure>
+    </div>
+  </section>
+
+
+  <section id="tests">
+    <span class="tag">Phone tests</span>
+    <h2>Frame-rate tests</h2>
+    <p>Each opens the game with one switch; read FPS and worst frame on the plate top right. They need a Build Develop made after 2026-12-04 19:00 (the switches are in it).</p>
+    <ul class="tests">
+      <li><a href="play/iframe.html">As built</a></li>
+      <li><a href="play/iframe.html?shadows=0">No sun shadows</a></li>
+      <li><a href="play/iframe.html?pr=1">One pixel per point</a></li>
+      <li><a href="play/iframe.html?crowd=0&amp;puffs=0">No crowd, no bursts</a></li>
+      <li><a href="play/iframe.html?soft=0">Hard shadows</a></li>
+    </ul>
+  </section>
 
   <section id="compare">
     <span class="tag">Where we are</span>

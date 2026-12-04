@@ -49,8 +49,21 @@ about 300 lines, move the oldest entries word for word to `SESSION_HISTORY.md` (
   single-file fire, muzzle star, recoil/lean, champion ploughs + fits the pipe, pipe bulge, tower 600 HP pop, pads
   sparkle, splashes, bevelled beams, dune sand, foliage shader, column opening, 12 s grace. Wins at ~28-29 s.
   Before/after strips: `Docs/Images/loops/`. Next: Ugo's Build Develop, then performance on the phone.
+- **Audit + Ugo's list (2026-12-04, 88df2e6, d37e6f3)**: side-by-side GIFs per feature on the review page (#audit).
+  `AttractionPoint` zones (gizmo spheres, blue: pipe, x10, tower); reds never enter the pipe, the pipe blocks its
+  corridor; fire 2.5/s; wheels split, turned and rolling, rock-back, Tankistador smoke clouds; HUD hidden in the editor
+  outside Play (`HudEditVisibility`); road at measured widths + grassy banks; tower recoloured (`Tower_Game.png`);
+  balance: tower 180, damage ramp, earliest win 24 s, waves 14 / 3.2 s: all three test players win at ~24 s.
 
 ---
+
+## 2026-12-04: audit vs the game, Ugo's list
+
+- Ugo: per-feature comparison GIFs from his editor video vs the reference (+ tutorial hand); cannon/tower/soldier/
+  walls 3D; reds out of the pipe; slower fire; attraction points with gizmos; stuck soldiers; walls offset; wheels,
+  smoke, squish; hide UI outside Play; clickable links.
+- Done (88df2e6, d37e6f3): all of it (see "Where things stand"); audit on the review page (`_Claude/brief/reference/audit/`).
+- Open: Dr. Normie bubble, game's tower model and cannon skin (not in the kit), FPS tests need a new Build Develop.
 
 ## 2026-12-04: iterate every feature in play loops
 

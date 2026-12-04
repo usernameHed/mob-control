@@ -12,6 +12,8 @@ trap 'rm -rf "$STAGE"' EXIT
 cp "$ROOT/tools/review/index.html" "$STAGE/"
 mkdir -p "$STAGE/ref" "$STAGE/play"
 cp "$ROOT/_Claude/brief/reference/elements/"* "$STAGE/ref/"
+mkdir -p "$STAGE/ref/audit"
+cp "$ROOT/_Claude/brief/reference/audit/"* "$STAGE/ref/audit/"
 cp "$BUILD/iframe.html" "$BUILD/luna.json" "$STAGE/play/"
 cp -R "$BUILD/engine" "$BUILD/js" "$BUILD/assets" "$STAGE/play/"
 du -sh "$STAGE"
