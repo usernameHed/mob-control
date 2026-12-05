@@ -41,7 +41,7 @@ namespace MobControl.EditorTools
         [MenuItem("Mob Control/Setup/Build playable scene")]
         public static void Build()
         {
-            if (AssetDatabase.LoadAssetAtPath<Sprite>(ROOT + "/UI/Hand.png") == null)
+            if (AssetDatabase.LoadAssetAtPath<Sprite>(ROOT + "/UI/Hand.png") == null || AssetDatabase.LoadAssetAtPath<Sprite>(ROOT + "/UI/Swish.png") == null)
             {
                 SpriteFactory.BakeAll();
             }
@@ -718,6 +718,11 @@ namespace MobControl.EditorTools
             tutorialGroup.blocksRaycasts = false;
             Image ringImage = Panel(tutorial.GetComponent<RectTransform>(), "Ring", ring, Color.white, Vector2.zero, new Vector2(170f, 170f));
             Projected(ringImage.rectTransform);
+            // the game's lime swish behind the sliding fingertip
+            Image swishImage = Panel(tutorial.GetComponent<RectTransform>(), "Swish", AssetDatabase.LoadAssetAtPath<Sprite>(ROOT + "/UI/Swish.png"), new Color(0.72f, 1f, 0.3f, 0.9f), Vector2.zero, new Vector2(220f, 52f));
+            swishImage.raycastTarget = false;
+            Projected(swishImage.rectTransform);
+            swishImage.rectTransform.pivot = new Vector2(1f, 0.5f);
             Image handImage = Panel(tutorial.GetComponent<RectTransform>(), "Hand", hand, Color.white, Vector2.zero, new Vector2(380f, 380f));
             handImage.preserveAspect = true;
             Projected(handImage.rectTransform);
@@ -739,6 +744,7 @@ namespace MobControl.EditorTools
             serialized.FindProperty("_hand").objectReferenceValue = handImage.rectTransform;
             serialized.FindProperty("_ring").objectReferenceValue = ringImage.rectTransform;
             serialized.FindProperty("_ringImage").objectReferenceValue = ringImage;
+            serialized.FindProperty("_swish").objectReferenceValue = swishImage;
 
             // the banner, centre screen
             Text banner = Label(canvasRect, "Banner", font, 150, Color.white, "VICTORY!", new Vector2(0f, 260f), new Vector2(1200f, 200f));

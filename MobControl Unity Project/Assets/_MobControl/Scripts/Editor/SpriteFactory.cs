@@ -20,11 +20,13 @@ namespace MobControl.EditorTools
             Ring();
             RoundedRect();
             Bolt();
+            Swish();
             AssetDatabase.Refresh();
             Import(FOLDER + "Hand.png", Vector4.zero);
             Import(FOLDER + "Ring.png", Vector4.zero);
             Import(FOLDER + "RoundedRect.png", new Vector4(28f, 28f, 28f, 28f));
             Import(FOLDER + "Bolt.png", Vector4.zero);
+            Import(FOLDER + "Swish.png", Vector4.zero);
             Debug.Log("[Sprites] Hand, Ring, RoundedRect written");
         }
 
@@ -98,6 +100,30 @@ namespace MobControl.EditorTools
                 }
             }
             Save(texture, pixels, FOLDER + "Ring.png");
+        }
+
+        /// <summary>The tutorial finger's motion streak: thick and solid at its head (right), thinning and fading to its
+        /// tail (left), soft edges, as the game's lime swish.</summary>
+        private static void Swish()
+        {
+            int w = 128;
+            int h = 32;
+            Texture2D texture = new Texture2D(w, h, TextureFormat.RGBA32, false);
+            Color[] pixels = new Color[w * h];
+            for (int y = 0; y < h; y++)
+            {
+                for (int x = 0; x < w; x++)
+                {
+                    float u = (x + 0.5f) / w;
+                    float v = Mathf.Abs((y + 0.5f) / h - 0.5f) * 2f;
+                    // half-thickness grows toward the head, which is rounded
+                    float half = Mathf.Lerp(0.15f, 0.9f, u * u);
+                    float head = u > 0.9f ? Mathf.Sqrt(Mathf.Max(0f, 1f - ((u - 0.9f) / 0.1f) * ((u - 0.9f) / 0.1f))) : 1f;
+                    float edge = Mathf.Clamp01((half * head - v) / 0.12f);
+                    pixels[y * w + x] = new Color(1f, 1f, 1f, edge * Mathf.Clamp01(u * 1.4f));
+                }
+            }
+            Save(texture, pixels, FOLDER + "Swish.png");
         }
 
         /// <summary>A white rounded square, sliced at its corners so it stretches to any button or pill.</summary>

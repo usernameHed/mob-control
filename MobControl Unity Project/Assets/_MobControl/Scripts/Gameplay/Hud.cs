@@ -19,6 +19,7 @@ namespace MobControl.Gameplay
         [SerializeField] private RectTransform _hand = null;
         [SerializeField] private RectTransform _ring = null;
         [SerializeField] private Image _ringImage = null;
+        [SerializeField] private Image _swish = null;
         [SerializeField] private CanvasGroup _tutorial = null;
         [SerializeField] private RectTransform _meter = null;
         [SerializeField] private RectTransform _meterFill = null;
@@ -38,6 +39,8 @@ namespace MobControl.Gameplay
         private int _shownHp = -1;
         private float _meterHeight;
         private float _tutorialAlpha = 1f;
+        // the hand's own clock, fed by the game's dt: it pauses with the game (Time.time would not)
+        private float _tutorialClock;
         private bool _tutorialShown = true;
         private float _bannerTime = -1f;
         private float _endTime = -1f;
@@ -203,7 +206,8 @@ namespace MobControl.Gameplay
                 return;
             }
             // the hand presses on the cannon and slides left and right: hold, and drag
-            float t = Time.time;
+            _tutorialClock += dt;
+            float t = _tutorialClock;
             // beside the cannon, lower right, as in the game: the cannon itself stays in sight
             // the game's: the finger slides the whole rail, left and right, pressing at each end
             float slide = Mathf.Sin(t * 1.4f) * 360f;
@@ -217,6 +221,18 @@ namespace MobControl.Gameplay
             float ringScale = 0.6f + 0.9f * press;
             _ring.localScale = new Vector3(ringScale, ringScale, 1f);
             _ringImage.color = new Color(1f, 1f, 1f, 1f - press);
+            // the swish trails the fingertip, as long and as visible as the finger is fast
+            if (_swish != null)
+            {
+                float speed = Mathf.Cos(t * 1.4f) * 1.4f * 360f;
+                float fast = Mathf.Clamp01(Mathf.Abs(speed) / 504f);
+                RectTransform swish = _swish.rectTransform;
+                swish.anchoredPosition = hand + new Vector2(-22f, 90f);
+                swish.localScale = new Vector3((speed >= 0f ? 1f : -1f) * (0.3f + 0.9f * fast), 1f, 1f);
+                Color colour = _swish.color;
+                colour.a = 0.9f * fast * fast;
+                _swish.color = colour;
+            }
         }
 
         private void TickBanner(float dt)
