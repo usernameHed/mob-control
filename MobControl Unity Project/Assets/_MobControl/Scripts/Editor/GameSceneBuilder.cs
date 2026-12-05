@@ -533,10 +533,11 @@ namespace MobControl.EditorTools
             s_padBase = Material("PadBase", lit, PAD_BASE);
             // the game's beach level: x3 then x2 stacked on the left of the cannon, x10 at the top right past the beams
             Gate[] gates = new Gate[3];
-            gates[0] = Pad("Gate x3", new Vector3(-1.25f, 0f, 4.6f), 3, 1.55f, top, rim);
-            gates[1] = Pad("Gate x2", new Vector3(-1.25f, 0f, 6.9f), 2, 1.55f, top, rim);
+            // placed by mapping the game's frame through our camera (2026-12-05): centres and widths within a few percent
+            gates[0] = Pad("Gate x3", new Vector3(-0.35f, 0f, 3.6f), 3, 1.6f, top, rim);
+            gates[1] = Pad("Gate x2", new Vector3(-0.35f, 0f, 6.3f), 2, 1.6f, top, rim);
             // wide enough that nobody out of the pipe can miss it on the way to the tower
-            gates[2] = Pad("Gate x10", new Vector3(3.5f, 0f, 15.8f), 10, 1.8f, top, rim);
+            gates[2] = Pad("Gate x10", new Vector3(3.5f, 0f, 15.2f), 10, 1.3f, top, rim);
             return (gates);
         }
 

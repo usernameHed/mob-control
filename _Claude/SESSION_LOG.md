@@ -70,7 +70,9 @@ about 300 lines, move the oldest entries word for word to `SESSION_HISTORY.md` (
   thicker black outline; several passes until it is very close.
 - Done in 6 passes (`Fence.shader`: gradient, sliding streaks, pale rim, corner arcs, foot fading into the sand;
   `Pad()`: plate + lip, leaning sheet 40 degrees, arms with hooks and caps, top rail; `SceneryMeshes.Sheet`): sizes
-  taken from the game's frame (half-width 1.55, height 0.8), numbers 64 with a double 5 px navy outline. Built + published.
+  taken from the game's frame (height 0.8), numbers 64 with a double 5 px navy outline. Then Ugo: "not offset properly":
+  gate centres measured on the game's frame through our camera: x2/x3 at x -0.35, z 6.3 / 3.6, half 1.6; x10 at z 15.2,
+  half 1.3 (screen centres within 1%). Built + published.
 
 ## 2026-12-05: pads in 3D, x10 after the pipe, slower pipe, gold champion
 
