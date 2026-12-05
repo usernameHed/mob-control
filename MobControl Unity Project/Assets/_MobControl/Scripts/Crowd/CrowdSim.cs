@@ -278,10 +278,11 @@ namespace MobControl.Crowd
                 return (false);
             }
             CrowdState s = State;
-            // the mouth is narrower than the pipe's walls: only a soldier lined up with it goes in, the others walk round
+            // the pipe's box is the whole corridor between its beams: a soldier reaching the mouth anywhere in it goes
+            // in (a narrower mouth left the others pushed back out of the box, stuck at the entrance)
             float x = s.X[i];
             float centre = (_tunnelMinX + _tunnelMaxX) * 0.5f;
-            if (Mathf.Abs(x - centre) > 0.28f + RadiusOf(i) * 0.5f)
+            if (Mathf.Abs(x - centre) > (_tunnelMaxX - _tunnelMinX) * 0.5f + RadiusOf(i))
             {
                 return (false);
             }

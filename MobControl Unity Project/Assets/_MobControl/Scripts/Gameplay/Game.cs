@@ -27,7 +27,7 @@ namespace MobControl.Gameplay
         [LunaPlaygroundField("Seconds between waves", 6, "Gameplay")]
         [SerializeField] private float _waveInterval = 4.6f;
         [LunaPlaygroundField("Red soldiers already running at start", 7, "Gameplay")]
-        [SerializeField] private int _introRed = 10;
+        [SerializeField] private int _introRed = 6;
         [LunaPlaygroundField("Red giant at (s), 0 = none", 8, "Gameplay")]
         [SerializeField] private float _redGiantAt = 14f;
         [LunaPlaygroundField("Giant hit points", 9, "Gameplay")]
@@ -92,6 +92,7 @@ namespace MobControl.Gameplay
         private float _towerSparkAt;
         private float[] _sparkleAt = new float[8];
         private float _tunnelPuffAt;
+        private float _towerPuffAt;
         private Obstacle _tunnel;
         private bool _popDone;
         private float _smokeAt;
@@ -217,7 +218,7 @@ namespace MobControl.Gameplay
             // the hook: enemies already on their way, so holding the screen is urgent from the first second
             // the game's opening: a column marching down the left corridor, into the x3 and x2
             // a small group setting off from the tower, not a crowd already halfway down (Ugo: too many, too close)
-            Column(-1.25f, TOWER_Z - 2f, _introRed, 4);
+            Column(-1.25f, TOWER_Z - 0.6f, _introRed, 3);
             LunaBridge.TutorialStarted();
         }
 
@@ -307,6 +308,13 @@ namespace MobControl.Gameplay
             }
             _cannon.Tick(dt);
             _tower.Tick(dt);
+            // the tower's engine chuffs: an exhaust cloud behind it now and then
+            if (_phase == Phase.Playing && _time >= _towerPuffAt)
+            {
+                _towerPuffAt = _time + 1.4f + Random.value * 0.8f;
+                Vector3 chimney = _tower.Chimney;
+                _puffs.Burst(chimney.x + (Random.value - 0.5f) * 0.6f, chimney.z, PuffRenderer.SMOKE, _time);
+            }
             Draw();
             _hud.Tick(dt, _gates, _tower, _cannon.transform.position, _charge / _championCharge, _charged);
             _hud.SetTowerHp(_tower.Hp);

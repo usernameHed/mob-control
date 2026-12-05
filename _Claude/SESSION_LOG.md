@@ -64,6 +64,16 @@ about 300 lines, move the oldest entries word for word to `SESSION_HISTORY.md` (
 
 ---
 
+## 2026-12-05: the game's own gate picture, pipe, cannon, champion, tower
+
+- Ugo: pipe in the ground, soldiers stuck at its mouth; fewer reds further away; barriers still not the same, build them
+  from a photo of the original; cannon still not like the game's; yellow soldier shinier; more life on the tower.
+- Done: pipe raised (y 0.72, lips above the sand), the mouth takes the whole corridor (the narrow one pushed soldiers
+  back out of the box); 6 reds at z 17.4; **gates = the game's gate cut from its footage** (`GateBarrier.png`, text
+  filled in) on a quad facing the camera (same camera as the game: perspective baked right), `Fence.shader` adds the
+  sliding streaks on its blue; cannon = one fat upright bullet (tilt 30); champion: hard spot x3.5, rim x2, paler gold
+  top; tower breathes and bobs, exhaust puffs behind it every ~1.8 s. Built + published.
+
 ## 2026-12-05: gates as the game's barriers
 
 - Ugo (with a sketch): not a pad, a barrier: a navy U-frame holding a blue light fence (a shader), the number with a

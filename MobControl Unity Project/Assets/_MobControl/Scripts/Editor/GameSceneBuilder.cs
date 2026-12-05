@@ -46,6 +46,7 @@ namespace MobControl.EditorTools
                 SpriteFactory.BakeAll();
             }
             EnsureSprite(ROOT + "/UI/MOC_Logo.png");
+            EnsureTexture(ROOT + "/Art/Textures/GateBarrier.png");
             // the baked occlusion reads the kit's meshes
             EnsureReadable(ROOT + "/Art/Models/Cannon_Classic.fbx");
             EnsureReadable(ROOT + "/Art/Models/Tower_Standard_MESH.fbx");
@@ -350,6 +351,8 @@ namespace MobControl.EditorTools
         }
 
         // the new models' sizes on the lane, matched against the game's frame
+        // the camera's pitch (ReferenceLayout): billboards face it with this
+        private const float CAMERA_PITCH = 53f;
         private const float CANNON_SCALE = 1.0f;
         // narrower than tall: the game's tower is a slim stack on its frame
         private static readonly Vector3 TOWER_SCALE = new Vector3(0.8f, 0.95f, 0.85f);
@@ -442,16 +445,17 @@ namespace MobControl.EditorTools
             }
 
             // the pipe lies along the lane between the two right beams, open at both ends
-            GameObject tube = Flat("Pipe", PrimitiveType.Cylinder, pipe, new Vector3(3.6f, 0.6f, 10.2f), new Vector3(1.2f, 3.7f, 1.2f));
+            // it rests on the sand: its lips (radius 0.71) must not sink into it
+            GameObject tube = Flat("Pipe", PrimitiveType.Cylinder, pipe, new Vector3(3.6f, 0.72f, 10.2f), new Vector3(1.2f, 3.7f, 1.2f));
             tube.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
             tube.transform.SetParent(root.transform, true);
             for (int end = -1; end <= 1; end += 2)
             {
                 // a thicker lip at each mouth, as the game's pipe, and the dark inside
-                GameObject lip = Flat("Pipe lip", PrimitiveType.Cylinder, pipe, new Vector3(3.6f, 0.6f, 10.2f + end * 3.55f), new Vector3(1.42f, 0.16f, 1.42f));
+                GameObject lip = Flat("Pipe lip", PrimitiveType.Cylinder, pipe, new Vector3(3.6f, 0.72f, 10.2f + end * 3.55f), new Vector3(1.42f, 0.16f, 1.42f));
                 lip.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
                 lip.transform.SetParent(root.transform, true);
-                GameObject ring = Flat("Pipe end", PrimitiveType.Cylinder, pipeEnd, new Vector3(3.6f, 0.6f, 10.2f + end * 3.72f), new Vector3(1.0f, 0.02f, 1.0f));
+                GameObject ring = Flat("Pipe end", PrimitiveType.Cylinder, pipeEnd, new Vector3(3.6f, 0.72f, 10.2f + end * 3.72f), new Vector3(1.0f, 0.02f, 1.0f));
                 ring.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
                 ring.transform.SetParent(root.transform, true);
             }
@@ -545,44 +549,28 @@ namespace MobControl.EditorTools
         {
             GameObject root = new GameObject(name);
             root.transform.position = at;
-            float width = halfWidth * 2f;
-            // the game's gate is a barrier: a navy U-frame (a flat base plate with a pale front lip, two side arms that
-            // lean back and hook forward at the top) holding a sheet of blue light that leans back toward the lane,
-            // drawn by its own shader (Fence). A soft shade under it.
-            // measured on the game's frame: the gate is wide and low, leaning well back
-            const float LEAN = 40f;
-            const float HEIGHT = 0.8f;
-            Quaternion lean = Quaternion.Euler(LEAN, 0f, 0f);
-            Vector3 up = lean * Vector3.up;
-            SceneryBuilder.Decal(root.transform, "Pad shade", "SoftRect.png", new Color(0.62f, 0.34f, 0.12f, 0.45f), at + new Vector3(-0.16f, 0f, 0.35f), width + 0.9f, 1.6f, 0f);
-            // the base plate and its pale lip
-            Mesh bevel = SceneryMeshes.Save(SceneryMeshes.BevelBox(0.02f, 0.3f, 0.06f));
-            GameObject plate = Part(root.transform, "Plate", bevel, s_padBase, at + new Vector3(0f, 0.05f, 0.1f), Quaternion.identity, new Vector3(width + 0.5f, 0.1f, 0.36f));
-            Part(root.transform, "Lip", bevel, rim, at + new Vector3(0f, 0.105f, -0.08f), Quaternion.identity, new Vector3(width + 0.3f, 0.025f, 0.14f));
-            // the light sheet, its foot on the plate
+            // the game's gate is its own picture, cut from the footage (GateBarrier.png): our camera is the game's, so a
+            // quad facing it shows the gate with the right perspective baked in. Width in metres from the game's
+            // frame: 3.3 m of screen for the x2 and x3 (halfWidth is the gameplay width, a little less than the picture)
+            float width = halfWidth * 2f + 0.3f;
+            float height = width * 308f / 928f;
+            Quaternion facing = Quaternion.Euler(CAMERA_PITCH, 0f, 0f);
+            SceneryBuilder.Decal(root.transform, "Pad shade", "SoftRect.png", new Color(0.62f, 0.34f, 0.12f, 0.45f), at + new Vector3(-0.1f, 0f, 0.2f), width + 0.4f, 1.2f, 0f);
             GameObject sheet = new GameObject("Top");
             sheet.transform.SetParent(root.transform, false);
-            sheet.transform.position = at + new Vector3(0f, 0.15f, 0.05f) + up * (HEIGHT * 0.5f);
-            sheet.transform.rotation = lean;
-            sheet.transform.localScale = new Vector3(width + 0.1f, HEIGHT, 1f);
+            // its foot on the sand at the gate's line, the picture rising toward the camera's up
+            sheet.transform.position = at + facing * new Vector3(0f, height * 0.5f, 0f);
+            sheet.transform.rotation = facing;
+            sheet.transform.localScale = new Vector3(width, height, 1f);
             sheet.AddComponent<MeshFilter>().sharedMesh = SceneryMeshes.Save(SceneryMeshes.Sheet());
             MeshRenderer sheetRenderer = sheet.AddComponent<MeshRenderer>();
             Material fence = new Material(Shader.Find("MobControl/Fence"));
             fence.name = "GateFence";
+            fence.SetTexture("_MainTex", AssetDatabase.LoadAssetAtPath<Texture2D>(ROOT + "/Art/Textures/GateBarrier.png"));
             AssetDatabase.CreateAsset(fence, MATERIALS + name.Replace(" ", "_") + ".mat");
             sheetRenderer.sharedMaterial = fence;
             sheetRenderer.shadowCastingMode = ShadowCastingMode.Off;
             sheetRenderer.receiveShadows = false;
-            // a navy rail along the sheet's top edge, the game's dark strip behind the light
-            Part(root.transform, "Rail", bevel, s_padBase, at + new Vector3(0f, 0.15f, 0.05f) + up * (HEIGHT + 0.02f) + lean * new Vector3(0f, 0f, 0.06f), lean, new Vector3(width + 0.3f, 0.1f, 0.16f));
-            // the side arms: navy slabs along the sheet's edges, a hook turning forward at the top
-            for (int side = -1; side <= 1; side += 2)
-            {
-                float x = side * (halfWidth + 0.2f);
-                Part(root.transform, "Arm", bevel, s_padBase, at + new Vector3(x, 0.15f, 0.05f) + up * (HEIGHT * 0.5f), lean, new Vector3(0.3f, HEIGHT + 0.1f, 0.22f));
-                Part(root.transform, "Hook", bevel, s_padBase, at + new Vector3(x, 0.15f, 0.05f) + up * (HEIGHT + 0.02f) + lean * new Vector3(0f, 0f, -0.1f), lean, new Vector3(0.32f, 0.12f, 0.42f));
-                Part(root.transform, "Hook cap", bevel, rim, at + new Vector3(x, 0.15f, 0.05f) + up * (HEIGHT + 0.085f) + lean * new Vector3(0f, 0f, -0.1f), lean, new Vector3(0.3f, 0.02f, 0.4f));
-            }
             Gate gate = root.AddComponent<Gate>();
             gate.Multiply = multiply;
             gate.HalfWidth = halfWidth;
@@ -593,6 +581,23 @@ namespace MobControl.EditorTools
             serialized.FindProperty("_topColor").colorValue = Color.white;
             serialized.ApplyModifiedPropertiesWithoutUndo();
             return (gate);
+        }
+
+        /// <summary>A picture used on a quad: clamped, no mipmaps, full size, its alpha kept.</summary>
+        private static void EnsureTexture(string path)
+        {
+            TextureImporter importer = AssetImporter.GetAtPath(path) as TextureImporter;
+            if (importer == null)
+            {
+                return;
+            }
+            importer.textureType = TextureImporterType.Default;
+            importer.wrapMode = TextureWrapMode.Clamp;
+            importer.mipmapEnabled = true;
+            importer.alphaIsTransparency = true;
+            importer.maxTextureSize = 1024;
+            importer.textureCompression = TextureImporterCompression.Uncompressed;
+            importer.SaveAndReimport();
         }
 
         private static GameObject Part(Transform parent, string name, Mesh mesh, Material material, Vector3 at, Quaternion turn, Vector3 scale)

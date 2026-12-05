@@ -6,12 +6,13 @@ Shader "MobControl/Fence"
 {
     Properties
     {
+        _MainTex ("The gate's picture", 2D) = "white" {}
         _BaseColor ("Tint", Color) = (1, 1, 1, 1)
         _FootColor ("Foot", Color) = (0.08, 0.50, 1.0, 1)
         _MidColor ("Middle", Color) = (0.12, 0.70, 1, 1)
         _TopColor ("Top", Color) = (0.22, 0.86, 1, 1)
         _RimColor ("Rim", Color) = (0.85, 0.97, 1, 1)
-        _Alpha ("Opacity", Range(0, 1)) = 0.97
+        _Alpha ("Opacity", Range(0, 1)) = 1
         _Speed ("Streak speed", Float) = 0.35
     }
     SubShader
@@ -31,6 +32,7 @@ Shader "MobControl/Fence"
             #pragma fragment Frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
 
+            sampler2D _MainTex;
             half4 _BaseColor;
             half4 _FootColor;
             half4 _MidColor;
@@ -62,31 +64,18 @@ Shader "MobControl/Fence"
             half4 Frag(Varyings input) : SV_Target
             {
                 float2 uv = input.uv;
-                // the gradient up the panel
-                half3 colour = lerp(_FootColor.rgb, _MidColor.rgb, smoothstep(0.0, 0.45, uv.y));
-                colour = lerp(colour, _TopColor.rgb, smoothstep(0.5, 1.0, uv.y));
-                // two soft diagonal streaks sliding to the right, the game's moving sheen
+                // the picture is the game's own gate, cut from its footage (GateBarrier.png): frame, panel, lights
+                half4 picture = tex2D(_MainTex, uv);
+                half3 colour = picture.rgb;
+                // the blue panel only (not the navy frame, not the pale rim): two soft diagonal streaks sliding across
+                half panel = saturate((picture.b - 0.6) * 4.0) * saturate((0.75 - picture.r) * 4.0);
                 float t = _Time.y * _Speed;
                 float d1 = frac(uv.x * 0.9 - uv.y * 0.35 - t);
                 float d2 = frac(uv.x * 0.9 - uv.y * 0.35 - t * 0.7 + 0.5);
-                half streak = smoothstep(0.44, 0.5, d1) * smoothstep(0.56, 0.5, d1) * 0.22
-                            + smoothstep(0.46, 0.5, d2) * smoothstep(0.54, 0.5, d2) * 0.12;
-                colour += streak * half3(0.6, 0.9, 1.0);
-                // a pale rim: thick at the foot (the lip catches the light), thin on the sides and top
-                float2 edge = min(uv, 1.0 - uv);
-                half rim = 1.0 - smoothstep(0.0, 0.025, edge.x);
-                rim = max(rim, (1.0 - smoothstep(0.08, 0.16, uv.y)) * step(0.06, uv.y));
-                rim = max(rim, 1.0 - smoothstep(0.0, 0.02, 1.0 - uv.y));
-                colour = lerp(colour, _RimColor.rgb, rim * 0.85);
-                // little arcs flickering near the top corners
-                float2 corner = float2(min(uv.x, 1.0 - uv.x), 1.0 - uv.y);
-                float r = length(corner * float2(1.0, 1.6));
-                half flicker = step(0.5, frac(_Time.y * 1.7 + uv.x * 3.0));
-                half arc = (1.0 - smoothstep(0.0, 0.015, abs(r - 0.12))) * flicker * step(r, 0.2);
-                colour += arc * half3(0.8, 0.95, 1.0);
-                // the game's light fades into the sand at its foot: no hard line where the sheet meets the ground
-                half alpha = _Alpha * (0.94 + 0.06 * uv.y) * smoothstep(0.0, 0.12, uv.y);
-                return half4(colour * _BaseColor.rgb, alpha);
+                half streak = smoothstep(0.44, 0.5, d1) * smoothstep(0.56, 0.5, d1) * 0.2
+                            + smoothstep(0.46, 0.5, d2) * smoothstep(0.54, 0.5, d2) * 0.1;
+                colour += streak * panel * half3(0.6, 0.9, 1.0);
+                return half4(colour * _BaseColor.rgb, picture.a * _Alpha);
             }
             ENDHLSL
         }

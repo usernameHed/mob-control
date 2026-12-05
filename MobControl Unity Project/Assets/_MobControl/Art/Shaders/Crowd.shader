@@ -13,7 +13,7 @@ Shader "MobControl/Crowd"
         _LightColor ("Lit top", Color) = (0.2, 0.85, 1, 1)
         _GiantColor ("Giant colour", Color) = (1, 0.78, 0.15, 1)
         _GiantShadeColor ("Giant shaded side", Color) = (0.8, 0.45, 0.05, 1)
-        _GiantLightColor ("Giant lit top", Color) = (1, 0.95, 0.5, 1)
+        _GiantLightColor ("Giant lit top", Color) = (1, 0.98, 0.75, 1)
         _ShadowColor ("Shadow on the sand", Color) = (0.72, 0.58, 0.34, 1)
         _Ambient ("Ambient", Color) = (0.45, 0.5, 0.62, 1)
         _Facing ("Facing (1 up the lane, -1 toward the camera)", Float) = 1
@@ -130,7 +130,8 @@ Shader "MobControl/Crowd"
                 half3 halfway = normalize(sun.direction + toCamera);
                 half spot = pow(saturate(dot(n, halfway)), 64.0) * 0.35;
                 half rim = pow(1.0 - saturate(dot(n, toCamera)), 3.0) * saturate(n.y + 0.3) * 0.5;
-                lit += spot * half3(1.0, 1.0, 1.0) + rim * lightColour;
+                // the champion is glossy metal: a hard bright spot and a strong rim
+                lit += spot * (1.0 + input.giant * 2.5) * half3(1.0, 1.0, 1.0) + rim * lightColour * (1.0 + input.giant);
                 // a thin darker edge at the very outline, where the surface turns away from the camera
                 half edge = 1.0 - saturate(dot(n, toCamera));
                 edge = edge * edge * edge * edge * edge * edge;

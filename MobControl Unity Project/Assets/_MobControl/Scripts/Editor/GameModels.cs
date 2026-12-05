@@ -29,20 +29,19 @@ namespace MobControl.EditorTools
             {
                 parts.Add(PrimitiveType.Cube, PartsMesh.At(new Vector3(0f, 0.5f, side * 0.5f), Vector3.zero, new Vector3(1.3f, 0.22f, 0.3f)), C_BODY);
             }
-            // the barrel as the game's: a long round tube tilted up the lane, a big rounded breech over the rear axle,
-            // a lighter band two thirds up and a thin dark ring above it, a dark mouth
-            Vector3 tilt = new Vector3(49f, 0f, 0f);
+            // the barrel as the game's: one fat blue bullet standing nearly upright, tilted a little up the lane, a
+            // lighter band round its shoulder and a dark ring above it, a dark mouth at the top
+            Vector3 tilt = new Vector3(30f, 0f, 0f);
             Quaternion q = Quaternion.Euler(tilt);
-            Vector3 breech = new Vector3(0f, 0.95f, -0.15f);
-            parts.Add(PrimitiveType.Sphere, PartsMesh.At(breech, Vector3.zero, new Vector3(0.98f, 0.98f, 0.98f)), C_BODY);
-            Vector3 barrelAt = breech + q * new Vector3(0f, 0.62f, 0f);
-            parts.Add(PrimitiveType.Cylinder, PartsMesh.At(barrelAt, tilt, new Vector3(0.84f, 0.58f, 0.84f)), C_BODY);
-            parts.Add(PrimitiveType.Cylinder, PartsMesh.At(breech + q * new Vector3(0f, 0.8f, 0f), tilt, new Vector3(0.9f, 0.1f, 0.9f)), C_BAND);
-            parts.Add(PrimitiveType.Cylinder, PartsMesh.At(breech + q * new Vector3(0f, 0.94f, 0f), tilt, new Vector3(0.86f, 0.03f, 0.86f)), C_DARK);
-            Vector3 mouth = breech + q * new Vector3(0f, 1.14f, 0f);
-            parts.Add(PrimitiveType.Cylinder, PartsMesh.At(mouth, tilt, new Vector3(0.6f, 0.02f, 0.6f)), C_HOLE);
+            Vector3 breech = new Vector3(0f, 0.72f, -0.05f);
+            Vector3 barrelAt = breech + q * new Vector3(0f, 0.55f, 0f);
+            parts.Add(PrimitiveType.Capsule, PartsMesh.At(barrelAt, tilt, new Vector3(1.0f, 0.78f, 1.0f)), C_BODY);
+            parts.Add(PrimitiveType.Cylinder, PartsMesh.At(breech + q * new Vector3(0f, 0.86f, 0f), tilt, new Vector3(1.02f, 0.09f, 1.02f)), C_BAND);
+            parts.Add(PrimitiveType.Cylinder, PartsMesh.At(breech + q * new Vector3(0f, 0.98f, 0f), tilt, new Vector3(0.98f, 0.025f, 0.98f)), C_DARK);
+            Vector3 mouth = breech + q * new Vector3(0f, 1.3f, 0f);
+            parts.Add(PrimitiveType.Cylinder, PartsMesh.At(mouth, tilt, new Vector3(0.46f, 0.02f, 0.46f)), C_HOLE);
             // the antenna on its right side
-            Vector3 antennaBase = breech + new Vector3(0.42f, 0.1f, -0.2f);
+            Vector3 antennaBase = breech + new Vector3(0.46f, 0.25f, -0.25f);
             parts.Add(PrimitiveType.Cylinder, PartsMesh.At(antennaBase + new Vector3(0f, 0.3f, 0f), new Vector3(-12f, 0f, -14f), new Vector3(0.06f, 0.32f, 0.06f)), C_DARK);
             parts.Add(PrimitiveType.Sphere, PartsMesh.At(antennaBase + new Vector3(0.14f, 0.62f, 0.12f), Vector3.zero, Vector3.one * 0.11f), C_TIP);
             body = SceneryMeshes.SaveCopy(parts.ToMesh("Game_Cannon"));

@@ -15,11 +15,18 @@ namespace MobControl.Gameplay
 
         private float _punch;
         private float _collapse = -1f;
+        private float _idle;
         private Vector3 _baseScale;
         private Vector3 _basePosition;
         private Material[] _materials;
         private Color[] _baseColors;
         private int _baseColorId;
+
+        /// <summary>Where its engine puffs exhaust, behind it (world).</summary>
+        public Vector3 Chimney
+        {
+            get { return (transform.position + new Vector3(0f, 2.9f * transform.localScale.y, 1.3f)); }
+        }
 
         public Vector3 LabelPoint
         {
@@ -99,6 +106,12 @@ namespace MobControl.Gameplay
                 }
                 return;
             }
+            // alive at rest: it breathes, and bobs a little as if the engine inside were running
+            _idle += dt;
+            float breathe = Mathf.Sin(_idle * 2.4f) * 0.012f;
+            float bob = Mathf.Abs(Mathf.Sin(_idle * 4.8f)) * 0.03f;
+            transform.position = _basePosition + new Vector3(0f, bob, 0f);
+            transform.localScale = new Vector3(_baseScale.x * (1f - breathe), _baseScale.y * (1f + breathe * 2f), _baseScale.z * (1f - breathe));
             if (_punch > 0f)
             {
                 _punch = Mathf.Max(0f, _punch - dt * 4f);
