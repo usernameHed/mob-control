@@ -64,6 +64,15 @@ about 300 lines, move the oldest entries word for word to `SESSION_HISTORY.md` (
 
 ---
 
+## 2026-12-05: the ad's arc: a near win, then the defeat, then the store
+
+- Ugo: the game starts at the first hold; regular waves; made so the player nearly wins, then loses (about a minute)
+  as if by one mistake; the end card's Play goes to the store.
+- Done (Game.cs): the clock and the opening reds start on the first hold; the tower's floor goes from full to
+  `_towerLeftAtTurn` (6%) at `_turnAt` (32 s) and stays there (never a win); at the turn: "INCOMING!", waves of 34
+  every 1.5 s split on both sides, a red giant every 5 s; defeat at 34 through or forced at 62 s; `_replayOnEnd` off:
+  the tap opens the store. Test players lose at 41 / 50 / 64 s with the tower at 15-26 HP of 240. Built + published.
+
 ## 2026-12-05: the fight's "bouchon", the hand on the cannon
 
 - Ugo: in the game blue meeting red makes a jam, a slow-down that feels nice; the tutorial hand is very bad.

@@ -35,7 +35,7 @@ namespace MobControl.Gameplay
         [LunaPlaygroundField("Champion charge (s of fire)", 10, "Gameplay")]
         [SerializeField] private float _championCharge = 6f;
         [LunaPlaygroundField("Enemies through before defeat", 11, "Gameplay")]
-        [SerializeField] private int _enemiesToLose = 28;
+        [SerializeField] private int _enemiesToLose = 34;
         // seconds at the start when reds reaching the cannon do not count toward losing
         [LunaPlaygroundField("Grace before a loss counts (s)", 12, "Gameplay")]
         [SerializeField] private float _loseGrace = 12f;
@@ -46,14 +46,24 @@ namespace MobControl.Gameplay
         [SerializeField] private float _damageLate = 2.4f;
         [LunaPlaygroundField("Damage ramp length (s)", 18, "Gameplay")]
         [SerializeField] private float _damageRampEnd = 27f;
-        // the tower cannot fall before this, however fast the player: its hit points count down no faster
-        [LunaPlaygroundField("Earliest win (s)", 19, "Gameplay")]
-        [SerializeField] private float _minWinTime = 24f;
-        [LunaPlaygroundField("Force the ending at (s)", 13, "Gameplay")]
-        [SerializeField] private float _autoEndAt = 40f;
+        // the ad's arc: the player seems to be winning (the tower drops to a sliver by the turn, never below it), then
+        // the tide turns (dense waves from both sides, a giant every few seconds) and the defence breaks: a defeat
+        // that feels like one mistake away from a win, and a Play button to the store
+        [LunaPlaygroundField("The tide turns at (s after the first hold)", 19, "Gameplay")]
+        [SerializeField] private float _turnAt = 32f;
+        [LunaPlaygroundField("Tower hit points left at the turn (%)", 21, "Gameplay")]
+        [SerializeField] private float _towerLeftAtTurn = 6f;
+        [LunaPlaygroundField("Red soldiers per wave after the turn", 22, "Gameplay")]
+        [SerializeField] private int _turnWaveSize = 34;
+        [LunaPlaygroundField("Seconds between waves after the turn", 23, "Gameplay")]
+        [SerializeField] private float _turnWaveInterval = 1.5f;
+        [LunaPlaygroundField("Seconds between red giants after the turn", 24, "Gameplay")]
+        [SerializeField] private float _turnGiantEvery = 5f;
+        [LunaPlaygroundField("Force the defeat at (s after the first hold)", 13, "Gameplay")]
+        [SerializeField] private float _autoEndAt = 62f;
         // while we test on phones the end card's tap replays the scene; the shipped ad opens the store
         [LunaPlaygroundField("End card tap replays (testing only)", 20, "Gameplay")]
-        [SerializeField] private bool _replayOnEnd = true;
+        [SerializeField] private bool _replayOnEnd = false;
         [LunaPlaygroundField("Soldier size", 14, "Gameplay")]
         [SerializeField] private float _soldierSize = 1.0f;
         [LunaPlaygroundField("Show FPS (development)", 15, "Gameplay")]
@@ -116,6 +126,10 @@ namespace MobControl.Gameplay
         private bool _charged;
         private float _chargedSince;
         private bool _giantSent;
+        // the game's clock runs from the first hold: nothing happens while the hand shows how
+        private bool _started;
+        private bool _turned;
+        private float _turnGiantAt;
         private int _enemiesThrough;
         private bool _won;
         private float _finishTimer;
@@ -214,11 +228,6 @@ namespace MobControl.Gameplay
                 _puffs.gameObject.SetActive(false);
             }
             _waveTimer = 7f;
-
-            // the hook: enemies already on their way, so holding the screen is urgent from the first second
-            // the game's opening: a column marching down the left corridor, into the x3 and x2
-            // a small group setting off from the tower, not a crowd already halfway down (Ugo: too many, too close)
-            Column(-1.25f, TOWER_Z - 0.6f, _introRed, 3);
             LunaBridge.TutorialStarted();
         }
 
@@ -253,7 +262,10 @@ namespace MobControl.Gameplay
             {
                 dt = 0.05f;
             }
-            _time += dt;
+            if (_started)
+            {
+                _time += dt;
+            }
 
             if (_phase == Phase.Ended)
             {
@@ -338,9 +350,16 @@ namespace MobControl.Gameplay
         {
             bool held = _cannon.UpdateInput(dt);
             _sim.CannonX = _cannon.X;
-            if (_cannon.TouchedOnce)
+            if (_cannon.TouchedOnce && !_started)
             {
+                // the first hold starts the game: a small red group sets off from the tower (the game's opening)
+                _started = true;
                 _hud.HideTutorial();
+                Column(-1.25f, TOWER_Z - 0.6f, _introRed, 3);
+            }
+            if (!_started)
+            {
+                return;
             }
 
             if (held)
@@ -385,11 +404,28 @@ namespace MobControl.Gameplay
                 _puffs.Burst(_cannon.X + back, -0.5f + (Random.value - 0.5f) * 0.6f, PuffRenderer.SMOKE, _time);
             }
 
+            if (!_turned && _time >= _turnAt)
+            {
+                // the tide turns: the player was about to win, now the tower answers with everything it has
+                _turned = true;
+                _waveTimer = 0f;
+                _turnGiantAt = _time + 1.5f;
+                _hud.ShowBanner("INCOMING!", new Color(1f, 0.3f, 0.3f));
+                _audio.Smash();
+                _shake = 0.8f;
+            }
             _waveTimer -= dt;
             if (_waveTimer <= 0f)
             {
-                _waveTimer = _waveInterval;
-                SpawnWave(_waveSize);
+                _waveTimer = _turned ? _turnWaveInterval : _waveInterval;
+                SpawnWave(_turned ? _turnWaveSize : _waveSize);
+            }
+            if (_turned && _time >= _turnGiantAt)
+            {
+                _turnGiantAt = _time + _turnGiantEvery;
+                _sim.Spawn(CrowdState.RED, CrowdState.GIANT, (Random.value - 0.5f) * 5f, TOWER_Z - 1.5f, -_redSpeed * 0.8f, _giantHp, GIANT_SIZE, _time);
+                _audio.Smash();
+                _shake = 0.5f;
             }
             if (!_giantSent && _redGiantAt > 0f && _time >= _redGiantAt)
             {
@@ -400,8 +436,8 @@ namespace MobControl.Gameplay
             }
             if (_autoEndAt > 0f && _time >= _autoEndAt)
             {
-                // the ad must end on its climax even for a player who barely played
-                Win();
+                // the ad ends on its defeat whatever the player did: the store is the way out
+                Lose();
             }
         }
 
@@ -438,6 +474,13 @@ namespace MobControl.Gameplay
         {
             // dropped on the player's side of the lane: they fall onto the stream, as the game's red blobs do
             float centre = Mathf.Clamp(_cannon.X * 0.7f + (Random.value - 0.5f) * 3f, -3.2f, 3.2f);
+            if (_turned)
+            {
+                // after the turn: two groups, one each side, so the cannon cannot cover both
+                Clump(-2.4f, TOWER_Z - 1.6f, count / 2, _time);
+                Clump(2.4f, TOWER_Z - 1.6f, count - count / 2, _time);
+                return;
+            }
             Clump(centre, TOWER_Z - 1.6f, count, _time);
         }
 
@@ -519,8 +562,10 @@ namespace MobControl.Gameplay
             _damage += amount * Mathf.Lerp(_damageEarly, _damageLate, Mathf.Clamp01(_time / _damageRampEnd));
             int blows = (int)_damage;
             _damage -= blows;
-            // and it holds until the minimum time: its hit points cannot fall below a line going to zero then
-            int floor = Mathf.CeilToInt(_tower.MaxHp * Mathf.Clamp01(1f - _time / _minWinTime));
+            // and it holds: its hit points cannot fall below a line going from full to a sliver at the turn, and the
+            // sliver stays after it: the player gets within a hair of the win, never the win
+            float left = _towerLeftAtTurn * 0.01f;
+            int floor = Mathf.CeilToInt(_tower.MaxHp * Mathf.Lerp(1f, left, Mathf.Clamp01(_time / _turnAt)));
             blows = Mathf.Min(blows, Mathf.Max(0, _tower.Hp - floor));
             if (blows > 0 && _tower.Hit(blows))
             {
