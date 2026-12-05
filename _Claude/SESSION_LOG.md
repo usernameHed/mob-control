@@ -64,6 +64,13 @@ about 300 lines, move the oldest entries word for word to `SESSION_HISTORY.md` (
 
 ---
 
+## 2026-12-05: the fight's "bouchon", the hand on the cannon
+
+- Ugo: in the game blue meeting red makes a jam, a slow-down that feels nice; the tutorial hand is very bad.
+- Done: `CrowdSim.Fight` is a grapple: the two stop (VZ x0.2), push off, the weaker dies after 0.22 s of contact
+  (`GRAPPLE_TIME`), a champion wears several down at once: a front holds and the crowd piles up behind. Hand: pivot at
+  the fingertip, pressed on the rail at the cannon, 1.17x bigger, swing 270 px, lean 22 degrees. Built + published.
+
 ## 2026-12-05: the kit's cannon, polished
 
 - Ugo: ours is still bad, use Voodoo's 3D cannon and polish it to shine and shade like the game's.

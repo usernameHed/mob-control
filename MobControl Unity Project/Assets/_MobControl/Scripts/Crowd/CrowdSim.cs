@@ -140,6 +140,7 @@ namespace MobControl.Crowd
         public void Step(float dt, float now)
         {
             _now = now;
+            _dt = dt;
             Move(dt);
             _grid.Build(State);
             Contacts();
@@ -440,10 +441,35 @@ namespace MobControl.Crowd
             }
         }
 
+        // how long two soldiers wrestle before one goes: the game's fronts hold a moment and the crowd piles up behind
+        private const float GRAPPLE_TIME = 0.22f;
+        private float _dt;
+
+        /// <summary>Blue meets red: both stop and lean on each other, the weaker dies after GRAPPLE_TIME of contact (a
+        /// champion wears several down at once). The ones behind bump into the stalled front: the game's "bouchon".</summary>
         private void Fight(int a, int b)
         {
             CrowdState s = State;
-            float damage = s.Hp[a] < s.Hp[b] ? s.Hp[a] : s.Hp[b];
+            // the two push off each other a little and lose their run: the fight holds the line
+            float dx = s.X[a] - s.X[b];
+            float dz = s.Z[a] - s.Z[b];
+            float d = Mathf.Sqrt(dx * dx + dz * dz);
+            float overlap = RadiusOf(a) + RadiusOf(b) - d;
+            if (d > 0.0001f && overlap > 0f)
+            {
+                _pushX[a] += dx / d * overlap * 0.5f;
+                _pushZ[a] += dz / d * overlap * 0.5f;
+                _pushX[b] -= dx / d * overlap * 0.5f;
+                _pushZ[b] -= dz / d * overlap * 0.5f;
+            }
+            s.VZ[a] *= 0.2f;
+            s.VZ[b] *= 0.2f;
+            float weaker = s.Hp[a] < s.Hp[b] ? s.Hp[a] : s.Hp[b];
+            float damage = _dt / GRAPPLE_TIME;
+            if (damage > weaker)
+            {
+                damage = weaker;
+            }
             s.Hp[a] -= damage;
             s.Hp[b] -= damage;
             if (s.Hp[a] <= 0f)

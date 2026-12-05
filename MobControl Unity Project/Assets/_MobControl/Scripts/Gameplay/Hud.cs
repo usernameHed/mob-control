@@ -36,7 +36,6 @@ namespace MobControl.Gameplay
         [SerializeField] private Sprite _soundOff = null;
 
         private readonly Vector3[] _corners = new Vector3[4];
-        private static readonly Vector2 FINGERTIP = new Vector2(-72f, 178f);
 
         private static readonly Color METER_COLOR = new Color(0.20f, 0.60f, 1f);
         private static readonly Color METER_READY = new Color(1f, 0.74f, 0.08f);
@@ -237,27 +236,28 @@ namespace MobControl.Gameplay
             float t = _tutorialClock;
             // beside the cannon, lower right, as in the game: the cannon itself stays in sight
             // the game's: the finger slides the whole rail, left and right, pressing at each end
-            float slide = Mathf.Sin(t * 1.4f) * 360f;
+            float slide = Mathf.Sin(t * 1.4f) * 270f;
             float press = Mathf.Clamp01(Mathf.Abs(Mathf.Sin(t * 1.4f)) * 1.4f - 0.4f);
-            Vector2 hand = new Vector2(slide + 40f, cannon.y - 40f);
+            // the hand's pivot is its fingertip (GameSceneBuilder): it presses on the cannon's rail and turns round the tip
+            Vector2 hand = new Vector2(slide + 20f, cannon.y + 10f);
             _hand.anchoredPosition = hand;
             float handScale = 1f - 0.12f * press;
             _hand.localScale = new Vector3(handScale, handScale, 1f);
             // it leans into its motion, as the game's hand swinging along the rail
-            float velocity = Mathf.Cos(t * 1.4f) * 1.4f * 360f;
-            _hand.localRotation = Quaternion.Euler(0f, 0f, Mathf.Clamp(-velocity / 504f, -1f, 1f) * 16f);
+            float velocity = Mathf.Cos(t * 1.4f) * 1.4f * 270f;
+            _hand.localRotation = Quaternion.Euler(0f, 0f, Mathf.Clamp(-velocity / 378f, -1f, 1f) * 22f);
             // the ring is where the fingertip presses (the game's hand sprite: the finger's tip is top left)
-            _ring.anchoredPosition = hand + FINGERTIP;
+            _ring.anchoredPosition = hand;
             float ringScale = 0.6f + 0.9f * press;
             _ring.localScale = new Vector3(ringScale, ringScale, 1f);
             _ringImage.color = new Color(1f, 1f, 1f, 1f - press);
             // the swish trails the fingertip, as long and as visible as the finger is fast
             if (_swish != null)
             {
-                float speed = Mathf.Cos(t * 1.4f) * 1.4f * 360f;
-                float fast = Mathf.Clamp01(Mathf.Abs(speed) / 504f);
+                float speed = Mathf.Cos(t * 1.4f) * 1.4f * 270f;
+                float fast = Mathf.Clamp01(Mathf.Abs(speed) / 378f);
                 RectTransform swish = _swish.rectTransform;
-                swish.anchoredPosition = hand + FINGERTIP;
+                swish.anchoredPosition = hand;
                 swish.localScale = new Vector3((speed >= 0f ? 1f : -1f) * (0.3f + 0.9f * fast), 1f, 1f);
                 Color colour = _swish.color;
                 colour.a = 0.9f * fast * fast;

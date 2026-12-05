@@ -774,9 +774,11 @@ namespace MobControl.EditorTools
             swishImage.raycastTarget = false;
             Projected(swishImage.rectTransform);
             swishImage.rectTransform.pivot = new Vector2(1f, 0.5f);
-            Image handImage = Panel(tutorial.GetComponent<RectTransform>(), "Hand", hand, Color.white, Vector2.zero, new Vector2(380f, 380f));
+            // the game's hand is big; its box is the sprite's own shape, its pivot the fingertip (top left of the glove)
+            Image handImage = Panel(tutorial.GetComponent<RectTransform>(), "Hand", hand, Color.white, Vector2.zero, new Vector2(236f, 444f));
             handImage.preserveAspect = true;
             Projected(handImage.rectTransform);
+            handImage.rectTransform.pivot = new Vector2(0.11f, 0.975f);
             // the game's own line, on a pale band across the screen under the cannon
             Image band = Panel(tutorial.GetComponent<RectTransform>(), "Band", null, new Color(0.86f, 1f, 0.82f, 0.42f), new Vector2(0f, 250f), new Vector2(1400f, 150f));
             band.rectTransform.anchorMin = new Vector2(0.5f, 0f);
