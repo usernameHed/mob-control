@@ -27,7 +27,7 @@ namespace MobControl.EditorTools
         private const float HEIGHT = 1.1f;
         // Mob Control's units are chubby: thick limbs, a big round head, no neck, no hands.
         private const float LIMB_RADIUS = 0.1f;
-        private const float BODY_RADIUS = 0.22f;
+        private const float BODY_RADIUS = 0.24f;
         private const float HEAD_RADIUS = 0.28f;
         // Five sides is the fewest that still reads round from the game's camera.
         private const int LIMB_SIDES = 5;
@@ -246,19 +246,21 @@ namespace MobControl.EditorTools
             // The body starts a little above the hips so its round end does not swallow the thighs.
             Vector3 bodyBottom = Vector3.Lerp(p[(int)Joint.Hips], p[(int)Joint.Neck], 0.2f);
             builder.Tube(new[] { bodyBottom, p[(int)Joint.Neck] }, BODY_RADIUS, BODY_SIDES);
-            builder.Sphere(head, HEAD_RADIUS, 12, 8);
-            // two small pointed ears, leaning out: the game's mascot silhouette
+            // the game's head is a cat's: wider than tall, two pointed ears on its top corners leaning out; small enough
+            // that a packed crowd shows gaps, ears and limbs between heads (a full-size ball read as a carpet of circles)
+            builder.Ellipsoid(head, new Vector3(HEAD_RADIUS * 0.85f, HEAD_RADIUS * 0.72f, HEAD_RADIUS * 0.8f), 12, 8);
             for (int side = -1; side <= 1; side += 2)
             {
-                Vector3 earBase = head + new Vector3(side * HEAD_RADIUS * 0.52f, HEAD_RADIUS * 0.6f, 0f);
-                Vector3 earTip = head + new Vector3(side * HEAD_RADIUS * 0.98f, HEAD_RADIUS * 1.6f, -HEAD_RADIUS * 0.1f);
-                builder.Cone(earBase, earTip, HEAD_RADIUS * 0.42f, 6);
+                Vector3 earBase = head + new Vector3(side * HEAD_RADIUS * 0.58f, HEAD_RADIUS * 0.42f, 0f);
+                Vector3 earTip = head + new Vector3(side * HEAD_RADIUS * 1.02f, HEAD_RADIUS * 1.25f, -HEAD_RADIUS * 0.1f);
+                builder.Cone(earBase, earTip, HEAD_RADIUS * 0.4f, 6);
             }
             builder.Tag(0f, Vector3.zero);
             // Each arm swings with the opposite leg, as in a run.
-            builder.Tube(new[] { p[(int)Joint.LShoulder], p[(int)Joint.LElbow], p[(int)Joint.LHand] }, LIMB_RADIUS, LIMB_SIDES);
+            // arms a little thicker than the legs' base radius: the game's read clearly beside the body
+            builder.Tube(new[] { p[(int)Joint.LShoulder], p[(int)Joint.LElbow], p[(int)Joint.LHand] }, LIMB_RADIUS * 1.2f, LIMB_SIDES);
             builder.Tag(1f, p[(int)Joint.LShoulder]);
-            builder.Tube(new[] { p[(int)Joint.RShoulder], p[(int)Joint.RElbow], p[(int)Joint.RHand] }, LIMB_RADIUS, LIMB_SIDES);
+            builder.Tube(new[] { p[(int)Joint.RShoulder], p[(int)Joint.RElbow], p[(int)Joint.RHand] }, LIMB_RADIUS * 1.2f, LIMB_SIDES);
             builder.Tag(-1f, p[(int)Joint.RShoulder]);
             builder.Tube(new[] { p[(int)Joint.LHip], p[(int)Joint.LKnee], p[(int)Joint.LFoot] }, LIMB_RADIUS * 1.2f, LIMB_SIDES);
             builder.Tag(-1f, p[(int)Joint.LHip]);
@@ -498,6 +500,17 @@ namespace MobControl.EditorTools
                 for (int s = 0; s < sides; s++)
                 {
                     AddTriangle(centreIndex, centreIndex + 1 + (s + 1) % sides, centreIndex + 1 + s);
+                }
+            }
+
+            /// <summary>A sphere stretched to the given radii along x, y and z.</summary>
+            public void Ellipsoid(Vector3 centre, Vector3 radii, int sides, int rings)
+            {
+                int first = _vertices.Count;
+                Sphere(centre, 1f, sides, rings);
+                for (int v = first; v < _vertices.Count; v++)
+                {
+                    _vertices[v] = centre + Vector3.Scale(_vertices[v] - centre, radii);
                 }
             }
 

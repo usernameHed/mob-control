@@ -130,8 +130,8 @@ namespace MobControl.EditorTools
             flowObject.ApplyModifiedPropertiesWithoutUndo();
 
             // measured on the game's frame: its sand renders #fed976; under our warm sun the plain texture came out
-            // #f0ba5f (orange), so the material lifts green and blue to land on the game's yellow
-            Material sand = TexturedMaterial("Beach", lit, "Sand.png", new Color(1.04f, 1.3f, 1.44f));
+            // #f0ba5f (orange), so the material lifts green and blue to land on the game's yellow (#fbdd80 in close-ups)
+            Material sand = TexturedMaterial("Beach", lit, "Sand.png", new Color(1.04f, 1.2f, 1.32f));
             sand.SetFloat("_Smoothness", 0.08f);
             GameObject beach = new GameObject("Beach");
             beach.transform.SetParent(root, false);

@@ -100,7 +100,7 @@ namespace MobControl.Rendering
         }
 
         /// <summary>The lit top: brighter and turned toward cyan for cool colours (the game's blue tops at #49e2fe),
-        /// toward a pale pink for warm ones (its red tops at #ff667e).</summary>
+        /// toward a bright red for warm ones (its red tops between #ff3f50 and #ff667e).</summary>
         private static Color Light(Color color)
         {
             float h;
@@ -109,8 +109,8 @@ namespace MobControl.Rendering
             Color.RGBToHSV(color, out h, out s, out v);
             bool cool = h > 0.42f && h < 0.75f;
             float hue = cool ? Mathf.Lerp(h, 0.525f, 0.9f) : Mathf.Repeat(h - 0.015f, 1f);
-            // the game's blue tops are fully saturated cyan (#00d7ff), its red ones a bright pink (#ff667e)
-            float sat = cool ? 1f : Mathf.Clamp01(s * 0.82f);
+            // the game's blue tops are fully saturated cyan (#00d7ff), its red ones a bright, barely paler red
+            float sat = cool ? 1f : Mathf.Clamp01(s * 0.95f);
             return (Color.HSVToRGB(hue, sat, 1f));
         }
 

@@ -209,7 +209,7 @@ namespace MobControl.Gameplay
 
             // the hook: enemies already on their way, so holding the screen is urgent from the first second
             // the game's opening: a column marching down the left corridor, into the x3 and x2
-            Column(-1.25f, 10.5f, _introRed, 3);
+            Column(-1.25f, 10.5f, _introRed, 4);
             LunaBridge.TutorialStarted();
         }
 
@@ -427,8 +427,9 @@ namespace MobControl.Gameplay
             float spacing = _sim.Radius * 2f * 1.05f;
             for (int k = 0; k < count; k++)
             {
-                float x = centreX + (k % wide - (wide - 1) * 0.5f) * spacing + (Random.value - 0.5f) * 0.08f;
-                float z = headZ + (k / wide) * spacing + (Random.value - 0.5f) * 0.08f;
+                // ragged, not drilled rows: the game's opening group is a loose crowd
+                float x = centreX + (k % wide - (wide - 1) * 0.5f) * spacing + (Random.value - 0.5f) * spacing * 0.6f;
+                float z = headZ + (k / wide) * spacing + (Random.value - 0.5f) * spacing * 0.6f;
                 _sim.Spawn(CrowdState.RED, CrowdState.SOLDIER, x, z, -_redSpeed, 1f, 1f, 0f);
             }
         }
