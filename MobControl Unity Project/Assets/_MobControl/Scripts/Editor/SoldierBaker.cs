@@ -20,6 +20,7 @@ namespace MobControl.EditorTools
         private const string OUTPUT = "Assets/_MobControl/Art/Models/Soldier_Run.asset";
         private const string REST_MODEL = "Assets/_MobControl/Art/Models/Normie_Idle.fbx";
         private const string REST_OUTPUT = "Assets/_MobControl/Art/Models/Soldier_Rest.asset";
+        private const string BRUTE_OUTPUT = "Assets/_MobControl/Art/Models/Champion_Rest.asset";
         private const string PREVIEW = "Logs/soldier_preview.png";
 
         private const int FRAMES = 8;
@@ -94,6 +95,82 @@ namespace MobControl.EditorTools
             EditorUtility.SetDirty(data);
             AssetDatabase.SaveAssets();
             Debug.Log("[Soldier] Rest pose: " + mesh.vertexCount + " vertices, " + (mesh.triangles.Length / 3) + " triangles");
+        }
+
+        /// <summary>
+        /// The champion, as the game's: not a big soldier but a brute. A wide round body, a small cat head with blue
+        /// spiky hair, thick arms held out from the shoulders ending in big fists with blue wristbands, short legs.
+        /// Arms and legs swing like the soldier's (the crowd shader), the blue parts carry the Accent flag.
+        /// </summary>
+        [MenuItem("Mob Control/Bake/Champion rest pose (GPU crowd)")]
+        public static void BakeBrute()
+        {
+            MeshBuilder builder = new MeshBuilder();
+            // legs: short and thick, under a heavy body
+            for (int side = -1; side <= 1; side += 2)
+            {
+                Vector3 hip = new Vector3(side * 0.17f, 0.42f, 0f);
+                builder.Tube(new[] { hip, new Vector3(side * 0.19f, 0.22f, 0.02f), new Vector3(side * 0.2f, 0.08f, 0.04f) }, 0.12f, 7);
+                builder.Tag(side, hip);
+            }
+            // the body: a round belly and a broad chest, the head sunk into the shoulders
+            builder.Ellipsoid(new Vector3(0f, 0.62f, 0f), new Vector3(0.36f, 0.3f, 0.3f), 10, 6);
+            builder.Ellipsoid(new Vector3(0f, 0.86f, -0.02f), new Vector3(0.44f, 0.22f, 0.32f), 10, 6);
+            builder.Ellipsoid(new Vector3(0f, 1.1f, 0.0f), new Vector3(0.19f, 0.16f, 0.18f), 8, 6);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                builder.Cone(new Vector3(side * 0.11f, 1.2f, 0f), new Vector3(side * 0.2f, 1.33f, 0f), 0.07f, 5);
+            }
+            builder.Tag(0f, Vector3.zero);
+            // blue spiky hair on top of the head
+            int hair = builder.Count;
+            builder.Ellipsoid(new Vector3(0f, 1.2f, -0.01f), new Vector3(0.16f, 0.08f, 0.15f), 8, 5);
+            for (int k = 0; k < 5; k++)
+            {
+                float a = (k - 2) * 0.32f;
+                Vector3 root = new Vector3(Mathf.Sin(a) * 0.09f, 1.22f, Mathf.Cos(a) * 0.03f - 0.02f);
+                builder.Cone(root, root + new Vector3(Mathf.Sin(a) * 0.12f, 0.24f, -0.07f), 0.09f, 5);
+            }
+            builder.Accent(hair);
+            builder.Tag(0f, Vector3.zero);
+            // arms: thick, held out wide from the shoulders, big fists, a blue band at each wrist
+            for (int side = -1; side <= 1; side += 2)
+            {
+                Vector3 shoulder = new Vector3(side * 0.44f, 0.9f, 0f);
+                Vector3 elbow = new Vector3(side * 0.68f, 0.78f, -0.06f);
+                Vector3 wrist = new Vector3(side * 0.78f, 0.6f, -0.1f);
+                builder.Tube(new[] { shoulder, elbow, wrist }, 0.12f, 8);
+                builder.Ellipsoid(wrist + new Vector3(side * 0.04f, -0.17f, -0.03f), new Vector3(0.19f, 0.18f, 0.19f), 8, 5);
+                int band = builder.Count;
+                builder.Tube(new[] { wrist + new Vector3(-side * 0.04f, 0.1f, 0.02f), wrist + new Vector3(side * 0.01f, -0.04f, -0.01f) }, 0.16f, 9);
+                builder.Accent(band);
+                builder.Tag(-side, shoulder);
+            }
+            builder.Disc(new Vector3(0f, 0.02f, 0.02f), 0.5f, 14);
+            builder.Tag(2f, Vector3.zero);
+            Mesh mesh = builder.ToMesh();
+            mesh.name = "Champion_Rest";
+            // the crowd draws 128 per batch with 16-bit indices: 511 vertices at most
+            if (mesh.vertexCount > 511)
+            {
+                Debug.LogError("[Soldier] Champion has " + mesh.vertexCount + " vertices: over 511, a crowd batch would overflow its indices");
+            }
+            SoldierMeshData data = AssetDatabase.LoadAssetAtPath<SoldierMeshData>(BRUTE_OUTPUT);
+            if (data == null)
+            {
+                data = ScriptableObject.CreateInstance<SoldierMeshData>();
+                AssetDatabase.CreateAsset(data, BRUTE_OUTPUT);
+            }
+            data.Vertices = mesh.vertices;
+            data.Normals = mesh.normals;
+            data.Swing = mesh.uv;
+            data.Joint = mesh.uv2;
+            data.Triangles = mesh.triangles;
+            data.Ao = BakeAo(mesh);
+            data.Accent = builder.AccentArray();
+            EditorUtility.SetDirty(data);
+            AssetDatabase.SaveAssets();
+            Debug.Log("[Soldier] Champion: " + mesh.vertexCount + " vertices, " + (mesh.triangles.Length / 3) + " triangles");
         }
 
         /// <summary>The soldier's own occlusion: arms against the body, the neck under the head, legs near the sand.</summary>
@@ -397,6 +474,30 @@ namespace MobControl.EditorTools
             private readonly List<int> _triangles = new List<int>();
             private readonly List<Vector2> _swing = new List<Vector2>();
             private readonly List<Vector2> _pivot = new List<Vector2>();
+            private readonly List<int> _accentFrom = new List<int>();
+            private readonly List<int> _accentTo = new List<int>();
+
+            public int Count { get { return (_vertices.Count); } }
+
+            /// <summary>Every vertex added since `from` is drawn in the accent colour.</summary>
+            public void Accent(int from)
+            {
+                _accentFrom.Add(from);
+                _accentTo.Add(_vertices.Count);
+            }
+
+            public float[] AccentArray()
+            {
+                float[] accent = new float[_vertices.Count];
+                for (int r = 0; r < _accentFrom.Count; r++)
+                {
+                    for (int v = _accentFrom[r]; v < _accentTo[r]; v++)
+                    {
+                        accent[v] = 1f;
+                    }
+                }
+                return (accent);
+            }
 
             /// <summary>Marks every vertex added since the last tag: its swing direction and the joint it turns
             /// around (height and depth only: limbs swing forward and back, around the side axis).</summary>

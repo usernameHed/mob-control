@@ -8,7 +8,7 @@ Material:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_Name: Gate_x2
-  m_Shader: {fileID: 4800000, guid: 245dc2d7e9fbc4c62b2bfb1d9e615f77, type: 3}
+  m_Shader: {fileID: 4800000, guid: fb6d0a31de62441c1b5b14542fda1538, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
   m_ValidKeywords: []

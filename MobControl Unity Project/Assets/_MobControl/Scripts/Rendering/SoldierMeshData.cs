@@ -17,5 +17,7 @@ namespace MobControl.Rendering
         public int[] Triangles;
         // baked ambient occlusion per vertex, 0 shut in to 1 open sky (null: none)
         public float[] Ao;
+        // 1 on the parts drawn in the accent colour (the champion's blue wristbands and hair), 0 elsewhere (null: none)
+        public float[] Accent;
     }
 }

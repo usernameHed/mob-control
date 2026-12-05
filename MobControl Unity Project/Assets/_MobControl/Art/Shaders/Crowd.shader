@@ -11,6 +11,8 @@ Shader "MobControl/Crowd"
         // the game's toy ramp: a deep saturated shade, the team colour, a bright cool highlight (CrowdGpuRenderer.SetColor)
         _ShadeColor ("Shaded side", Color) = (0.05, 0.22, 0.62, 1)
         _LightColor ("Lit top", Color) = (0.2, 0.85, 1, 1)
+        _AccentColor ("Accent (champion's bands, hair)", Color) = (0.12, 0.42, 1, 1)
+        _AccentShade ("Accent shaded side", Color) = (0.04, 0.14, 0.55, 1)
         _GiantColor ("Giant colour", Color) = (1, 0.78, 0.15, 1)
         _GiantShadeColor ("Giant shaded side", Color) = (0.8, 0.45, 0.05, 1)
         _GiantLightColor ("Giant lit top", Color) = (1, 0.98, 0.75, 1)
@@ -40,6 +42,8 @@ Shader "MobControl/Crowd"
             half4 _BaseColor;
             half4 _ShadeColor;
             half4 _LightColor;
+            half4 _AccentColor;
+            half4 _AccentShade;
             half4 _GiantColor;
             half4 _GiantShadeColor;
             half4 _GiantLightColor;
@@ -71,6 +75,8 @@ Shader "MobControl/Crowd"
                 half height : TEXCOORD4;
                 // 1 on a giant: the champion's colours instead of the team's
                 half giant : TEXCOORD5;
+                // 1 on the champion's blue parts
+                half accent : TEXCOORD6;
             };
 
             Varyings Vert(Attributes input)
@@ -99,6 +105,7 @@ Shader "MobControl/Crowd"
                 output.normal = normal;
                 output.shade = shade;
                 output.ao = input.colour.r;
+                output.accent = input.colour.b;
                 output.height = saturate(input.position.y / 1.15);
                 output.flash = floor(unit.z / 6.2831853) / 7.0;
                 // a giant is drawn at least twice a soldier's size (Game: size 3): the champion's own colours
@@ -139,6 +146,9 @@ Shader "MobControl/Crowd"
                 // just shot: gold, then white, then its own colour (the game's pop out of the cannon)
                 half3 gold = half3(1.0, 0.8, 0.25) * (0.75 + 0.35 * light);
                 half early = saturate((input.flash - 0.6) * 4.0);
+                // the champion's wristbands and hair: their own glossy blue, over the yellow's rim and shine
+                half3 accent = lerp(_AccentShade.rgb, _AccentColor.rgb, smoothstep(0.05, 0.7, light + up * 0.4)) + spot * 0.6;
+                lit = lerp(lit, accent, input.accent);
                 lit = lerp(lit, half3(1.0, 1.0, 1.0), saturate(input.flash / 0.6) * 0.85);
                 lit = lerp(lit, gold, early);
                 half3 colour = lerp(lit, _ShadowColor.rgb, input.shade);

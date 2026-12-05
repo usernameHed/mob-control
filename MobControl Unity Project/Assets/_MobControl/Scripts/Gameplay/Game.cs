@@ -53,18 +53,12 @@ namespace MobControl.Gameplay
         [LunaPlaygroundField("Damage ramp length (s)", 18, "Gameplay")]
         [SerializeField] private float _damageRampEnd = 27f;
         // the ad's arc: the player seems to be winning (the tower drops to a sliver by the turn, never below it), then
-        // the tide turns (dense waves from both sides, a giant every few seconds) and the defence breaks: a defeat
-        // that feels like one mistake away from a win, and a Play button to the store
-        [LunaPlaygroundField("The tide turns at (s after the first hold)", 19, "Gameplay")]
+        // the red wall stops holding, walks down on the cannon and the defence breaks: a defeat that feels like one
+        // mistake away from a win, and a Play button to the store
+        [LunaPlaygroundField("The wall charges at (s after the first hold)", 19, "Gameplay")]
         [SerializeField] private float _turnAt = 32f;
         [LunaPlaygroundField("Tower hit points left at the turn (%)", 21, "Gameplay")]
         [SerializeField] private float _towerLeftAtTurn = 6f;
-        [LunaPlaygroundField("Red soldiers per wave after the turn", 22, "Gameplay")]
-        [SerializeField] private int _turnWaveSize = 18;
-        [LunaPlaygroundField("Seconds between waves after the turn", 23, "Gameplay")]
-        [SerializeField] private float _turnWaveInterval = 2.0f;
-        [LunaPlaygroundField("Seconds between red giants after the turn", 24, "Gameplay")]
-        [SerializeField] private float _turnGiantEvery = 5f;
         // from this time the front fills up: bigger waves held across the left and middle corridors, so the only way
         // to the tower is the pipe and its x10 (the lesson of the level)
         [LunaPlaygroundField("The front fills at (s)", 25, "Gameplay")]
@@ -93,7 +87,7 @@ namespace MobControl.Gameplay
         [LunaPlaygroundField("Red team colour", 2, "Look")]
         [SerializeField] private Color _redColor = new Color(0.99f, 0.26f, 0.32f);
         [LunaPlaygroundField("Champion colour", 12, "Look")]
-        [SerializeField] private Color _championColor = new Color(1f, 0.78f, 0.15f);
+        [SerializeField] private Color _championColor = new Color(1f, 0.93f, 0.12f);
         [LunaPlaygroundField("End card title (win)", 3, "Look")]
         [SerializeField] private string _winTitle = "VICTORY!";
         [LunaPlaygroundField("End card title (fail)", 4, "Look")]
@@ -102,6 +96,8 @@ namespace MobControl.Gameplay
         [SerializeField] private Camera _camera = null;
         [SerializeField] private CrowdGpuRenderer _blue = null;
         [SerializeField] private CrowdGpuRenderer _red = null;
+        // the player's champions: their own body (a brute, SoldierBaker.BakeBrute)
+        [SerializeField] private CrowdGpuRenderer _champions = null;
         [SerializeField] private PuffRenderer _puffs = null;
         [SerializeField] private Cannon _cannon = null;
         [SerializeField] private Tower _tower = null;
@@ -115,6 +111,8 @@ namespace MobControl.Gameplay
         private const float LANE_HALF_WIDTH = 4.8f;
         private const float TOWER_Z = 18f;
         private const float GIANT_SIZE = 3.0f;
+        // the champion's body (a brute) is drawn this much of a giant soldier's size: as wide, a little taller
+        private const float CHAMPION_BODY = 0.72f;
         private const float STRIDE = 0.42f;
         private const float FLASH_TIME = 0.4f;
         private float _trailAt;
@@ -148,7 +146,6 @@ namespace MobControl.Gameplay
         // the game's clock runs from the first hold: nothing happens while the hand shows how
         private bool _started;
         private bool _turned;
-        private float _turnGiantAt;
         private int _enemiesThrough;
         private bool _won;
         private float _finishTimer;
@@ -235,6 +232,11 @@ namespace MobControl.Gameplay
             _blue.SetGiantColor(_championColor);
             _red.SetColor(_redColor);
             _red.SetGiantColor(_redColor);
+            if (_champions != null)
+            {
+                _champions.SetColor(_championColor);
+                _champions.SetGiantColor(_championColor);
+            }
             _cannon.LaneHalfWidth = LANE_HALF_WIDTH - 0.8f;
             _tower.Init(_towerHp);
             _hud.Init(_towerHp, _showFps);
@@ -430,27 +432,16 @@ namespace MobControl.Gameplay
             _sim.RedHoldZ = _time >= _frontAt && !_turned ? _frontLineZ : float.MinValue;
             if (!_turned && _time >= _turnAt)
             {
-                // the tide turns: the player was about to win, now the tower answers with everything it has
+                // the wall stops holding and walks down on the cannon: no banner, no extra waves (Ugo, 2026-12-06:
+                // with the lower fire rate the defence breaks by itself)
                 _turned = true;
-                _waveTimer = 0f;
-                _turnGiantAt = _time + 1.5f;
-                _hud.ShowBanner("INCOMING!", new Color(1f, 0.3f, 0.3f));
-                _audio.Smash();
-                _shake = 0.8f;
             }
             _waveTimer -= dt;
             if (_waveTimer <= 0f)
             {
                 bool front = _time >= _frontAt;
-                _waveTimer = _turned ? _turnWaveInterval : front ? _frontWaveInterval : _waveInterval;
-                SpawnWave(_turned ? _turnWaveSize : front ? _frontWaveSize : _waveSize);
-            }
-            if (_turned && _time >= _turnGiantAt)
-            {
-                _turnGiantAt = _time + _turnGiantEvery;
-                _sim.Spawn(CrowdState.RED, CrowdState.GIANT, (Random.value - 0.5f) * 5f, TOWER_Z - 1.5f, -_redSpeed * _giantPace, _giantHp, GIANT_SIZE, _time);
-                _audio.Smash();
-                _shake = 0.5f;
+                _waveTimer = front ? _frontWaveInterval : _waveInterval;
+                SpawnWave(front ? _frontWaveSize : _waveSize);
             }
             if (!_giantSent && _redGiantAt > 0f && _time >= _redGiantAt)
             {
@@ -499,14 +490,6 @@ namespace MobControl.Gameplay
         {
             // dropped on the player's side of the lane: they fall onto the stream, as the game's red blobs do
             float centre = Mathf.Clamp(_cannon.X * 0.7f + (Random.value - 0.5f) * 3f, -3.2f, 3.2f);
-            if (_turned)
-            {
-                // after the turn: two groups, one each side of the open middle corridor (the right one must not land in
-                // the pipe's corridor, a dead end for reds), so the cannon cannot cover both
-                Clump(-1.9f, TOWER_Z - 1.6f, count / 2, _time);
-                Clump(0.9f, TOWER_Z - 1.6f, count - count / 2, _time);
-                return;
-            }
             if (_time >= _frontAt)
             {
                 // the wall is fed, not flooded: no drop while it already holds enough
@@ -746,6 +729,10 @@ namespace MobControl.Gameplay
             _puffs.Now = now;
             _blue.Clear();
             _red.Clear();
+            if (_champions != null)
+            {
+                _champions.Clear();
+            }
             for (int i = 0; i < count; i++)
             {
                 byte team = s.Team[i];
@@ -767,12 +754,17 @@ namespace MobControl.Gameplay
                     float flash = age < FLASH_TIME ? 1f - age / FLASH_TIME : 0f;
                     if (s.Kind[i] == CrowdState.GIANT)
                     {
-                        flash = Mathf.Max(flash, 0.12f + 0.1f * Mathf.Sin(now * 14f));
                         if (now >= _trailAt)
                         {
                             // white streaks on the sand behind it
                             _trailAt = now + 0.06f;
                             _puffs.Burst(s.X[i] + (Random.value - 0.5f) * 0.6f, s.Z[i] - 0.5f, PuffRenderer.SHOT, now);
+                        }
+                        if (_champions != null)
+                        {
+                            // the game's champion pops out white and turns gold; the brute is broader than a soldier
+                            _champions.Add(s.X[i], s.Z[i], scale * CHAMPION_BODY, cycle, flash);
+                            continue;
                         }
                     }
                     _blue.Add(s.X[i], s.Z[i], scale, cycle, flash);
@@ -784,6 +776,10 @@ namespace MobControl.Gameplay
             }
             _blue.Flush();
             _red.Flush();
+            if (_champions != null)
+            {
+                _champions.Flush();
+            }
         }
     }
 }

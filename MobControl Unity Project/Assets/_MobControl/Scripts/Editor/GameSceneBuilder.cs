@@ -51,6 +51,7 @@ namespace MobControl.EditorTools
             EnsureReadable(ROOT + "/Art/Models/Cannon_Classic.fbx");
             EnsureReadable(ROOT + "/Art/Models/Tower_Standard_MESH.fbx");
             SoldierBaker.BakeRest();
+            SoldierBaker.BakeBrute();
             // the game's numbers and banners are set in a very heavy face: the kit's Arial Black is the closest
             Font font = AssetDatabase.LoadAssetAtPath<Font>(ROOT + "/UI/ArialBlack.ttf");
             if (font == null)
@@ -73,6 +74,12 @@ namespace MobControl.EditorTools
             AttractionPoint[] points = BuildPoints();
             CrowdGpuRenderer blue = BuildCrowd("Crowd Blue", "Crowd_Blue", new Color(0.2f, 0.55f, 1f), false, 512);
             CrowdGpuRenderer red = BuildCrowd("Crowd Red", "Crowd_Red", new Color(0.95f, 0.22f, 0.3f), true, 256);
+            // the champions: one batch, a heavier swing of their big arms
+            CrowdGpuRenderer champions = BuildCrowd("Crowd Champions", "Crowd_Champion", new Color(1f, 0.78f, 0.15f), false, 32, "Champion_Rest.asset");
+            Material championMaterial = AssetDatabase.LoadAssetAtPath<Material>(MATERIALS + "Crowd_Champion.mat");
+            championMaterial.SetFloat("_Swing", 0.95f);
+            championMaterial.SetFloat("_Bob", 0.07f);
+            EditorUtility.SetDirty(championMaterial);
             PuffRenderer puffs = BuildPuffs();
             GameAudio audio = BuildAudio();
             FpsCounter fps;
@@ -84,6 +91,7 @@ namespace MobControl.EditorTools
             serialized.FindProperty("_camera").objectReferenceValue = camera;
             serialized.FindProperty("_blue").objectReferenceValue = blue;
             serialized.FindProperty("_red").objectReferenceValue = red;
+            serialized.FindProperty("_champions").objectReferenceValue = champions;
             serialized.FindProperty("_puffs").objectReferenceValue = puffs;
             serialized.FindProperty("_cannon").objectReferenceValue = cannon;
             serialized.FindProperty("_tower").objectReferenceValue = tower;
@@ -633,12 +641,17 @@ namespace MobControl.EditorTools
 
         private static CrowdGpuRenderer BuildCrowd(string name, string materialName, Color colour, bool facingCamera, int capacity)
         {
+            return (BuildCrowd(name, materialName, colour, facingCamera, capacity, "Soldier_Rest.asset"));
+        }
+
+        private static CrowdGpuRenderer BuildCrowd(string name, string materialName, Color colour, bool facingCamera, int capacity, string body)
+        {
             Material material = Material(materialName, Shader.Find("MobControl/Crowd"), colour);
             material.SetColor("_ShadowColor", SAND * 0.88f);
             GameObject root = new GameObject(name);
             CrowdGpuRenderer renderer = root.AddComponent<CrowdGpuRenderer>();
             SerializedObject serialized = new SerializedObject(renderer);
-            serialized.FindProperty("_soldier").objectReferenceValue = AssetDatabase.LoadAssetAtPath<SoldierMeshData>(ROOT + "/Art/Models/Soldier_Rest.asset");
+            serialized.FindProperty("_soldier").objectReferenceValue = AssetDatabase.LoadAssetAtPath<SoldierMeshData>(ROOT + "/Art/Models/" + body);
             serialized.FindProperty("_material").objectReferenceValue = material;
             serialized.FindProperty("_facingCamera").boolValue = facingCamera;
             serialized.FindProperty("_capacity").intValue = capacity;

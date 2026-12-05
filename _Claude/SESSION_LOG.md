@@ -64,6 +64,16 @@ about 300 lines, move the oldest entries word for word to `SESSION_HISTORY.md` (
 
 ---
 
+## 2026-12-06: animation audit from two phone recordings, the champion brute, no last phase
+
+- Ugo: our build vs the game (two iPhone recordings): good, do better on animation, new audit; remove the last phase
+  (DPS changes made it useless); the game's champion is a different yellow soldier with arms moving.
+- Done: audit 30-36 on the review page (`/tmp/aud2/pair2.sh`: game view = ours x1.048 offset). Champion = a brute
+  (`SoldierBaker.BakeBrute`, `Champion_Rest.asset`, 450 verts, `_champions` renderer, Accent flag in vertex colour b),
+  lemon (#ffe329 measured), white pop, no permanent glow (it made it beige). Last phase gone: the wall just charges
+  at 32 s; defeats at 43-49 s. Fixed: batches > 65535 verts wrap 16-bit indices; Fence.shader.meta was untracked.
+- Open (audit order): tower hit (cubes, white ring, red burst, shake), fight white stars, shot arc, grey dust; FPS 18 in wall+champions.
+
 ## 2026-12-05: lower fire, the red wall from 10 s, the pipe is the way
 
 - Ugo: lower rate of fire; from 10 s more enemies in front, so to hit the tower one has to go through the pipe's x10.
