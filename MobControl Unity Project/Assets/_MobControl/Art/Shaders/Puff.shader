@@ -75,7 +75,7 @@ Shader "MobControl/Puff"
                 // the muzzle: a white glow swells at the mouth, then a yellow star rises out of it
                 float glowPhase = saturate(t / 0.3);
                 float starPhase = saturate((t - 0.25) / 0.75);
-                size = kind == 4.0 ? (isPetal > 0.5 ? (petal < 1.5 ? 0.55 * sin(starPhase * 3.1416) : 0.0) : 0.5 * sin(glowPhase * 3.1416)) : size;
+                size = kind == 4.0 ? (isPetal > 0.5 ? (petal < 1.5 ? 0.75 * sin(starPhase * 3.1416) : 0.0) : 0.7 * sin(glowPhase * 3.1416)) : size;
                 // a shot or a champion's streak: small and white, gone fast
                 size = kind == 3.0 ? size * 0.38 : size;
                 // a soldier popping: a small splash of its colour, droplets flying out and falling
@@ -90,7 +90,7 @@ Shader "MobControl/Puff"
                 fly = kind == 5.0 ? isPetal * (0.3 + 0.7 * eased) : fly;
                 fly = kind == 4.0 ? 0.0 : fly;
                 float rise = 0.3 + eased * (kind == 2.0 ? 2.5 : 0.6) - (kind == 2.0 ? t * t * 2.0 : 0.0);
-                rise = kind == 4.0 ? 1.0 + isPetal * starPhase * 1.4 : rise;
+                rise = kind == 4.0 ? 1.05 + isPetal * starPhase * 1.2 : rise;
                 rise = kind == 5.0 ? 1.5 + 0.3 * eased : rise;
                 rise = splash > 0.5 ? 0.55 + 0.5 * eased - 0.9 * t * t : rise;
                 rise = smoke > 0.5 ? 0.25 + 0.5 * eased : rise;

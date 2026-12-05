@@ -131,7 +131,8 @@ namespace MobControl.EditorTools
         private static void BakeOcclusion(Cannon cannon, Tower tower)
         {
             Shader toy = Shader.Find("MobControl/Toy");
-            AoBaker.BakeHierarchy(cannon.transform, toy, 0.6f, 0f, "AO_Cannon");
+            // a short reach: its parts overlap (band on barrel), a long one would shade the barrel from inside
+            AoBaker.BakeHierarchy(cannon.transform, toy, 0.25f, 0f, "AO_Cannon");
             AoBaker.BakeHierarchy(tower.transform, toy, 1.2f, 0f, "AO_Tower");
             GameObject walls = GameObject.Find("Walls");
             if (walls != null)
@@ -231,7 +232,9 @@ namespace MobControl.EditorTools
             cannon.transform.localScale = Vector3.one * CANNON_SCALE;
             Material cannonMaterial = Material("Cannon", Shader.Find("MobControl/Toy"), Color.white);
             cannonMaterial.SetTexture("_BaseMap", bluePalette);
-            cannonMaterial.SetFloat("_Gloss", 0.5f);
+            cannonMaterial.SetFloat("_Gloss", 0.9f);
+            // its shaded side stays a clear blue, as the game's glossy toy cannon
+            cannonMaterial.SetColor("_ShadeColor", new Color(0.82f, 0.88f, 1.15f));
             cannonMaterial.SetFloat("_Contact", 0.25f);
             EditorUtility.SetDirty(cannonMaterial);
             List<Renderer> body = new List<Renderer>();
@@ -239,7 +242,7 @@ namespace MobControl.EditorTools
             Transform[] wheels = new Transform[4];
             for (int w = 0; w < 4; w++)
             {
-                Vector3 hub = new Vector3((w & 1) == 0 ? -0.78f : 0.78f, 0.49f, (w & 2) == 0 ? -0.55f : 0.55f);
+                Vector3 hub = new Vector3((w & 1) == 0 ? -0.6f : 0.6f, 0.49f, (w & 2) == 0 ? -0.5f : 0.5f);
                 Renderer wheel = ModelPart(cannon.transform, "Wheel " + w, wheelMesh, cannonMaterial, hub);
                 body.Add(wheel);
                 wheels[w] = wheel.transform;
@@ -347,7 +350,7 @@ namespace MobControl.EditorTools
         }
 
         // the new models' sizes on the lane, matched against the game's frame
-        private const float CANNON_SCALE = 0.8f;
+        private const float CANNON_SCALE = 0.86f;
         private const float TOWER_SCALE = 0.95f;
 
         private static Renderer ModelPart(Transform parent, string name, Mesh mesh, Material material, Vector3 at)

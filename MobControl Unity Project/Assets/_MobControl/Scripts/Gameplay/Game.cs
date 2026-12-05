@@ -400,7 +400,7 @@ namespace MobControl.Gameplay
                 return;
             }
             _cannon.Kick();
-            _puffs.Burst(_cannon.X, Cannon.MUZZLE_Z + 0.15f, PuffRenderer.MUZZLE, _time);
+            _puffs.Burst(_cannon.X, Cannon.MUZZLE_Z - 0.55f, PuffRenderer.MUZZLE, _time);
             _audio.Shot();
         }
 

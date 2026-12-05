@@ -30,14 +30,16 @@ namespace MobControl.EditorTools
                 parts.Add(PrimitiveType.Cube, PartsMesh.At(new Vector3(0f, 0.5f, side * 0.5f), Vector3.zero, new Vector3(1.3f, 0.22f, 0.3f)), C_BODY);
             }
             // the barrel: a capsule tilted up toward the lane, a lighter band round its middle, a dark mouth
-            // nearly level, fat: wider than the chassis, its round back end over the rear axle
-            Vector3 tilt = new Vector3(76f, 0f, 0f);
-            Vector3 barrelAt = new Vector3(0f, 1.0f, 0.25f);
-            parts.Add(PrimitiveType.Capsule, PartsMesh.At(barrelAt, tilt, new Vector3(1.0f, 1.0f, 1.0f)), C_BODY);
+            // pointing up toward the lane, short and stubby from the camera: a big round back end over the rear axle,
+            // the barrel narrowing to the mouth
+            Vector3 tilt = new Vector3(62f, 0f, 0f);
+            Vector3 barrelAt = new Vector3(0f, 1.05f, 0.2f);
+            parts.Add(PrimitiveType.Capsule, PartsMesh.At(barrelAt, tilt, new Vector3(0.86f, 0.98f, 0.86f)), C_BODY);
+            parts.Add(PrimitiveType.Sphere, PartsMesh.At(barrelAt + Quaternion.Euler(tilt) * new Vector3(0f, -0.45f, 0f), Vector3.zero, Vector3.one * 1.12f), C_BODY);
             Quaternion q = Quaternion.Euler(tilt);
-            parts.Add(PrimitiveType.Cylinder, PartsMesh.At(barrelAt + q * new Vector3(0f, 0.12f, 0f), tilt, new Vector3(1.08f, 0.24f, 1.08f)), C_BAND);
-            Vector3 mouth = barrelAt + q * new Vector3(0f, 1.0f, 0f);
-            parts.Add(PrimitiveType.Cylinder, PartsMesh.At(mouth, tilt, new Vector3(0.6f, 0.02f, 0.6f)), C_HOLE);
+            parts.Add(PrimitiveType.Cylinder, PartsMesh.At(barrelAt + q * new Vector3(0f, 0.08f, 0f), tilt, new Vector3(0.96f, 0.22f, 0.96f)), C_BAND);
+            Vector3 mouth = barrelAt + q * new Vector3(0f, 0.98f, 0f);
+            parts.Add(PrimitiveType.Cylinder, PartsMesh.At(mouth, tilt, new Vector3(0.52f, 0.02f, 0.52f)), C_HOLE);
             // the antenna on its right side
             Vector3 antennaBase = barrelAt + q * new Vector3(0.42f, -0.2f, -0.35f);
             parts.Add(PrimitiveType.Cylinder, PartsMesh.At(antennaBase + new Vector3(0f, 0.3f, 0f), new Vector3(-12f, 0f, -14f), new Vector3(0.06f, 0.32f, 0.06f)), C_DARK);
@@ -51,15 +53,16 @@ namespace MobControl.EditorTools
             for (int face = -1; face <= 1; face += 2)
             {
                 tyre.Add(PrimitiveType.Sphere, PartsMesh.At(new Vector3(0f, 0f, face * 0.15f), Vector3.zero, new Vector3(0.98f, 0.98f, 0.24f)), C_TYRE);
-                tyre.Add(PrimitiveType.Cylinder, PartsMesh.At(new Vector3(0f, 0f, face * 0.21f), axle, new Vector3(0.56f, 0.025f, 0.56f)), C_HUB);
-                tyre.Add(PrimitiveType.Sphere, PartsMesh.At(new Vector3(0f, 0f, face * 0.24f), Vector3.zero, new Vector3(0.24f, 0.24f, 0.08f)), C_BAND);
+                // the hub stands proud of the tyre's rounded side, so it shows
+                tyre.Add(PrimitiveType.Cylinder, PartsMesh.At(new Vector3(0f, 0f, face * 0.27f), axle, new Vector3(0.58f, 0.03f, 0.58f)), C_HUB);
+                tyre.Add(PrimitiveType.Sphere, PartsMesh.At(new Vector3(0f, 0f, face * 0.3f), Vector3.zero, new Vector3(0.26f, 0.26f, 0.08f)), C_BAND);
             }
             wheel = SceneryMeshes.SaveCopy(tyre.ToMesh("Game_CannonWheel"));
 
             Color[] colours =
             {
-                new Color(0.10f, 0.42f, 0.95f), new Color(0.45f, 0.72f, 1f), new Color(0.12f, 0.14f, 0.2f), new Color(0.13f, 0.13f, 0.16f),
-                new Color(0.45f, 0.6f, 0.78f), new Color(0.05f, 0.08f, 0.2f), new Color(0.08f, 0.24f, 0.62f), new Color(0.2f, 0.22f, 0.3f),
+                new Color(0.16f, 0.52f, 1f), new Color(0.55f, 0.8f, 1f), new Color(0.12f, 0.14f, 0.2f), new Color(0.2f, 0.21f, 0.26f),
+                new Color(0.55f, 0.68f, 0.85f), new Color(0.05f, 0.08f, 0.2f), new Color(0.08f, 0.24f, 0.62f), new Color(0.2f, 0.22f, 0.3f),
             };
             blue = SavePalette(PartsMesh.Palette(colours), "Palette_Cannon.png");
             Color[] golden = (Color[])colours.Clone();

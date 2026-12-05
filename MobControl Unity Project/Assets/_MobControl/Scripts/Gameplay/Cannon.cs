@@ -12,7 +12,7 @@ namespace MobControl.Gameplay
         [SerializeField] private Camera _camera = null;
         [SerializeField] private Renderer[] _body = new Renderer[0];
         // the texture is already blue: white keeps it as drawn
-        [SerializeField] private Color _bodyColor = new Color(0.78f, 0.78f, 0.8f);
+        [SerializeField] private Color _bodyColor = Color.white;
         [SerializeField] private Texture _goldTexture = null;
         [SerializeField] private Renderer _glow = null;
         // spun round their axle (local z) as the cannon rolls along the rail
