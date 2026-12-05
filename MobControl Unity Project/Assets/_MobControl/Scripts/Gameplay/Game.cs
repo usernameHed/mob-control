@@ -389,7 +389,9 @@ namespace MobControl.Gameplay
             }
             else
             {
-                _shotTimer = 1f / _fireRate;
+                // the timer keeps counting while the finger is up, capped at one shot: a tap fires at most what a
+                // hold would have (tapping fast must not beat holding)
+                _shotTimer = Mathf.Min(_shotTimer + dt, 1f / _fireRate);
                 if (_charged)
                 {
                     SendChampion();

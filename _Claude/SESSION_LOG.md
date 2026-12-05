@@ -71,7 +71,8 @@ about 300 lines, move the oldest entries word for word to `SESSION_HISTORY.md` (
 - Done: the pipe's corridor is a dead end for a red from the tower (its far mouth is walled by the beams, no gap):
   two red points ("Reds past the pipe" at (0.6, 15.6) r 4.5 s 2.6, "Reds down the middle" at (-0.3, 10.5)) turn them
   into the open middle corridor; the post-turn clumps land at x -1.9 and 0.9 instead of +-2.4. Arc unchanged
-  (41 / 51 / 64 s), no pile-up (70 reds alive at t 40 instead of 100+). Built + published.
+  (41 / 51 / 64 s), no pile-up (70 reds alive at t 40 instead of 100+). Then Ugo: tapping fired faster than holding
+  (the shot timer was reset to ready on release): it now keeps counting while up, capped at one shot. Built + published.
 
 ## 2026-12-05: the ad's arc: a near win, then the defeat, then the store
 
