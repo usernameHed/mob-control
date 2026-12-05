@@ -36,8 +36,10 @@ namespace MobControl.Gameplay
         // red giant, or six of them would plough through anything
         [LunaPlaygroundField("Champion hit points", 29, "Gameplay")]
         [SerializeField] private int _championHp = 6;
+        [LunaPlaygroundField("Giant speed (x a soldier's)", 31, "Gameplay")]
+        [SerializeField] private float _giantPace = 0.5f;
         [LunaPlaygroundField("Champion charge (s of fire)", 10, "Gameplay")]
-        [SerializeField] private float _championCharge = 6f;
+        [SerializeField] private float _championCharge = 10f;
         [LunaPlaygroundField("Enemies through before defeat", 11, "Gameplay")]
         [SerializeField] private int _enemiesToLose = 120;
         // seconds at the start when reds reaching the cannon do not count toward losing
@@ -173,6 +175,7 @@ namespace MobControl.Gameplay
             _sim.BlueSpeed = _blueSpeed;
             _sim.RedSpeed = _redSpeed;
             _sim.SoldierScale = _soldierSize;
+            _sim.GiantPace = _giantPace;
             _sim.TowerZ = TOWER_Z;
             // the pipe is both: a passage for the blue soldiers at its mouth, a solid block for everyone else
             float[] boxes = new float[_obstacles.Length * 4];
@@ -445,14 +448,14 @@ namespace MobControl.Gameplay
             if (_turned && _time >= _turnGiantAt)
             {
                 _turnGiantAt = _time + _turnGiantEvery;
-                _sim.Spawn(CrowdState.RED, CrowdState.GIANT, (Random.value - 0.5f) * 5f, TOWER_Z - 1.5f, -_redSpeed * 0.8f, _giantHp, GIANT_SIZE, _time);
+                _sim.Spawn(CrowdState.RED, CrowdState.GIANT, (Random.value - 0.5f) * 5f, TOWER_Z - 1.5f, -_redSpeed * _giantPace, _giantHp, GIANT_SIZE, _time);
                 _audio.Smash();
                 _shake = 0.5f;
             }
             if (!_giantSent && _redGiantAt > 0f && _time >= _redGiantAt)
             {
                 _giantSent = true;
-                _sim.Spawn(CrowdState.RED, CrowdState.GIANT, (Random.value - 0.5f) * 3f, TOWER_Z - 1.5f, -_redSpeed * 0.8f, _giantHp, GIANT_SIZE, _time);
+                _sim.Spawn(CrowdState.RED, CrowdState.GIANT, (Random.value - 0.5f) * 3f, TOWER_Z - 1.5f, -_redSpeed * _giantPace, _giantHp, GIANT_SIZE, _time);
                 _audio.Smash();
                 _shake = 0.5f;
             }

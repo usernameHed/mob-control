@@ -70,7 +70,8 @@ about 300 lines, move the oldest entries word for word to `SESSION_HISTORY.md` (
 - Done: fire 1.4/s; from `_frontAt` (10 s) red waves of 36 drop onto a line (`_frontLineZ` 10.5) in the corridor above
   the x2 and hold it (`CrowdSim.RedHoldZ` / `RedHoldMaxX`), fed only while under 70 reds; released at the turn.
   Player champion 6 HP (`_championHp`; x3*x2 made six 18 HP giants = a wall eater). Turn waves 18 / 2 s, lose at 120.
-  Tests: no pipe = tower stuck at 152, pipe users at 26 by the turn, lose at 42-47 s. Built + published.
+  Tests: no pipe = tower stuck at 152, pipe users at 26 by the turn, lose at 42-47 s. Then Ugo: giants slower, champion
+  charge longer: `_giantPace` 0.5 (was 0.8, both teams), `_championCharge` 10 s (was 6); pipe users lose at 44-48 s.
 
 ## 2026-12-05: reds get their own points of interest
 

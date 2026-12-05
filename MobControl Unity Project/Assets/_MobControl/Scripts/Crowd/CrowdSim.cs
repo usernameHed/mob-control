@@ -38,6 +38,8 @@ namespace MobControl.Crowd
         // half the width of a soldier at Size 1 (giants scale it)
         public float Radius = 0.28f;
         public float SoldierScale = 0.45f;
+        // a giant's speed against a soldier's, both teams (the Game sets it from its Playground field)
+        public float GiantPace = 0.5f;
         // a red line the reds hold instead of advancing (z, and only left of RedHoldMaxX): the wall the game builds in
         // front of the gates so the pipe is the way through; float.MinValue = no line
         public float RedHoldZ = float.MinValue;
@@ -196,10 +198,10 @@ namespace MobControl.Crowd
                     // on the line: hold it, a wall that the stream has to chew through
                     target = 0f;
                 }
-                // a giant lumbers
+                // a giant lumbers: half a soldier's pace (Ugo, 2026-12-05: they ran too fast)
                 if (s.Kind[i] == CrowdState.GIANT)
                 {
-                    target *= 0.8f;
+                    target *= GiantPace;
                 }
                 s.VZ[i] += (target - s.VZ[i]) * ease;
                 s.Z[i] += s.VZ[i] * dt;
