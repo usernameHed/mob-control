@@ -67,6 +67,10 @@ compute). What carries over is the thinking, which matters more:
 - **Puffs**: `PuffRenderer` + `Puff.shader`: 64 slots x 7 quads built once, one float4 per burst, animated in the shader.
 - **The scene is generated** by `Editor/GameSceneBuilder.cs` (menu `Mob Control/Setup/Build playable scene`): change the
   builder, re-run it, never hand-edit `Playable.unity` (it would be lost at the next run).
+- **Props look like the game's, not the kit's**: `GameModels` builds the cannon and tower from simple shapes
+  (`PartsMesh`: one mesh, one 8x1 palette texture, a second palette swaps colours, e.g. the gold cannon); `Toy.shader`
+  on every prop (baked AO from `AoBaker` in vertex colours, contact darkening, shaded tint, soft gloss). Editor fades:
+  use `TextureFactory.Smooth`, never `Mathf.SmoothStep` (it eases between its first two arguments).
 - **Luna glue (`Scripts/Playable/`)**: `LunaBridge` (CTA, GameEnded, pause/resume, analytics), every `Luna.*` call
   behind `#if UNITY_LUNA`.
 

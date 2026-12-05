@@ -55,7 +55,21 @@ about 300 lines, move the oldest entries word for word to `SESSION_HISTORY.md` (
   outside Play (`HudEditVisibility`); road at measured widths + grassy banks; tower recoloured (`Tower_Game.png`);
   balance: tower 180, damage ramp, earliest win 24 s, waves 14 / 3.2 s: all three test players win at ~24 s.
 
+- **Night pass on the look (2026-12-05, f8c2e71..7faddda)**: the game's cannon and tower modelled from its footage
+  (`GameModels` + `PartsMesh`, palette textures, gold palette on charge); sand, shadows and walls measured to the
+  game's colours; orange lane edges; soldiers with a smaller cat head; tutorial hand sweeps with a lime swish.
+  Loops are fast now: build 26 s, recording 7 s, whole audit (4 runs, 21 pairs) 77 s. `Docs/Images/playable_look_v7.png`.
+
 ---
+
+## 2026-12-05 night: closer to the game everywhere
+
+- Ugo (going to sleep): why so slow; get the soldiers, the turret and everything close; re-check the audit.
+- Slow because each batch recording waited 300 s at `-quit` for async work (fixed: `EditorApplication.Exit(0)`), and
+  session ends killed builds. Done: cannon, tower, walls, sand edges, soldier head, hand swish; audit + page republished.
+- Bug found: `Mathf.SmoothStep(a, b, t)` eases between a and b, it is not the shader smoothstep: every soft fade
+  (shades, blob shadows, beach shade) never reached 0. `TextureFactory.Smooth` now. Harness: BUILD=0 must skip Art/Models.
+- Open: Build Develop + phone FPS (Ugo), purple rocks/coral and green banks by the road, intro zoom on the cannon.
 
 ## 2026-12-05: soldier colours measured on the game
 
