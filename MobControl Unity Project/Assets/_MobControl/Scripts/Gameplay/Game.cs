@@ -15,7 +15,7 @@ namespace MobControl.Gameplay
     public sealed class Game : MonoBehaviour
     {
         [LunaPlaygroundField("Shots per second", 1, "Gameplay")]
-        [SerializeField] private float _fireRate = 2.0f;
+        [SerializeField] private float _fireRate = 1.4f;
         [LunaPlaygroundField("Blue speed (m/s)", 2, "Gameplay")]
         [SerializeField] private float _blueSpeed = 3.8f;
         [LunaPlaygroundField("Red speed (m/s)", 3, "Gameplay")]
@@ -32,10 +32,14 @@ namespace MobControl.Gameplay
         [SerializeField] private float _redGiantAt = 14f;
         [LunaPlaygroundField("Giant hit points", 9, "Gameplay")]
         [SerializeField] private int _giantHp = 18;
+        // the player's champion: it multiplies on the gates like everyone (x3 then x2 = six), so each is lighter than a
+        // red giant, or six of them would plough through anything
+        [LunaPlaygroundField("Champion hit points", 29, "Gameplay")]
+        [SerializeField] private int _championHp = 6;
         [LunaPlaygroundField("Champion charge (s of fire)", 10, "Gameplay")]
         [SerializeField] private float _championCharge = 6f;
         [LunaPlaygroundField("Enemies through before defeat", 11, "Gameplay")]
-        [SerializeField] private int _enemiesToLose = 34;
+        [SerializeField] private int _enemiesToLose = 120;
         // seconds at the start when reds reaching the cannon do not count toward losing
         [LunaPlaygroundField("Grace before a loss counts (s)", 12, "Gameplay")]
         [SerializeField] private float _loseGrace = 12f;
@@ -54,11 +58,24 @@ namespace MobControl.Gameplay
         [LunaPlaygroundField("Tower hit points left at the turn (%)", 21, "Gameplay")]
         [SerializeField] private float _towerLeftAtTurn = 6f;
         [LunaPlaygroundField("Red soldiers per wave after the turn", 22, "Gameplay")]
-        [SerializeField] private int _turnWaveSize = 34;
+        [SerializeField] private int _turnWaveSize = 18;
         [LunaPlaygroundField("Seconds between waves after the turn", 23, "Gameplay")]
-        [SerializeField] private float _turnWaveInterval = 1.5f;
+        [SerializeField] private float _turnWaveInterval = 2.0f;
         [LunaPlaygroundField("Seconds between red giants after the turn", 24, "Gameplay")]
         [SerializeField] private float _turnGiantEvery = 5f;
+        // from this time the front fills up: bigger waves held across the left and middle corridors, so the only way
+        // to the tower is the pipe and its x10 (the lesson of the level)
+        [LunaPlaygroundField("The front fills at (s)", 25, "Gameplay")]
+        [SerializeField] private float _frontAt = 10f;
+        [LunaPlaygroundField("Red soldiers per wave at the front", 26, "Gameplay")]
+        [SerializeField] private int _frontWaveSize = 36;
+        [LunaPlaygroundField("Seconds between waves at the front", 27, "Gameplay")]
+        [SerializeField] private float _frontWaveInterval = 3.0f;
+        // the line the front holds, just above the x2: the left and middle routes are walled, the pipe is not
+        [LunaPlaygroundField("The front holds the line at z", 28, "Gameplay")]
+        [SerializeField] private float _frontLineZ = 10.5f;
+        [LunaPlaygroundField("Most reds in the front", 30, "Gameplay")]
+        [SerializeField] private int _frontMaxRed = 70;
         [LunaPlaygroundField("Force the defeat at (s after the first hold)", 13, "Gameplay")]
         [SerializeField] private float _autoEndAt = 62f;
         // while we test on phones the end card's tap replays the scene; the shipped ad opens the store
@@ -406,6 +423,8 @@ namespace MobControl.Gameplay
                 _puffs.Burst(_cannon.X + back, -0.5f + (Random.value - 0.5f) * 0.6f, PuffRenderer.SMOKE, _time);
             }
 
+            // between the front's start and the turn the reds hold their line; at the turn the wall charges
+            _sim.RedHoldZ = _time >= _frontAt && !_turned ? _frontLineZ : float.MinValue;
             if (!_turned && _time >= _turnAt)
             {
                 // the tide turns: the player was about to win, now the tower answers with everything it has
@@ -419,8 +438,9 @@ namespace MobControl.Gameplay
             _waveTimer -= dt;
             if (_waveTimer <= 0f)
             {
-                _waveTimer = _turned ? _turnWaveInterval : _waveInterval;
-                SpawnWave(_turned ? _turnWaveSize : _waveSize);
+                bool front = _time >= _frontAt;
+                _waveTimer = _turned ? _turnWaveInterval : front ? _frontWaveInterval : _waveInterval;
+                SpawnWave(_turned ? _turnWaveSize : front ? _frontWaveSize : _waveSize);
             }
             if (_turned && _time >= _turnGiantAt)
             {
@@ -450,7 +470,7 @@ namespace MobControl.Gameplay
             _shots++;
             float x = _cannon.X + (Random.value - 0.5f) * 0.16f;
             // shot out faster than they run, then they settle to the run speed
-            float hp = kind == CrowdState.GIANT ? _giantHp : 1f;
+            float hp = kind == CrowdState.GIANT ? _championHp : 1f;
             float size = kind == CrowdState.GIANT ? GIANT_SIZE : 1f;
             int i = _sim.Spawn(CrowdState.BLUE, kind, x, Cannon.MUZZLE_Z, _blueSpeed * 1.8f, hp, size, _time);
             if (i < 0)
@@ -482,6 +502,20 @@ namespace MobControl.Gameplay
                 // the pipe's corridor, a dead end for reds), so the cannon cannot cover both
                 Clump(-1.9f, TOWER_Z - 1.6f, count / 2, _time);
                 Clump(0.9f, TOWER_Z - 1.6f, count - count / 2, _time);
+                return;
+            }
+            if (_time >= _frontAt)
+            {
+                // the wall is fed, not flooded: no drop while it already holds enough
+                if (_sim.State.RedAlive > _frontMaxRed)
+                {
+                    return;
+                }
+                // the front: dropped straight onto the line above the x2, across the corridor between the beams (a
+                // group spawned at the tower would meet the stream there and never form the wall); none in the pipe's
+                _puffs.Burst(-0.25f, _frontLineZ + 2.0f, PuffRenderer.CANCEL_RED, _time);
+                Clump(-1.0f, _frontLineZ + 2.0f, count / 2, _time);
+                Clump(0.5f, _frontLineZ + 2.0f, count - count / 2, _time);
                 return;
             }
             Clump(centre, TOWER_Z - 1.6f, count, _time);

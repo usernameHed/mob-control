@@ -38,6 +38,10 @@ namespace MobControl.Crowd
         // half the width of a soldier at Size 1 (giants scale it)
         public float Radius = 0.28f;
         public float SoldierScale = 0.45f;
+        // a red line the reds hold instead of advancing (z, and only left of RedHoldMaxX): the wall the game builds in
+        // front of the gates so the pipe is the way through; float.MinValue = no line
+        public float RedHoldZ = float.MinValue;
+        public float RedHoldMaxX = 1.9f;
         // how far a soldier is pushed at most in one step: a packed crowd settles instead of exploding
         public float MaxPush = 0.08f;
         // a soldier is only multiplied once it is on the lane, not while still popping out of the cannon
@@ -187,6 +191,11 @@ namespace MobControl.Crowd
                     continue;
                 }
                 float target = team == CrowdState.BLUE ? BlueSpeed : -RedSpeed;
+                if (team == CrowdState.RED && s.Z[i] <= RedHoldZ && s.X[i] < RedHoldMaxX)
+                {
+                    // on the line: hold it, a wall that the stream has to chew through
+                    target = 0f;
+                }
                 // a giant lumbers
                 if (s.Kind[i] == CrowdState.GIANT)
                 {
