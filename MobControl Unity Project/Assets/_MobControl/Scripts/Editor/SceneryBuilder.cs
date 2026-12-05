@@ -23,6 +23,7 @@ namespace MobControl.EditorTools
         private static readonly Color ROCK_PURPLE = new Color(0.66f, 0.58f, 0.82f);
         private static readonly Color ROCK_BLUE = new Color(0.55f, 0.62f, 0.78f);
         private static readonly Color CLAY = new Color(0.86f, 0.50f, 0.33f);
+        private const float BANK_HEIGHT = 1.0f;
         private static readonly Color RAIL = new Color(0.78f, 0.88f, 0.96f);
         private static readonly Color SHADOW = new Color(0.35f, 0.25f, 0.12f, 0.5f);
         private static readonly Color[] PEBBLES =
@@ -227,15 +228,19 @@ namespace MobControl.EditorTools
         /// <summary>The game's grassy banks in the top corners, beside the tower: a sandy cliff, a green top.</summary>
         private static void Islands()
         {
-            Material cliff = PlainMaterial("IslandCliff", new Color(0.82f, 0.62f, 0.38f));
-            Material grass = PlainMaterial("IslandGrass", new Color(0.50f, 0.74f, 0.30f));
-            float[,] spots = { { -8.2f, 24.5f, 6.0f, 9.5f, 18f }, { 8.4f, 25.5f, 6.2f, 9f, -14f }, { -8.8f, 33f, 6f, 6f, 0f }, { 8.8f, 34f, 6f, 6f, 0f } };
+            // the game's: blocky tan cliffs about a metre high (measured #b59f7d sides, #c7b794 top), rocks, pots and a
+            // palm on each; no grass
+            Material cliff = PlainMaterial("IslandCliff", new Color(0.84f, 0.72f, 0.54f));
+            Mesh[] cliffs = { SceneryMeshes.Save(SceneryMeshes.Cliff(7, 1)), SceneryMeshes.Save(SceneryMeshes.Cliff(8, 2)) };
+            // (x, z, width, depth, turn)
+            // the screen edge is about x 6.3 at the tower's depth: the cliffs straddle the shore so they show
+            float[,] spots = { { -6.5f, 21f, 4.6f, 7f, 15f }, { 6.8f, 22f, 4.6f, 6.5f, -12f }, { -7.2f, 27.5f, 4.5f, 5.5f, 0f }, { 7.4f, 28.5f, 4.5f, 5.5f, 0f } };
             for (int i = 0; i < spots.GetLength(0); i++)
             {
                 Vector3 at = new Vector3(spots[i, 0], 0f, spots[i, 1]);
                 Quaternion turn = Quaternion.Euler(0f, spots[i, 4], 0f);
-                Add("IslandCliff", cliff, s_cylinder, Matrix4x4.TRS(at + Vector3.up * 0.18f, turn, new Vector3(spots[i, 2], 0.36f, spots[i, 3])));
-                Add("IslandGrass", grass, s_cylinder, Matrix4x4.TRS(at + Vector3.up * 0.4f, turn, new Vector3(spots[i, 2] * 0.92f, 0.06f, spots[i, 3] * 0.92f)));
+                Add("IslandCliff", cliff, cliffs[i % cliffs.Length], Matrix4x4.TRS(at - Vector3.up * 0.05f, turn, new Vector3(spots[i, 2], BANK_HEIGHT + 0.05f, spots[i, 3])));
+                Shadow(at + new Vector3(-0.9f, 0f, 0.4f), spots[i, 2] * 1.4f, spots[i, 3] * 1.3f);
             }
         }
 
@@ -268,7 +273,7 @@ namespace MobControl.EditorTools
         /// <summary>The height of the grassy bank under a point (0 off the banks).</summary>
         private static float OnBank(Vector3 at)
         {
-            return (Mathf.Abs(at.x) > 5.6f && at.z > 19f && at.z < 37f ? 0.43f : 0f);
+            return (Mathf.Abs(at.x) > 5.0f && at.z > 18f && at.z < 31f ? BANK_HEIGHT : 0f);
         }
 
         private static void Pots()

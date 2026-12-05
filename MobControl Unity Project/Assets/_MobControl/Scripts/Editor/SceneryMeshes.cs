@@ -195,6 +195,51 @@ namespace MobControl.EditorTools
             return (Finish("BevelBox", vertices, uvs, null, triangles));
         }
 
+        /// <summary>
+        /// A raised bank: a unit prism of `sides` uneven faces (radius 0.5, y 0..1), its top rim chamfered, flat shaded,
+        /// as the game's blocky tan cliffs in the top corners. `seed` varies the outline so two banks differ.
+        /// </summary>
+        public static Mesh Cliff(int sides, int seed)
+        {
+            List<Vector3> vertices = new List<Vector3>();
+            List<Vector2> uvs = new List<Vector2>();
+            List<int> triangles = new List<int>();
+            Vector3[] foot = new Vector3[sides];
+            Vector3[] rim = new Vector3[sides];
+            Vector3[] top = new Vector3[sides];
+            for (int k = 0; k < sides; k++)
+            {
+                float angle = k * Mathf.PI * 2f / sides + Mathf.Sin(seed * 3.1f + k * 2.3f) * 0.18f;
+                float radius = 0.5f * (0.86f + 0.14f * Mathf.Sin(seed * 1.7f + k * 1.9f));
+                Vector3 outward = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle));
+                foot[k] = outward * radius;
+                rim[k] = outward * radius + Vector3.up * 0.86f;
+                top[k] = outward * (radius - 0.1f) + Vector3.up;
+            }
+            void Face(Vector3 a, Vector3 b, Vector3 c, Vector3 d)
+            {
+                int i = vertices.Count;
+                vertices.Add(a); vertices.Add(b); vertices.Add(c); vertices.Add(d);
+                uvs.Add(Vector2.zero); uvs.Add(Vector2.right); uvs.Add(Vector2.one); uvs.Add(Vector2.up);
+                triangles.Add(i); triangles.Add(i + 1); triangles.Add(i + 2);
+                triangles.Add(i); triangles.Add(i + 2); triangles.Add(i + 3);
+            }
+            int centre = vertices.Count;
+            vertices.Add(Vector3.up);
+            uvs.Add(new Vector2(0.5f, 0.5f));
+            for (int k = 0; k < sides; k++)
+            {
+                int n = (k + 1) % sides;
+                Face(foot[k], rim[k], rim[n], foot[n]);
+                Face(rim[k], top[k], top[n], rim[n]);
+                int i = vertices.Count;
+                vertices.Add(top[k]); vertices.Add(top[n]);
+                uvs.Add(Vector2.zero); uvs.Add(Vector2.right);
+                triangles.Add(centre); triangles.Add(i + 1); triangles.Add(i);
+            }
+            return (Finish("Cliff", vertices, uvs, null, triangles));
+        }
+
         /// <summary>A lumpy boulder: a subdivided octahedron pushed in and out, flat shaded.</summary>
         public static Mesh Rock(int seed, int passes)
         {
