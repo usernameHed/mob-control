@@ -16,10 +16,21 @@ namespace MobControl.Gameplay
         [SerializeField] private AudioClip _multiply = null;
         [SerializeField] private AudioClip _smash = null;
 
+        public bool Muted;
+
         private float _nextShot;
         private float _nextPop;
         private float _nextGate;
         private int _popIndex;
+
+        /// <summary>The HUD's speaker: everything off or back on (the sources too: some browsers ignore the listener).</summary>
+        public void SetMuted(bool muted)
+        {
+            Muted = muted;
+            AudioListener.volume = muted ? 0f : 1f;
+            _music.mute = muted;
+            _sfx.mute = muted;
+        }
 
         public void Shot()
         {

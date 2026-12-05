@@ -31,6 +31,12 @@ namespace MobControl.Gameplay
         [SerializeField] private Text _endTitle = null;
         [SerializeField] private RectTransform _endButton = null;
         [SerializeField] private GameObject _fpsRoot = null;
+        [SerializeField] private Image _soundButton = null;
+        [SerializeField] private Sprite _soundOn = null;
+        [SerializeField] private Sprite _soundOff = null;
+
+        private readonly Vector3[] _corners = new Vector3[4];
+        private static readonly Vector2 FINGERTIP = new Vector2(-72f, 178f);
 
         private static readonly Color METER_COLOR = new Color(0.20f, 0.60f, 1f);
         private static readonly Color METER_READY = new Color(1f, 0.74f, 0.08f);
@@ -88,6 +94,27 @@ namespace MobControl.Gameplay
             for (int i = 0; i < gates.Length && i < _gateLabels.Length; i++)
             {
                 _gateLabels[i].text = gates[i].Label;
+            }
+        }
+
+        /// <summary>Is this screen point on the speaker button? (an overlay canvas: world corners are screen pixels)</summary>
+        public bool IsOnSoundButton(Vector3 screen)
+        {
+            if (_soundButton == null)
+            {
+                return (false);
+            }
+            _soundButton.rectTransform.GetWorldCorners(_corners);
+            // a finger is fat: a margin round the drawn button
+            const float margin = 24f;
+            return (screen.x >= _corners[0].x - margin && screen.x <= _corners[2].x + margin && screen.y >= _corners[0].y - margin && screen.y <= _corners[2].y + margin);
+        }
+
+        public void SetMuted(bool muted)
+        {
+            if (_soundButton != null)
+            {
+                _soundButton.sprite = muted ? _soundOff : _soundOn;
             }
         }
 
@@ -216,8 +243,8 @@ namespace MobControl.Gameplay
             _hand.anchoredPosition = hand;
             float handScale = 1f - 0.12f * press;
             _hand.localScale = new Vector3(handScale, handScale, 1f);
-            // the ring is where the fingertip presses
-            _ring.anchoredPosition = hand + new Vector2(-22f, 90f);
+            // the ring is where the fingertip presses (the game's hand sprite: the finger's tip is top left)
+            _ring.anchoredPosition = hand + FINGERTIP;
             float ringScale = 0.6f + 0.9f * press;
             _ring.localScale = new Vector3(ringScale, ringScale, 1f);
             _ringImage.color = new Color(1f, 1f, 1f, 1f - press);
@@ -227,7 +254,7 @@ namespace MobControl.Gameplay
                 float speed = Mathf.Cos(t * 1.4f) * 1.4f * 360f;
                 float fast = Mathf.Clamp01(Mathf.Abs(speed) / 504f);
                 RectTransform swish = _swish.rectTransform;
-                swish.anchoredPosition = hand + new Vector2(-22f, 90f);
+                swish.anchoredPosition = hand + FINGERTIP;
                 swish.localScale = new Vector3((speed >= 0f ? 1f : -1f) * (0.3f + 0.9f * fast), 1f, 1f);
                 Color colour = _swish.color;
                 colour.a = 0.9f * fast * fast;

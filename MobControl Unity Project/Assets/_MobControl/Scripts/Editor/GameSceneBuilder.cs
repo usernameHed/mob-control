@@ -41,7 +41,7 @@ namespace MobControl.EditorTools
         [MenuItem("Mob Control/Setup/Build playable scene")]
         public static void Build()
         {
-            if (AssetDatabase.LoadAssetAtPath<Sprite>(ROOT + "/UI/Hand.png") == null || AssetDatabase.LoadAssetAtPath<Sprite>(ROOT + "/UI/Swish.png") == null)
+            if (AssetDatabase.LoadAssetAtPath<Sprite>(ROOT + "/UI/Hand.png") == null || AssetDatabase.LoadAssetAtPath<Sprite>(ROOT + "/UI/Swish.png") == null || AssetDatabase.LoadAssetAtPath<Sprite>(ROOT + "/UI/SoundOff.png") == null)
             {
                 SpriteFactory.BakeAll();
             }
@@ -350,7 +350,7 @@ namespace MobControl.EditorTools
         }
 
         // the new models' sizes on the lane, matched against the game's frame
-        private const float CANNON_SCALE = 0.86f;
+        private const float CANNON_SCALE = 1.0f;
         // narrower than tall: the game's tower is a slim stack on its frame
         private static readonly Vector3 TOWER_SCALE = new Vector3(0.8f, 0.95f, 0.85f);
 
@@ -794,6 +794,18 @@ namespace MobControl.EditorTools
             brand.rectTransform.anchorMin = new Vector2(0f, 1f);
             brand.rectTransform.anchorMax = new Vector2(0f, 1f);
 
+            // the speaker, top right: sound off and on (browsers start playables with sound, phones in public want it off)
+            Sprite soundOn = AssetDatabase.LoadAssetAtPath<Sprite>(ROOT + "/UI/SoundOn.png");
+            Sprite soundOff = AssetDatabase.LoadAssetAtPath<Sprite>(ROOT + "/UI/SoundOff.png");
+            Image soundPlate = Panel(canvasRect, "Sound", rounded, new Color(0.1f, 0.08f, 0.14f, 0.45f), new Vector2(-80f, -90f), new Vector2(110f, 110f));
+            soundPlate.rectTransform.anchorMin = new Vector2(1f, 1f);
+            soundPlate.rectTransform.anchorMax = new Vector2(1f, 1f);
+            Image speaker = Panel(soundPlate.rectTransform, "Speaker", soundOn, Color.white, Vector2.zero, new Vector2(80f, 80f));
+            speaker.raycastTarget = false;
+            serialized.FindProperty("_soundButton").objectReferenceValue = soundPlate;
+            serialized.FindProperty("_soundOn").objectReferenceValue = soundOn;
+            serialized.FindProperty("_soundOff").objectReferenceValue = soundOff;
+
             // development: frame rate, top right
             GameObject fpsRoot = new GameObject("FPS", typeof(RectTransform));
             fpsRoot.transform.SetParent(canvasRect, false);
@@ -801,7 +813,7 @@ namespace MobControl.EditorTools
             fpsRect.anchorMin = new Vector2(1f, 1f);
             fpsRect.anchorMax = new Vector2(1f, 1f);
             fpsRect.pivot = new Vector2(1f, 1f);
-            fpsRect.anchoredPosition = new Vector2(-24f, -40f);
+            fpsRect.anchoredPosition = new Vector2(-24f, -160f);
             fpsRect.sizeDelta = new Vector2(600f, 200f);
             // a dark plate behind the numbers: white text on sand was unreadable on the phone
             Image fpsBack = Panel(fpsRect, "Back", rounded, new Color(0.1f, 0.08f, 0.14f, 0.55f), new Vector2(16f, 12f), new Vector2(420f, 170f));

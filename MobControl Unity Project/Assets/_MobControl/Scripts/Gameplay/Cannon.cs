@@ -3,8 +3,8 @@ using UnityEngine;
 namespace MobControl.Gameplay
 {
     /// <summary>
-    /// The player's cannon: it slides along its rail with the finger (a drag, one for one in world units, from where
-    /// the touch started, so it never jumps under the finger) and fires while the screen is held. Kicks on each shot,
+    /// The player's cannon: the finger's x on the screen is where it must go on its rail (a slider, not a joystick:
+    /// a tap anywhere sends it there, it rolls over with its own smoothing), and it fires while the screen is held. Kicks on each shot,
     /// turns gold while the champion is ready, shakes when an enemy gets through.
     /// </summary>
     public sealed class Cannon : MonoBehaviour
@@ -33,9 +33,13 @@ namespace MobControl.Gameplay
         public static bool AutoHold;
         public static float AutoX;
 
+        // the finger's x is read as a position on the rail: the cannon rolls there at this rate (per second)
+        private const float FOLLOW = 9f;
         private float _worldPerPixel;
-        private float _dragStartFinger;
-        private float _dragStartX;
+        private float _screenCentreX;
+        private float _target;
+        // a touch that began on a HUD button (sound) is not a shot: ignored until the finger lifts
+        public bool IgnoreUntilRelease;
         private float _kick;
         private float _lean;
         private float _wheelTurn;
@@ -61,6 +65,7 @@ namespace MobControl.Gameplay
                 _body[i].sharedMaterial = _material;
             }
             _baseScale = transform.localScale;
+            _target = X;
             _baseColorId = Shader.PropertyToID("_BaseColor");
             _baseMapId = Shader.PropertyToID("_BaseMap");
             _blueTexture = _material.GetTexture(_baseMapId);
@@ -80,30 +85,30 @@ namespace MobControl.Gameplay
             Vector3 left = _camera.WorldToScreenPoint(new Vector3(-1f, 0f, 0f));
             Vector3 right = _camera.WorldToScreenPoint(new Vector3(1f, 0f, 0f));
             _worldPerPixel = 2f / Mathf.Max(1f, right.x - left.x);
+            _screenCentreX = (left.x + right.x) * 0.5f;
         }
 
-        /// <summary>Reads the finger; true while it holds.</summary>
-        public bool UpdateInput()
+        /// <summary>Reads the finger; true while it holds. The cannon rolls toward the finger's x.</summary>
+        public bool UpdateInput(float dt)
         {
             bool down = Input.GetMouseButton(0) || AutoHold;
+            if (IgnoreUntilRelease)
+            {
+                IgnoreUntilRelease = down;
+                down = false;
+            }
             if (AutoHold)
             {
-                X = Mathf.Clamp(AutoX, -LaneHalfWidth, LaneHalfWidth);
-                Held = true;
-                TouchedOnce = true;
-                return (true);
-            }
-            if (down && !Held)
-            {
-                _dragStartFinger = Input.mousePosition.x;
-                _dragStartX = X;
+                _target = AutoX;
                 TouchedOnce = true;
             }
-            if (down)
+            else if (down)
             {
-                float target = _dragStartX + (Input.mousePosition.x - _dragStartFinger) * _worldPerPixel;
-                X = Mathf.Clamp(target, -LaneHalfWidth, LaneHalfWidth);
+                _target = (Input.mousePosition.x - _screenCentreX) * _worldPerPixel;
+                TouchedOnce = true;
             }
+            _target = Mathf.Clamp(_target, -LaneHalfWidth, LaneHalfWidth);
+            X = Mathf.Lerp(X, _target, 1f - Mathf.Exp(-dt * FOLLOW));
             Held = down;
             return (down);
         }

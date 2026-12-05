@@ -15,17 +15,17 @@ namespace MobControl.Gameplay
     public sealed class Game : MonoBehaviour
     {
         [LunaPlaygroundField("Shots per second", 1, "Gameplay")]
-        [SerializeField] private float _fireRate = 2.5f;
+        [SerializeField] private float _fireRate = 2.0f;
         [LunaPlaygroundField("Blue speed (m/s)", 2, "Gameplay")]
         [SerializeField] private float _blueSpeed = 3.8f;
         [LunaPlaygroundField("Red speed (m/s)", 3, "Gameplay")]
         [SerializeField] private float _redSpeed = 2.2f;
         [LunaPlaygroundField("Tower hit points", 4, "Gameplay")]
-        [SerializeField] private int _towerHp = 180;
+        [SerializeField] private int _towerHp = 240;
         [LunaPlaygroundField("Red soldiers per wave", 5, "Gameplay")]
         [SerializeField] private int _waveSize = 14;
         [LunaPlaygroundField("Seconds between waves", 6, "Gameplay")]
-        [SerializeField] private float _waveInterval = 3.2f;
+        [SerializeField] private float _waveInterval = 4.6f;
         [LunaPlaygroundField("Red soldiers already running at start", 7, "Gameplay")]
         [SerializeField] private int _introRed = 24;
         [LunaPlaygroundField("Red giant at (s), 0 = none", 8, "Gameplay")]
@@ -35,7 +35,7 @@ namespace MobControl.Gameplay
         [LunaPlaygroundField("Champion charge (s of fire)", 10, "Gameplay")]
         [SerializeField] private float _championCharge = 6f;
         [LunaPlaygroundField("Enemies through before defeat", 11, "Gameplay")]
-        [SerializeField] private int _enemiesToLose = 20;
+        [SerializeField] private int _enemiesToLose = 28;
         // seconds at the start when reds reaching the cannon do not count toward losing
         [LunaPlaygroundField("Grace before a loss counts (s)", 12, "Gameplay")]
         [SerializeField] private float _loseGrace = 12f;
@@ -51,6 +51,9 @@ namespace MobControl.Gameplay
         [SerializeField] private float _minWinTime = 24f;
         [LunaPlaygroundField("Force the ending at (s)", 13, "Gameplay")]
         [SerializeField] private float _autoEndAt = 40f;
+        // while we test on phones the end card's tap replays the scene; the shipped ad opens the store
+        [LunaPlaygroundField("End card tap replays (testing only)", 20, "Gameplay")]
+        [SerializeField] private bool _replayOnEnd = true;
         [LunaPlaygroundField("Soldier size", 14, "Gameplay")]
         [SerializeField] private float _soldierSize = 1.0f;
         [LunaPlaygroundField("Show FPS (development)", 15, "Gameplay")]
@@ -248,15 +251,19 @@ namespace MobControl.Gameplay
 
             if (_phase == Phase.Ended)
             {
-                if (Input.GetMouseButtonDown(0) && Time.unscaledTime >= _blockTapUntil)
+                if (Input.GetMouseButtonDown(0) && Time.unscaledTime >= _blockTapUntil && !TapsSoundButton())
                 {
-                    LunaBridge.OpenStore();
+                    LunaBridge.OpenStore(_replayOnEnd);
                 }
                 Draw();
                 _hud.Tick(dt, _gates, _tower, _cannon.transform.position, _charge / _championCharge, false);
                 return;
             }
 
+            if (Input.GetMouseButtonDown(0) && TapsSoundButton())
+            {
+                _cannon.IgnoreUntilRelease = true;
+            }
             if (_phase == Phase.Playing)
             {
                 Play(dt);
@@ -316,7 +323,7 @@ namespace MobControl.Gameplay
 
         private void Play(float dt)
         {
-            bool held = _cannon.UpdateInput();
+            bool held = _cannon.UpdateInput(dt);
             _sim.CannonX = _cannon.X;
             if (_cannon.TouchedOnce)
             {
@@ -564,7 +571,7 @@ namespace MobControl.Gameplay
         /// enemies pouring past the cannon.</summary>
         private void Finish(float dt)
         {
-            _cannon.UpdateInput();
+            _cannon.UpdateInput(dt);
             _cannon.Charged = false;
             _finishTimer += dt;
             if (_won)
@@ -605,6 +612,18 @@ namespace MobControl.Gameplay
             {
                 End();
             }
+        }
+
+        /// <summary>A tap on the HUD's speaker toggles the sound and is not a game touch.</summary>
+        private bool TapsSoundButton()
+        {
+            if (!_hud.IsOnSoundButton(Input.mousePosition))
+            {
+                return (false);
+            }
+            _audio.SetMuted(!_audio.Muted);
+            _hud.SetMuted(_audio.Muted);
+            return (true);
         }
 
         private void End()

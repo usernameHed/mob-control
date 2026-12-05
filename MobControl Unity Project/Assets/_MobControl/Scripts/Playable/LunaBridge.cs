@@ -25,16 +25,19 @@ namespace MobControl.Playable
 #endif
         }
 
-        /// <summary>The store button. Luna picks the right "install" call for each ad network.</summary>
-        public static void OpenStore()
+        /// <summary>The store button. Luna picks the right "install" call for each ad network. With `replay` (the
+        /// editor, and phone tests) the tap reloads the scene instead, so the loop can be played again and again.</summary>
+        public static void OpenStore(bool replay)
         {
 #if UNITY_LUNA
-            Luna.Unity.Playable.InstallFullGame();
-#else
-            // in the editor the tap replays the scene, so the loop can be tried again and again
-            Debug.Log("[Luna] OpenStore (editor: the playable would open the store here; replaying)");
-            UnityEngine.SceneManagement.SceneManager.LoadScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex);
+            if (!replay)
+            {
+                Luna.Unity.Playable.InstallFullGame();
+                return;
+            }
 #endif
+            Debug.Log("[Luna] OpenStore: replaying the scene (the shipped ad opens the store here)");
+            UnityEngine.SceneManagement.SceneManager.LoadScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex);
         }
 
         /// <summary>The end card is showing. Some networks (Mintegral, Vungle) require it; call it once.</summary>

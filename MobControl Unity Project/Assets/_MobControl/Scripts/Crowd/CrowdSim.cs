@@ -278,8 +278,10 @@ namespace MobControl.Crowd
                 return (false);
             }
             CrowdState s = State;
+            // the mouth is narrower than the pipe's walls: only a soldier lined up with it goes in, the others walk round
             float x = s.X[i];
-            if (x < _tunnelMinX + 0.15f || x > _tunnelMaxX - 0.15f)
+            float centre = (_tunnelMinX + _tunnelMaxX) * 0.5f;
+            if (Mathf.Abs(x - centre) > 0.28f + RadiusOf(i) * 0.5f)
             {
                 return (false);
             }
@@ -288,7 +290,7 @@ namespace MobControl.Crowd
             float mouth = up ? _tunnelZIn : _tunnelZOut;
             float distance = up ? mouth - z : z - mouth;
             // a big one (the champion) is stopped by the walls further out: the mouth reaches it there
-            float reach = 0.7f + RadiusOf(i);
+            float reach = 0.4f + RadiusOf(i);
             if (distance > reach || distance < -0.3f || (up ? s.VZ[i] <= 0f : s.VZ[i] >= 0f))
             {
                 return (false);

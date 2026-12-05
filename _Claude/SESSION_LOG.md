@@ -64,6 +64,16 @@ about 300 lines, move the oldest entries word for word to `SESSION_HISTORY.md` (
 
 ---
 
+## 2026-12-05: Ugo's phone list (50 FPS on the playable)
+
+- Ugo: 50 FPS on iPhone, "pas mal"; pipe mouth smaller; control = a slider (the finger's x is where the cannon goes,
+  smoothed), not a drag; cannon mesh closer and bigger; end tap replays in the playable too (for now); sound button;
+  more tower HP; slower fire on both sides; the tutorial hand = the game's own, cut from its footage.
+- Done (this commit): all of it. Balance now fire 2.0/s, waves 14 / 4.6 s, tower 240, lose at 28 through: test
+  players win at 24 / 33 / 30 s. `_replayOnEnd` is a Playground field (untick for the shipped ad). Hand cut with a
+  venv (`/tmp/venv`: pillow, numpy, scipy) from frame 2.6 s of the recording: glove + navy outline, rail removed.
+- To check in Ugo's next Build Develop: `SceneManager.LoadScene` on the end tap in Luna, the speaker tap, the slider feel.
+
 ## 2026-12-05 night: closer to the game everywhere
 
 - Ugo (going to sleep): why so slow; get the soldiers, the turret and everything close; re-check the audit.

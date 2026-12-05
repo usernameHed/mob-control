@@ -67,12 +67,20 @@ namespace UnityEssentials.Claude
         private readonly HashSet<string> _closedHere = new HashSet<string>(); // hidden here: a refresh before the dashboard has it does not bring it back
 
         // The tabs keep the order the user gave them (dragged, then stored per project): the dashboard's order follows the last
-        // answer, so the tab being talked to jumped to the left. A conversation not in the stored order goes to the right.
+        // answer, so the tab being talked to jumped to the left. A conversation not in the stored order goes to the right, and
+        // is stored there at once: never dragged, the tabs still jumped on each question.
         private string TabOrderKey { get { return ("UnityEssentials.Claude.TabOrder." + (_project ?? "")); } }
+        private const int KEPT_TAB_ORDER = 200;
 
         private List<Ask> OrderedRoots(bool withClosing)
         {
-            List<string> order = EditorPrefs.GetString(TabOrderKey, "").Split('\n').ToList();
+            List<string> order = EditorPrefs.GetString(TabOrderKey, "").Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries).ToList();
+            List<string> unknown = (_list?.roots ?? new List<Ask>()).Select(r => r.id).Where(id => !string.IsNullOrEmpty(id) && !order.Contains(id)).ToList();
+            if (unknown.Count > 0)
+            {
+                order.AddRange(unknown);
+                EditorPrefs.SetString(TabOrderKey, string.Join("\n", order.Skip(Math.Max(0, order.Count - KEPT_TAB_ORDER))));
+            }
             return ((_list?.roots ?? new List<Ask>())
                 .Where(r => !_closedHere.Contains(r.id) || (withClosing && r.id == _closing))
                 .OrderBy(r => { int at = order.IndexOf(r.id); return at < 0 ? int.MaxValue : at; }) // stable: unknown ones keep the dashboard's order

@@ -16,17 +16,21 @@ namespace MobControl.EditorTools
         [MenuItem("Mob Control/Bake/UI sprites (hand, ring, rounded rect)")]
         public static void BakeAll()
         {
-            Hand();
+            // Hand.png is the game's own hand, cut out of its footage (2026-12-05): not generated
             Ring();
             RoundedRect();
             Bolt();
             Swish();
+            Speaker(false);
+            Speaker(true);
             AssetDatabase.Refresh();
             Import(FOLDER + "Hand.png", Vector4.zero);
             Import(FOLDER + "Ring.png", Vector4.zero);
             Import(FOLDER + "RoundedRect.png", new Vector4(28f, 28f, 28f, 28f));
             Import(FOLDER + "Bolt.png", Vector4.zero);
             Import(FOLDER + "Swish.png", Vector4.zero);
+            Import(FOLDER + "SoundOn.png", Vector4.zero);
+            Import(FOLDER + "SoundOff.png", Vector4.zero);
             Debug.Log("[Sprites] Hand, Ring, RoundedRect written");
         }
 
@@ -47,41 +51,6 @@ namespace MobControl.EditorTools
         }
 
         /// <summary>A cartoon pointing hand, seen from the back: palm, index up, three folded fingers, thumb.</summary>
-        private static void Hand()
-        {
-            int size = 256;
-            Texture2D texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
-            Color[] pixels = new Color[size * size];
-            Color fill = Color.white;
-            Color line = new Color(0.16f, 0.13f, 0.22f, 1f);
-            for (int y = 0; y < size; y++)
-            {
-                for (int x = 0; x < size; x++)
-                {
-                    // 0..1 coordinates, y up
-                    float px = x / (float)size;
-                    float py = y / (float)size;
-                    float d = HandDistance(px, py);
-                    float shadow = HandDistance(px + 0.035f, py + 0.045f);
-                    pixels[y * size + x] = Shade(d, shadow, fill, line, 0.028f, 0.012f);
-                }
-            }
-            Save(texture, pixels, FOLDER + "Hand.png");
-        }
-
-        private static float HandDistance(float x, float y)
-        {
-            float d = Ellipse(x, y, 0.5f, 0.36f, 0.19f, 0.17f);                 // palm
-            d = Mathf.Min(d, Capsule(x, y, 0.42f, 0.45f, 0.42f, 0.84f, 0.075f)); // index finger, pointing up
-            d = Mathf.Min(d, Capsule(x, y, 0.56f, 0.44f, 0.60f, 0.56f, 0.07f));  // folded fingers
-            d = Mathf.Min(d, Capsule(x, y, 0.65f, 0.40f, 0.68f, 0.50f, 0.065f));
-            d = Mathf.Min(d, Capsule(x, y, 0.72f, 0.34f, 0.74f, 0.42f, 0.06f));
-            d = Mathf.Min(d, Capsule(x, y, 0.34f, 0.40f, 0.26f, 0.50f, 0.07f));  // thumb
-            d = Mathf.Min(d, Capsule(x, y, 0.5f, 0.22f, 0.5f, 0.14f, 0.13f));   // wrist
-            return (d);
-        }
-
-        /// <summary>A soft white ring: the finger's press.</summary>
         private static void Ring()
         {
             int size = 128;
@@ -100,6 +69,47 @@ namespace MobControl.EditorTools
                 }
             }
             Save(texture, pixels, FOLDER + "Ring.png");
+        }
+
+        /// <summary>The HUD's speaker: a white speaker with two sound arcs, or crossed by a bar when the sound is off.
+        /// Drawn as distance fields so the edges are soft at any size.</summary>
+        private static void Speaker(bool off)
+        {
+            int size = 96;
+            Texture2D texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            Color[] pixels = new Color[size * size];
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float u = (x + 0.5f) / size - 0.5f;
+                    float v = (y + 0.5f) / size - 0.5f;
+                    // the box and the cone
+                    float box = Mathf.Max(Mathf.Abs(u + 0.3f) - 0.09f, Mathf.Abs(v) - 0.1f);
+                    float cone = Mathf.Max(Mathf.Abs(u + 0.06f) - 0.17f, Mathf.Abs(v) - (0.1f + (u + 0.23f) * 0.72f));
+                    float d = Mathf.Min(box, cone);
+                    if (!off)
+                    {
+                        // two arcs to the right of the cone
+                        float r = Mathf.Sqrt((u + 0.1f) * (u + 0.1f) + v * v);
+                        float arcs = Mathf.Min(Mathf.Abs(r - 0.28f), Mathf.Abs(r - 0.4f)) - 0.035f;
+                        if (u > -0.02f && Mathf.Abs(v) < (u + 0.1f) * 1.1f)
+                        {
+                            d = Mathf.Min(d, arcs);
+                        }
+                    }
+                    float a = Mathf.Clamp01(0.5f - d * size * 0.9f);
+                    if (off)
+                    {
+                        // a bar across, with a dark gap round it so it reads over the speaker
+                        float bar = Mathf.Abs(u + v) * 0.7071f - 0.03f;
+                        float gap = Mathf.Clamp01(0.5f - (bar - 0.04f) * size * 0.9f);
+                        a = Mathf.Max(a * (1f - gap), Mathf.Clamp01(0.5f - bar * size * 0.9f));
+                    }
+                    pixels[y * size + x] = new Color(1f, 1f, 1f, a);
+                }
+            }
+            Save(texture, pixels, FOLDER + (off ? "SoundOff.png" : "SoundOn.png"));
         }
 
         /// <summary>The tutorial finger's motion streak: thick and solid at its head (right), thinning and fading to its
