@@ -34,7 +34,7 @@ namespace MobControl.EditorTools
         private static readonly Color PAD_RIM = new Color(0.70f, 0.92f, 1f);
         private static readonly Color PAD_BASE = new Color(0.08f, 0.17f, 0.45f);
         private static readonly Color INK = new Color(0.13f, 0.11f, 0.20f);
-        private static readonly Color BEAM = new Color(0.84f, 0.76f, 0.66f);
+        private static readonly Color BEAM = new Color(0.8f, 0.7f, 0.58f);
         private static readonly Color PIPE = new Color(0.46f, 0.80f, 0.24f);
         private static readonly Color PIPE_END = new Color(0.07f, 0.09f, 0.14f);
 
@@ -351,7 +351,8 @@ namespace MobControl.EditorTools
 
         // the new models' sizes on the lane, matched against the game's frame
         private const float CANNON_SCALE = 0.86f;
-        private const float TOWER_SCALE = 0.95f;
+        // narrower than tall: the game's tower is a slim stack on its frame
+        private static readonly Vector3 TOWER_SCALE = new Vector3(0.8f, 0.95f, 0.85f);
 
         private static Renderer ModelPart(Transform parent, string name, Mesh mesh, Material material, Vector3 at)
         {
@@ -366,13 +367,13 @@ namespace MobControl.EditorTools
 
         private static Tower BuildTower()
         {
-            // the game's tower as its footage shows it (GameModels): a pale base and drum, a red dome, two barrels
+            // the game's tower as its footage shows it (GameModels): a red ground floor, a pale floor, a drum with two barrels, a red dome
             Mesh towerMesh;
             Texture2D towerPalette;
             GameModels.BuildTower(out towerMesh, out towerPalette);
             GameObject tower = new GameObject("Enemy Tower");
             tower.transform.position = new Vector3(0f, 0f, TOWER_Z + 0.6f);
-            tower.transform.localScale = Vector3.one * TOWER_SCALE;
+            tower.transform.localScale = TOWER_SCALE;
             Material towerMaterial = Material("Tower", Shader.Find("MobControl/Toy"), Color.white);
             towerMaterial.SetTexture("_BaseMap", towerPalette);
             towerMaterial.SetFloat("_Gloss", 0.35f);

@@ -79,33 +79,37 @@ namespace MobControl.EditorTools
         {
             Directory.CreateDirectory(FOLDER);
             PartsMesh parts = new PartsMesh();
-            // base: a pale block, a red skirt round its foot, a dark doorway on its front
-            parts.Add(PrimitiveType.Cube, PartsMesh.At(new Vector3(0f, 0.7f, 0f), Vector3.zero, new Vector3(2.3f, 1.4f, 2.1f)), T_WALL);
-            parts.Add(PrimitiveType.Cube, PartsMesh.At(new Vector3(0f, 0.15f, 0f), Vector3.zero, new Vector3(2.5f, 0.3f, 2.3f)), T_RED);
-            parts.Add(PrimitiveType.Cube, PartsMesh.At(new Vector3(0f, 0.62f, -1.04f), Vector3.zero, new Vector3(1.3f, 0.9f, 0.06f)), T_DARK);
-            parts.Add(PrimitiveType.Cube, PartsMesh.At(new Vector3(0f, 0.62f, -1.07f), Vector3.zero, new Vector3(0.9f, 0.35f, 0.04f)), T_RED);
-            // side panels in red
+            // two storeys as in the game: a red ground floor with a dark doorway, a pale floor above it (the HP plate's
+            // place), red panels on its sides
+            parts.Add(PrimitiveType.Cube, PartsMesh.At(new Vector3(0f, 0.45f, 0f), Vector3.zero, new Vector3(2.45f, 0.9f, 2.25f)), T_RED);
+            parts.Add(PrimitiveType.Cube, PartsMesh.At(new Vector3(0f, 0.4f, -1.11f), Vector3.zero, new Vector3(1.1f, 0.7f, 0.06f)), T_DARK);
+            parts.Add(PrimitiveType.Cube, PartsMesh.At(new Vector3(0f, 0.8f, -1.14f), Vector3.zero, new Vector3(1.3f, 0.1f, 0.06f)), T_REDLIGHT);
+            parts.Add(PrimitiveType.Cube, PartsMesh.At(new Vector3(0f, 1.45f, 0f), Vector3.zero, new Vector3(2.3f, 1.1f, 2.1f)), T_WALL);
             for (int side = -1; side <= 1; side += 2)
             {
-                parts.Add(PrimitiveType.Cube, PartsMesh.At(new Vector3(side * 1.16f, 0.9f, -0.2f), Vector3.zero, new Vector3(0.08f, 0.6f, 1.0f)), T_RED);
+                parts.Add(PrimitiveType.Cube, PartsMesh.At(new Vector3(side * 1.16f, 1.45f, -0.2f), Vector3.zero, new Vector3(0.08f, 0.7f, 1.0f)), T_RED);
             }
-            // turret: a red ring, the pale drum, a red dome with a lighter top
-            parts.Add(PrimitiveType.Cylinder, PartsMesh.At(new Vector3(0f, 1.52f, 0f), Vector3.zero, new Vector3(2.15f, 0.12f, 2.15f)), T_RED);
-            parts.Add(PrimitiveType.Cylinder, PartsMesh.At(new Vector3(0f, 2.1f, 0f), Vector3.zero, new Vector3(2.05f, 0.48f, 2.05f)), T_GREY);
-            parts.Add(PrimitiveType.Cylinder, PartsMesh.At(new Vector3(0f, 2.5f, 0f), Vector3.zero, new Vector3(1.65f, 0.06f, 1.65f)), T_TRIM);
-            parts.Add(PrimitiveType.Cylinder, PartsMesh.At(new Vector3(0f, 2.68f, 0f), Vector3.zero, new Vector3(1.6f, 0.14f, 1.6f)), T_RED);
-            parts.Add(PrimitiveType.Sphere, PartsMesh.At(new Vector3(0f, 2.8f, 0f), Vector3.zero, new Vector3(1.6f, 0.36f, 1.6f)), T_RED);
-            parts.Add(PrimitiveType.Cylinder, PartsMesh.At(new Vector3(0f, 2.97f, 0f), Vector3.zero, new Vector3(1.05f, 0.02f, 1.05f)), T_REDLIGHT);
-            // two square barrels toward the lane, dark holes
+            // turret: a thick red ring, the pale drum held by red brackets on its sides, a red dome with a lighter top
+            parts.Add(PrimitiveType.Cylinder, PartsMesh.At(new Vector3(0f, 2.2f, 0f), Vector3.zero, new Vector3(2.2f, 0.2f, 2.2f)), T_RED);
+            parts.Add(PrimitiveType.Cylinder, PartsMesh.At(new Vector3(0f, 2.72f, 0f), Vector3.zero, new Vector3(2.05f, 0.46f, 2.05f)), T_GREY);
             for (int side = -1; side <= 1; side += 2)
             {
-                parts.Add(PrimitiveType.Cube, PartsMesh.At(new Vector3(side * 0.36f, 2.05f, -1.05f), Vector3.zero, new Vector3(0.6f, 0.6f, 0.75f)), T_GREY);
-                parts.Add(PrimitiveType.Cube, PartsMesh.At(new Vector3(side * 0.36f, 2.05f, -1.43f), Vector3.zero, new Vector3(0.36f, 0.34f, 0.04f)), T_HOLE);
+                parts.Add(PrimitiveType.Cube, PartsMesh.At(new Vector3(side * 1.04f, 2.7f, -0.15f), Vector3.zero, new Vector3(0.22f, 0.7f, 0.75f)), T_RED);
+            }
+            parts.Add(PrimitiveType.Cylinder, PartsMesh.At(new Vector3(0f, 3.2f, 0f), Vector3.zero, new Vector3(1.75f, 0.06f, 1.75f)), T_TRIM);
+            parts.Add(PrimitiveType.Cylinder, PartsMesh.At(new Vector3(0f, 3.36f, 0f), Vector3.zero, new Vector3(1.7f, 0.14f, 1.7f)), T_RED);
+            parts.Add(PrimitiveType.Sphere, PartsMesh.At(new Vector3(0f, 3.48f, 0f), Vector3.zero, new Vector3(1.7f, 0.4f, 1.7f)), T_RED);
+            parts.Add(PrimitiveType.Cylinder, PartsMesh.At(new Vector3(0f, 3.67f, 0f), Vector3.zero, new Vector3(1.1f, 0.02f, 1.1f)), T_REDLIGHT);
+            // two chunky pale barrels toward the lane: a recessed grey face, not a black hole (the game's read as blocks)
+            for (int side = -1; side <= 1; side += 2)
+            {
+                parts.Add(PrimitiveType.Cube, PartsMesh.At(new Vector3(side * 0.4f, 2.68f, -1.1f), Vector3.zero, new Vector3(0.74f, 0.64f, 0.85f)), T_WALL);
+                parts.Add(PrimitiveType.Cube, PartsMesh.At(new Vector3(side * 0.4f, 2.68f, -1.52f), Vector3.zero, new Vector3(0.5f, 0.42f, 0.04f)), T_TRIM);
             }
             // antennas at the back corners
             for (int side = -1; side <= 1; side += 2)
             {
-                parts.Add(PrimitiveType.Cylinder, PartsMesh.At(new Vector3(side * 0.98f, 2.95f, 0.45f), Vector3.zero, new Vector3(0.08f, 0.75f, 0.08f)), T_DARK);
+                parts.Add(PrimitiveType.Cylinder, PartsMesh.At(new Vector3(side * 0.98f, 3.6f, 0.45f), Vector3.zero, new Vector3(0.08f, 0.75f, 0.08f)), T_DARK);
             }
             tower = SceneryMeshes.SaveCopy(parts.ToMesh("Game_Tower"));
             Color[] colours =
