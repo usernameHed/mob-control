@@ -83,7 +83,7 @@ Shader "MobControl/Puff"
                 fly = splash > 0.5 ? isPetal * (0.15 + 0.75 * eased) : fly;
                 // wheel smoke: three soft clouds from the sheet, growing and drifting up and back, fading
                 float cloudSlot = petal < 3.5 ? 1.0 : 0.0;
-                size = smoke > 0.5 ? cloudSlot * (0.65 + 0.75 * eased) : size;
+                size = smoke > 0.5 ? cloudSlot * (0.55 + 0.6 * eased) : size;
                 fly = smoke > 0.5 ? (0.25 + 0.45 * eased) * isPetal : fly;
                 // the pad's sparkle: one star that pops big then shrinks, a few tiny ones around
                 size = kind == 5.0 ? lerp(1.0 * sin(min(t * 4.0, 3.1416)) * (1.0 - t * 0.4), 0.14 * (1.0 - t), isPetal) : size;

@@ -13,6 +13,8 @@ Shader "MobControl/Toy"
         _Contact ("Contact darkening near the ground", Range(0, 1)) = 0.35
         _ContactHeight ("Contact height (m)", Float) = 0.5
         _Gloss ("Highlight", Range(0, 1)) = 0.25
+        _Shine ("Hard white shine (glossy plastic)", Range(0, 1)) = 0
+        _Fresnel ("Light rim on the edges", Range(0, 1)) = 0
         _WorldUv ("Sample the texture by world position (beams)", Float) = 0
     }
     SubShader
@@ -40,6 +42,8 @@ Shader "MobControl/Toy"
             half _Contact;
             float _ContactHeight;
             half _Gloss;
+            half _Shine;
+            half _Fresnel;
             float _WorldUv;
 
             struct Attributes
@@ -91,8 +95,12 @@ Shader "MobControl/Toy"
                 half3 colour = albedo * light * ao * contact;
                 // a broad soft highlight, the plastic of the game's toys
                 half3 toCamera = normalize(GetWorldSpaceViewDir(input.world));
-                half spec = pow(saturate(dot(n, normalize(sun.direction + toCamera))), 24.0) * _Gloss * shadow * ao;
-                return half4(colour + spec, 1.0);
+                half3 halfway = normalize(sun.direction + toCamera);
+                half spec = pow(saturate(dot(n, halfway)), 24.0) * _Gloss * shadow * ao;
+                // the glossy plastic of the game's cannon: a small hard shine and a pale rim where the surface turns away
+                half shine = pow(saturate(dot(n, halfway)), 110.0) * _Shine * shadow;
+                half rim = pow(1.0 - saturate(dot(n, toCamera)), 3.0) * _Fresnel * ao;
+                return half4(colour + spec + shine + rim * lerp(albedo, half3(1.0, 1.0, 1.0), 0.6), 1.0);
             }
             ENDHLSL
         }

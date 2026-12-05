@@ -221,32 +221,44 @@ namespace MobControl.EditorTools
 
         private static Cannon BuildCannon(Camera camera)
         {
-            // the game's cannon as its footage shows it (GameModels): a fat barrel nearly level, big wheels rolling
-            // along the rail; one palette material, the gold palette swapped in when charged
-            Mesh bodyMesh;
-            Mesh wheelMesh;
-            Texture2D bluePalette;
-            Texture2D goldPalette;
-            GameModels.BuildCannon(out bodyMesh, out wheelMesh, out bluePalette, out goldPalette);
-            GameObject cannon = new GameObject("Cannon");
+            GameObject model = AssetDatabase.LoadAssetAtPath<GameObject>(ROOT + "/Art/Models/Cannon_Classic.fbx");
+            GameObject cannon = (GameObject)PrefabUtility.InstantiatePrefab(model);
+            cannon.name = "Cannon";
             cannon.transform.position = Vector3.zero;
+            // the game's cannon fills a third of the lane's width (Ugo, 2026-12-05: the kit's model, polished, over our own)
             cannon.transform.localScale = Vector3.one * CANNON_SCALE;
-            Material cannonMaterial = Material("Cannon", Shader.Find("MobControl/Toy"), Color.white);
-            cannonMaterial.SetTexture("_BaseMap", bluePalette);
-            cannonMaterial.SetFloat("_Gloss", 0.9f);
-            // its shaded side stays a clear blue, as the game's glossy toy cannon
-            cannonMaterial.SetColor("_ShadeColor", new Color(0.82f, 0.88f, 1.15f));
+            Material cannonMaterial = AssetDatabase.LoadAssetAtPath<Material>(MATERIALS + "Cannon.mat");
+            // the toy look with baked occlusion (its texture and colour keep their names: _BaseMap, _BaseColor)
+            cannonMaterial.shader = Shader.Find("MobControl/Toy");
+            cannonMaterial.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(ROOT + "/Art/Textures/Cannon_Diffuse.png"));
+            cannonMaterial.SetColor("_BaseColor", Color.white);
+            // the game's glossy plastic: a broad highlight, a hard white shine, a light rim, a clear blue shaded side
+            cannonMaterial.SetFloat("_Gloss", 0.6f);
+            cannonMaterial.SetFloat("_Shine", 0.7f);
+            cannonMaterial.SetFloat("_Fresnel", 0.3f);
+            cannonMaterial.SetColor("_ShadeColor", new Color(0.78f, 0.86f, 1.2f));
             cannonMaterial.SetFloat("_Contact", 0.25f);
             EditorUtility.SetDirty(cannonMaterial);
             List<Renderer> body = new List<Renderer>();
-            body.Add(ModelPart(cannon.transform, "Body", bodyMesh, cannonMaterial, Vector3.zero));
-            Transform[] wheels = new Transform[4];
-            for (int w = 0; w < 4; w++)
+            Transform[] wheels = new Transform[0];
+            foreach (Renderer renderer in cannon.GetComponentsInChildren<Renderer>())
             {
-                Vector3 hub = new Vector3((w & 1) == 0 ? -0.6f : 0.6f, 0.49f, (w & 2) == 0 ? -0.5f : 0.5f);
-                Renderer wheel = ModelPart(cannon.transform, "Wheel " + w, wheelMesh, cannonMaterial, hub);
-                body.Add(wheel);
-                wheels[w] = wheel.transform;
+                // the kit's flat quad for a shadow picture that is not in the kit: the scenery adds its own
+                if (renderer.name == "ShadowPlane")
+                {
+                    renderer.gameObject.SetActive(false);
+                    continue;
+                }
+                if (renderer.name.Contains("Wheels"))
+                {
+                    // the four wheels are one mesh, turned the way the kit's cannon drives (forward): split them,
+                    // turn each a quarter round its hub so they roll along the rail, and let the cannon spin them
+                    wheels = SplitWheels(cannon.transform, renderer, cannonMaterial, body);
+                    renderer.gameObject.SetActive(false);
+                    continue;
+                }
+                renderer.sharedMaterial = cannonMaterial;
+                body.Add(renderer);
             }
             Cannon component = cannon.AddComponent<Cannon>();
             // the gold glow under the charged cannon: our soft disc, gold, shown by the cannon when charged
@@ -264,7 +276,7 @@ namespace MobControl.EditorTools
 
             SerializedObject serialized = new SerializedObject(component);
             serialized.FindProperty("_camera").objectReferenceValue = camera;
-            serialized.FindProperty("_goldTexture").objectReferenceValue = goldPalette;
+            serialized.FindProperty("_goldTexture").objectReferenceValue = AssetDatabase.LoadAssetAtPath<Texture2D>(ROOT + "/Art/Textures/Cannon_Gold.png");
             serialized.FindProperty("_glow").objectReferenceValue = glowRenderer;
             SerializedProperty wheelList = serialized.FindProperty("_wheels");
             wheelList.arraySize = wheels.Length;
@@ -353,7 +365,7 @@ namespace MobControl.EditorTools
         // the new models' sizes on the lane, matched against the game's frame
         // the camera's pitch (ReferenceLayout): billboards face it with this
         private const float CAMERA_PITCH = 53f;
-        private const float CANNON_SCALE = 1.0f;
+        private const float CANNON_SCALE = 1.05f;
         // narrower than tall: the game's tower is a slim stack on its frame
         private static readonly Vector3 TOWER_SCALE = new Vector3(0.8f, 0.95f, 0.85f);
 

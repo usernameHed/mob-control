@@ -64,6 +64,13 @@ about 300 lines, move the oldest entries word for word to `SESSION_HISTORY.md` (
 
 ---
 
+## 2026-12-05: the kit's cannon, polished
+
+- Ugo: ours is still bad, use Voodoo's 3D cannon and polish it to shine and shade like the game's.
+- Done: `BuildCannon` back to the kit's `Cannon_Classic.fbx` (wheels split, turned and rolling as before), Toy shader
+  gains `_Shine` (hard white highlight, pow 110) and `_Fresnel` (pale rim), the cannon at gloss 0.6 / shine 0.7 /
+  rim 0.3 with a clear blue shaded side; `GameModels.BuildCannon` kept but unused. Clouds trimmed a little. Built + published.
+
 ## 2026-12-05: hand whole and tilting, iOS loupe, wheel clouds
 
 - Ugo: the hand is cut on the left and does not tilt like the game's; a long hold shows iOS's zoom loupe; the cannon's clouds too faint.
