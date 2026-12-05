@@ -140,21 +140,23 @@ namespace MobControl.EditorTools
             beachRenderer.sharedMaterial = sand;
             beachRenderer.shadowCastingMode = ShadowCastingMode.Off;
 
-            // the sand darkens toward both shores (one long decal), and is wet, darker, right at the water
+            // the sand darkens toward both shores (one long decal), then a warm orange slope at its edge: the game's lane
+            // reads as a raised strip of sand, its edges shaded orange down to the water
             Material shade = OverlayMaterial("BeachShade", overlay, "BeachShade.png", new Color(0.55f, 0.36f, 0.16f, 1f));
             Add("BeachShade", shade, s_quad, Matrix4x4.TRS(new Vector3(0f, 0.012f, 24f), Quaternion.identity, new Vector3(15.5f, 1f, 90f)));
-            Material wet = OverlayMaterial("WetSand", overlay, null, new Color(0.62f, 0.44f, 0.22f, 1f));
+            Material wet = OverlayMaterial("WetSand", overlay, null, new Color(0.8f, 0.42f, 0.16f, 1f));
             for (int side = -1; side <= 1; side += 2)
             {
-                Add("WetSand", wet, SceneryMeshes.Save(SceneryMeshes.ShoreBand("Wet" + (side < 0 ? "L" : "R"), side, -18f, 66f, 1f, -1.3f, 0.1f, 0f, 0.38f, 0.38f)), Matrix4x4.Translate(new Vector3(0f, 0.013f, 0f)));
+                Add("WetSand", wet, SceneryMeshes.Save(SceneryMeshes.ShoreBand("Wet" + (side < 0 ? "L" : "R"), side, -18f, 66f, 1f, -1.1f, 0.2f, 0f, 0.42f, 0.62f)), Matrix4x4.Translate(new Vector3(0f, 0.013f, 0f)));
             }
 
-            // foam lapping onto the sand, and a fainter wave line a little offshore
-            Material foam = OverlayMaterial("Foam", overlay, null, Color.white);
+            // a soft pale aqua foam on the water side only (the game shows no white line on its sand), and a fainter
+            // wave line a little offshore
+            Material foam = OverlayMaterial("Foam", overlay, null, new Color(0.88f, 1f, 0.96f, 1f));
             for (int side = -1; side <= 1; side += 2)
             {
-                Add("Foam", foam, SceneryMeshes.Save(SceneryMeshes.ShoreBand("Foam" + (side < 0 ? "L" : "R"), side, -18f, 66f, 1f, -0.35f, 0.8f, 0f, 0.92f, 0f)), Matrix4x4.Translate(new Vector3(0f, 0.015f, 0f)));
-                Add("Foam", foam, SceneryMeshes.Save(SceneryMeshes.ShoreBand("Wave" + (side < 0 ? "L" : "R"), side, -18f, 66f, 1f, 1.25f, 1.95f, 0f, 0.45f, 0f)), Matrix4x4.Translate(new Vector3(0f, 0.015f, 0f)));
+                Add("Foam", foam, SceneryMeshes.Save(SceneryMeshes.ShoreBand("Foam" + (side < 0 ? "L" : "R"), side, -18f, 66f, 1f, 0.15f, 0.95f, 0f, 0.5f, 0f)), Matrix4x4.Translate(new Vector3(0f, 0.015f, 0f)));
+                Add("Foam", foam, SceneryMeshes.Save(SceneryMeshes.ShoreBand("Wave" + (side < 0 ? "L" : "R"), side, -18f, 66f, 1f, 1.35f, 2.0f, 0f, 0.25f, 0f)), Matrix4x4.Translate(new Vector3(0f, 0.015f, 0f)));
             }
         }
 

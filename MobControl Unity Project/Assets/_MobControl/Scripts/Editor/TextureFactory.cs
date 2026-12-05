@@ -71,6 +71,14 @@ namespace MobControl.EditorTools
             importer.SaveAndReimport();
         }
 
+        /// <summary>The shader smoothstep: 0 below edge0, 1 above edge1. Unity's Mathf.SmoothStep(from, to, t) is not this:
+        /// it eases from `from` to `to`, so a fade written with it never reaches 0 (the decals were hard boxes).</summary>
+        private static float Smooth(float edge0, float edge1, float x)
+        {
+            float t = Mathf.Clamp01((x - edge0) / (edge1 - edge0));
+            return (t * t * (3f - 2f * t));
+        }
+
         /// <summary>Tileable noise: sines along a few whole-number directions, in -1..1.</summary>
         private static float Noise(float u, float v, int seed)
         {
@@ -146,7 +154,7 @@ namespace MobControl.EditorTools
                     float dx = (x + 0.5f) / size - 0.5f;
                     float dy = (y + 0.5f) / size - 0.5f;
                     float r = Mathf.Sqrt(dx * dx + dy * dy) * 2f;
-                    float a = 1f - Mathf.SmoothStep(0.45f, 1f, r);
+                    float a = 1f - Smooth(0.45f, 1f, r);
                     pixels[y * size + x] = new Color(1f, 1f, 1f, a);
                 }
             }
@@ -295,10 +303,11 @@ namespace MobControl.EditorTools
                 {
                     float u = Mathf.Abs((x + 0.5f) / size - 0.5f) * 2f;
                     float v = Mathf.Abs((y + 0.5f) / size - 0.5f) * 2f;
-                    float dx = Mathf.Max(0f, u - 0.55f);
-                    float dy = Mathf.Max(0f, v - 0.55f);
+                    float dx = Mathf.Max(0f, u - 0.35f);
+                    float dy = Mathf.Max(0f, v - 0.35f);
                     float d = Mathf.Sqrt(dx * dx + dy * dy);
-                    float a = 1f - Mathf.SmoothStep(0f, 0.45f, d);
+                    // a wide falloff: the shade must not read as a box on the sand
+                    float a = 1f - Smooth(0f, 0.65f, d);
                     pixels[y * size + x] = new Color(1f, 1f, 1f, a);
                 }
             }
@@ -316,7 +325,7 @@ namespace MobControl.EditorTools
                 for (int x = 0; x < w; x++)
                 {
                     float u = Mathf.Abs((x + 0.5f) / w - 0.5f) * 2f;
-                    float a = Mathf.SmoothStep(0.55f, 1f, u) * 0.30f;
+                    float a = Smooth(0.55f, 1f, u) * 0.30f;
                     pixels[y * w + x] = new Color(1f, 1f, 1f, a);
                 }
             }

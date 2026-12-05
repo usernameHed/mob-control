@@ -425,7 +425,7 @@ namespace MobControl.EditorTools
             Bevel(slanted, 0.6f, length, 0.9f);
             slanted.transform.rotation = Quaternion.Euler(0f, angle, 0f);
             slanted.transform.SetParent(root.transform, true);
-            SceneryBuilder.Decal(root.transform, "Beam shade", "SoftRect.png", new Color(0.35f, 0.25f, 0.12f, 0.5f), middle + new Vector3(-0.22f, 0f, 0.06f), length + 0.9f, 1.7f, angle);
+            SceneryBuilder.Decal(root.transform, "Beam shade", "SoftRect.png", new Color(0.62f, 0.34f, 0.12f, 0.5f), middle + new Vector3(-0.22f, 0f, 0.06f), length + 0.9f, 1.7f, angle);
             for (int k = 0; k < 5; k++)
             {
                 Vector3 at = Vector3.Lerp(from, to, (k + 0.5f) / 5f);
@@ -452,7 +452,7 @@ namespace MobControl.EditorTools
                 ring.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
                 ring.transform.SetParent(root.transform, true);
             }
-            SceneryBuilder.Decal(root.transform, "Pipe shade", "SoftRect.png", new Color(0.35f, 0.25f, 0.12f, 0.5f), new Vector3(3.38f, 0f, 10.26f), 2.2f, 8.2f, 0f);
+            SceneryBuilder.Decal(root.transform, "Pipe shade", "SoftRect.png", new Color(0.62f, 0.34f, 0.12f, 0.5f), new Vector3(3.38f, 0f, 10.26f), 2.2f, 8.2f, 0f);
             // the pipe is a passage: soldiers going its way run through it and come out the other end
             Obstacle tubeBox = tube.AddComponent<Obstacle>();
             // the whole corridor between its two beams: in through the mouth, or round it, never stuck beside it
@@ -515,7 +515,7 @@ namespace MobControl.EditorTools
             Bevel(beam, 0.6f, width, depth);
             beam.transform.rotation = Quaternion.Euler(0f, turn, 0f);
             beam.transform.SetParent(parent, true);
-            SceneryBuilder.Decal(parent, "Beam shade", "SoftRect.png", new Color(0.35f, 0.25f, 0.12f, 0.5f), at + new Vector3(-0.22f, 0f, 0.06f), width + 0.9f, depth + 0.8f, turn);
+            SceneryBuilder.Decal(parent, "Beam shade", "SoftRect.png", new Color(0.62f, 0.34f, 0.12f, 0.5f), at + new Vector3(-0.22f, 0f, 0.06f), width + 0.9f, depth + 0.8f, turn);
             Obstacle obstacle = beam.AddComponent<Obstacle>();
             obstacle.HalfWidth = width * 0.5f;
             obstacle.HalfDepth = depth * 0.5f;
@@ -544,7 +544,7 @@ namespace MobControl.EditorTools
             float depth = 1.35f;
             // the pad is a picture (navy frame, glowing panel) on a flat quad, with a soft shade under it and two
             // navy posts at its back corners: crisp from any distance, three draw calls
-            SceneryBuilder.Decal(root.transform, "Pad shade", "SoftRect.png", new Color(0.35f, 0.25f, 0.12f, 0.45f), at + new Vector3(-0.16f, 0f, 0.05f), width + 0.9f, depth + 0.9f, 0f);
+            SceneryBuilder.Decal(root.transform, "Pad shade", "SoftRect.png", new Color(0.62f, 0.34f, 0.12f, 0.45f), at + new Vector3(-0.16f, 0f, 0.05f), width + 0.9f, depth + 0.9f, 0f);
             GameObject face = new GameObject("Top");
             face.transform.SetParent(root.transform, false);
             face.transform.position = at + new Vector3(0f, 0.03f, 0f);
