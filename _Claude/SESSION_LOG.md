@@ -64,6 +64,14 @@ about 300 lines, move the oldest entries word for word to `SESSION_HISTORY.md` (
 
 ---
 
+## 2026-12-05: gates as the game's barriers
+
+- Ugo (with a sketch): not a pad, a barrier: a navy U-frame holding a blue light fence (a shader), the number with a
+  thicker black outline; several passes until it is very close.
+- Done in 6 passes (`Fence.shader`: gradient, sliding streaks, pale rim, corner arcs, foot fading into the sand;
+  `Pad()`: plate + lip, leaning sheet 40 degrees, arms with hooks and caps, top rail; `SceneryMeshes.Sheet`): sizes
+  taken from the game's frame (half-width 1.55, height 0.8), numbers 64 with a double 5 px navy outline. Built + published.
+
 ## 2026-12-05: pads in 3D, x10 after the pipe, slower pipe, gold champion
 
 - Ugo: the pads' 3D is not the game's; blues out of the pipe miss the x10; the pipe should take longer; the big

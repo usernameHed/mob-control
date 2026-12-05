@@ -240,6 +240,15 @@ namespace MobControl.EditorTools
             return (Finish("Cliff", vertices, uvs, null, triangles));
         }
 
+        /// <summary>A unit upright quad (x -0.5..0.5, y -0.5..0.5, z 0) facing -z, uv 0..1: the gates' light sheet.</summary>
+        public static Mesh Sheet()
+        {
+            List<Vector3> vertices = new List<Vector3> { new Vector3(-0.5f, -0.5f, 0f), new Vector3(0.5f, -0.5f, 0f), new Vector3(0.5f, 0.5f, 0f), new Vector3(-0.5f, 0.5f, 0f) };
+            List<Vector2> uvs = new List<Vector2> { Vector2.zero, Vector2.right, Vector2.one, Vector2.up };
+            List<int> triangles = new List<int> { 0, 2, 1, 0, 3, 2 };
+            return (Finish("Sheet", vertices, uvs, null, triangles));
+        }
+
         /// <summary>A lumpy boulder: a subdivided octahedron pushed in and out, flat shaded.</summary>
         public static Mesh Rock(int seed, int passes)
         {

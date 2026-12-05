@@ -533,10 +533,10 @@ namespace MobControl.EditorTools
             s_padBase = Material("PadBase", lit, PAD_BASE);
             // the game's beach level: x3 then x2 stacked on the left of the cannon, x10 at the top right past the beams
             Gate[] gates = new Gate[3];
-            gates[0] = Pad("Gate x3", new Vector3(-1.25f, 0f, 4.6f), 3, 1.8f, top, rim);
-            gates[1] = Pad("Gate x2", new Vector3(-1.25f, 0f, 6.9f), 2, 1.8f, top, rim);
+            gates[0] = Pad("Gate x3", new Vector3(-1.25f, 0f, 4.6f), 3, 1.55f, top, rim);
+            gates[1] = Pad("Gate x2", new Vector3(-1.25f, 0f, 6.9f), 2, 1.55f, top, rim);
             // wide enough that nobody out of the pipe can miss it on the way to the tower
-            gates[2] = Pad("Gate x10", new Vector3(3.3f, 0f, 15.8f), 10, 2.2f, top, rim);
+            gates[2] = Pad("Gate x10", new Vector3(3.5f, 0f, 15.8f), 10, 1.8f, top, rim);
             return (gates);
         }
 
@@ -545,43 +545,42 @@ namespace MobControl.EditorTools
             GameObject root = new GameObject(name);
             root.transform.position = at;
             float width = halfWidth * 2f;
-            float depth = 1.35f;
-            // the game's pad is a thing, not a sticker: a navy tray with a thick front lip, the glowing panel sunk in
-            // its top, and two tall navy posts on its back corners; a soft shade under it
-            SceneryBuilder.Decal(root.transform, "Pad shade", "SoftRect.png", new Color(0.62f, 0.34f, 0.12f, 0.45f), at + new Vector3(-0.16f, 0f, 0.05f), width + 0.9f, depth + 0.9f, 0f);
-            GameObject tray = new GameObject("Tray");
-            tray.transform.SetParent(root.transform, false);
-            tray.transform.position = at + new Vector3(0f, 0.09f, 0.02f);
-            tray.transform.localScale = new Vector3(width + 0.34f, 0.18f, depth + 0.14f);
-            tray.AddComponent<MeshFilter>().sharedMesh = SceneryMeshes.Save(SceneryMeshes.BevelBox(0.02f, 0.25f, 0.05f));
-            MeshRenderer trayRenderer = tray.AddComponent<MeshRenderer>();
-            trayRenderer.sharedMaterial = s_padBase;
-            trayRenderer.shadowCastingMode = ShadowCastingMode.Off;
-            GameObject face = new GameObject("Top");
-            face.transform.SetParent(root.transform, false);
-            face.transform.position = at + new Vector3(0f, 0.185f, 0.02f);
-            face.transform.localScale = new Vector3(width + 0.2f, 1f, depth);
-            face.AddComponent<MeshFilter>().sharedMesh = SceneryBuilder.GroundQuad();
-            MeshRenderer faceRenderer = face.AddComponent<MeshRenderer>();
-            Material padMaterial = new Material(Shader.Find("MobControl/Overlay"));
-            padMaterial.name = "GatePad";
-            padMaterial.SetTexture("_MainTex", AssetDatabase.LoadAssetAtPath<Texture2D>(ROOT + "/Art/Textures/GatePad.png"));
-            padMaterial.SetColor("_BaseColor", Color.white);
-            // drawn after the soft shade under it, whatever the camera distance says
-            padMaterial.renderQueue = 2995;
-            AssetDatabase.CreateAsset(padMaterial, MATERIALS + name.Replace(" ", "_") + ".mat");
-            faceRenderer.sharedMaterial = padMaterial;
-            faceRenderer.shadowCastingMode = ShadowCastingMode.Off;
-            faceRenderer.receiveShadows = false;
+            // the game's gate is a barrier: a navy U-frame (a flat base plate with a pale front lip, two side arms that
+            // lean back and hook forward at the top) holding a sheet of blue light that leans back toward the lane,
+            // drawn by its own shader (Fence). A soft shade under it.
+            // measured on the game's frame: the gate is wide and low, leaning well back
+            const float LEAN = 40f;
+            const float HEIGHT = 0.8f;
+            Quaternion lean = Quaternion.Euler(LEAN, 0f, 0f);
+            Vector3 up = lean * Vector3.up;
+            SceneryBuilder.Decal(root.transform, "Pad shade", "SoftRect.png", new Color(0.62f, 0.34f, 0.12f, 0.45f), at + new Vector3(-0.16f, 0f, 0.35f), width + 0.9f, 1.6f, 0f);
+            // the base plate and its pale lip
+            Mesh bevel = SceneryMeshes.Save(SceneryMeshes.BevelBox(0.02f, 0.3f, 0.06f));
+            GameObject plate = Part(root.transform, "Plate", bevel, s_padBase, at + new Vector3(0f, 0.05f, 0.1f), Quaternion.identity, new Vector3(width + 0.5f, 0.1f, 0.36f));
+            Part(root.transform, "Lip", bevel, rim, at + new Vector3(0f, 0.105f, -0.08f), Quaternion.identity, new Vector3(width + 0.3f, 0.025f, 0.14f));
+            // the light sheet, its foot on the plate
+            GameObject sheet = new GameObject("Top");
+            sheet.transform.SetParent(root.transform, false);
+            sheet.transform.position = at + new Vector3(0f, 0.15f, 0.05f) + up * (HEIGHT * 0.5f);
+            sheet.transform.rotation = lean;
+            sheet.transform.localScale = new Vector3(width + 0.1f, HEIGHT, 1f);
+            sheet.AddComponent<MeshFilter>().sharedMesh = SceneryMeshes.Save(SceneryMeshes.Sheet());
+            MeshRenderer sheetRenderer = sheet.AddComponent<MeshRenderer>();
+            Material fence = new Material(Shader.Find("MobControl/Fence"));
+            fence.name = "GateFence";
+            AssetDatabase.CreateAsset(fence, MATERIALS + name.Replace(" ", "_") + ".mat");
+            sheetRenderer.sharedMaterial = fence;
+            sheetRenderer.shadowCastingMode = ShadowCastingMode.Off;
+            sheetRenderer.receiveShadows = false;
+            // a navy rail along the sheet's top edge, the game's dark strip behind the light
+            Part(root.transform, "Rail", bevel, s_padBase, at + new Vector3(0f, 0.15f, 0.05f) + up * (HEIGHT + 0.02f) + lean * new Vector3(0f, 0f, 0.06f), lean, new Vector3(width + 0.3f, 0.1f, 0.16f));
+            // the side arms: navy slabs along the sheet's edges, a hook turning forward at the top
             for (int side = -1; side <= 1; side += 2)
             {
-                GameObject post = Flat("Post", PrimitiveType.Cube, s_padBase, at + new Vector3(side * (halfWidth + 0.08f), 0.4f, 0.52f), new Vector3(0.24f, 0.8f, 0.42f));
-                post.transform.rotation = Quaternion.Euler(0f, 0f, side * -5f);
-                post.transform.SetParent(root.transform, true);
-                // a pale cap on each post, as the game's
-                GameObject cap = Flat("Cap", PrimitiveType.Cube, rim, at + new Vector3(side * (halfWidth + 0.08f), 0.81f, 0.52f), new Vector3(0.27f, 0.05f, 0.45f));
-                cap.transform.rotation = Quaternion.Euler(0f, 0f, side * -5f);
-                cap.transform.SetParent(root.transform, true);
+                float x = side * (halfWidth + 0.2f);
+                Part(root.transform, "Arm", bevel, s_padBase, at + new Vector3(x, 0.15f, 0.05f) + up * (HEIGHT * 0.5f), lean, new Vector3(0.3f, HEIGHT + 0.1f, 0.22f));
+                Part(root.transform, "Hook", bevel, s_padBase, at + new Vector3(x, 0.15f, 0.05f) + up * (HEIGHT + 0.02f) + lean * new Vector3(0f, 0f, -0.1f), lean, new Vector3(0.32f, 0.12f, 0.42f));
+                Part(root.transform, "Hook cap", bevel, rim, at + new Vector3(x, 0.15f, 0.05f) + up * (HEIGHT + 0.085f) + lean * new Vector3(0f, 0f, -0.1f), lean, new Vector3(0.3f, 0.02f, 0.4f));
             }
             Gate gate = root.AddComponent<Gate>();
             gate.Multiply = multiply;
@@ -589,10 +588,24 @@ namespace MobControl.EditorTools
             gate.MoveAmplitude = 0f;
             gate.MoveSpeed = 0.2f;
             SerializedObject serialized = new SerializedObject(gate);
-            serialized.FindProperty("_top").objectReferenceValue = faceRenderer;
+            serialized.FindProperty("_top").objectReferenceValue = sheetRenderer;
             serialized.FindProperty("_topColor").colorValue = Color.white;
             serialized.ApplyModifiedPropertiesWithoutUndo();
             return (gate);
+        }
+
+        private static GameObject Part(Transform parent, string name, Mesh mesh, Material material, Vector3 at, Quaternion turn, Vector3 scale)
+        {
+            GameObject part = new GameObject(name);
+            part.transform.SetParent(parent, false);
+            part.transform.position = at;
+            part.transform.rotation = turn;
+            part.transform.localScale = scale;
+            part.AddComponent<MeshFilter>().sharedMesh = mesh;
+            MeshRenderer renderer = part.AddComponent<MeshRenderer>();
+            renderer.sharedMaterial = material;
+            renderer.shadowCastingMode = ShadowCastingMode.Off;
+            return (part);
         }
 
         private static CrowdGpuRenderer BuildCrowd(string name, string materialName, Color colour, bool facingCamera, int capacity)
@@ -690,9 +703,13 @@ namespace MobControl.EditorTools
                 // the value printed on the pad itself, as in the game
                 Image plate = Panel(canvasRect, "Gate sign " + i, rounded, new Color(0f, 0f, 0f, 0f), Vector2.zero, new Vector2(128f, 54f));
                 Projected(plate.rectTransform);
-                Text label = Label(plate.rectTransform, "Text", font, 66, Color.white, "x2", new Vector2(0f, 2f), new Vector2(240f, 80f));
-                label.GetComponent<Outline>().effectColor = new Color(0.10f, 0.22f, 0.52f, 1f);
-                label.GetComponent<Outline>().effectDistance = new Vector2(3f, -3f);
+                Text label = Label(plate.rectTransform, "Text", font, 64, Color.white, "x2", new Vector2(0f, 2f), new Vector2(240f, 90f));
+                // the game's numbers wear a thick dark navy outline: two outlines, one each way, make it even all round
+                label.GetComponent<Outline>().effectColor = new Color(0.06f, 0.05f, 0.22f, 1f);
+                label.GetComponent<Outline>().effectDistance = new Vector2(5f, -5f);
+                Outline second = label.gameObject.AddComponent<Outline>();
+                second.effectColor = new Color(0.06f, 0.05f, 0.22f, 1f);
+                second.effectDistance = new Vector2(-5f, 5f);
                 labels.GetArrayElementAtIndex(i).objectReferenceValue = label;
                 plates.GetArrayElementAtIndex(i).objectReferenceValue = plate.rectTransform;
             }

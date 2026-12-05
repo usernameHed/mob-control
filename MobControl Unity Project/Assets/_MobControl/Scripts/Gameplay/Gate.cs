@@ -31,7 +31,8 @@ namespace MobControl.Gameplay
 
         public Vector3 LabelPoint
         {
-            get { return (transform.position + new Vector3(0f, 0.3f, 0.1f)); }
+            // the middle of the light sheet, which leans back 40 degrees from its foot (GameSceneBuilder.Pad)
+            get { return (transform.position + new Vector3(0f, 0.15f, 0.05f) + Quaternion.Euler(40f, 0f, 0f) * Vector3.up * 0.4f); }
         }
 
         public void Init(int index)
