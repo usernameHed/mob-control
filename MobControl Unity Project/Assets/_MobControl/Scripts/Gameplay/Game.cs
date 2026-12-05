@@ -476,9 +476,10 @@ namespace MobControl.Gameplay
             float centre = Mathf.Clamp(_cannon.X * 0.7f + (Random.value - 0.5f) * 3f, -3.2f, 3.2f);
             if (_turned)
             {
-                // after the turn: two groups, one each side, so the cannon cannot cover both
-                Clump(-2.4f, TOWER_Z - 1.6f, count / 2, _time);
-                Clump(2.4f, TOWER_Z - 1.6f, count - count / 2, _time);
+                // after the turn: two groups, one each side of the open middle corridor (the right one must not land in
+                // the pipe's corridor, a dead end for reds), so the cannon cannot cover both
+                Clump(-1.9f, TOWER_Z - 1.6f, count / 2, _time);
+                Clump(0.9f, TOWER_Z - 1.6f, count - count / 2, _time);
                 return;
             }
             Clump(centre, TOWER_Z - 1.6f, count, _time);
