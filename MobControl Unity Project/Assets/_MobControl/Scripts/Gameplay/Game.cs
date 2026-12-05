@@ -41,7 +41,7 @@ namespace MobControl.Gameplay
         [LunaPlaygroundField("Champion charge (s of fire)", 10, "Gameplay")]
         [SerializeField] private float _championCharge = 10f;
         [LunaPlaygroundField("Enemies through before defeat", 11, "Gameplay")]
-        [SerializeField] private int _enemiesToLose = 120;
+        [SerializeField] private int _enemiesToLose = 1;
         // seconds at the start when reds reaching the cannon do not count toward losing
         [LunaPlaygroundField("Grace before a loss counts (s)", 12, "Gameplay")]
         [SerializeField] private float _loseGrace = 12f;
@@ -452,8 +452,9 @@ namespace MobControl.Gameplay
             }
             if (_autoEndAt > 0f && _time >= _autoEndAt)
             {
-                // the ad ends on its defeat whatever the player did: the store is the way out
-                Lose();
+                // the ad must end on its climax: past this time, whoever is ahead decides (a player who never let a red
+                // through has done well: the tower falls)
+                Win();
             }
         }
 
@@ -585,11 +586,14 @@ namespace MobControl.Gameplay
             _damage += amount * Mathf.Lerp(_damageEarly, _damageLate, Mathf.Clamp01(_time / _damageRampEnd));
             int blows = (int)_damage;
             _damage -= blows;
-            // and it holds: its hit points cannot fall below a line going from full to a sliver at the turn, and the
-            // sliver stays after it: the player gets within a hair of the win, never the win
-            float left = _towerLeftAtTurn * 0.01f;
-            int floor = Mathf.CeilToInt(_tower.MaxHp * Mathf.Lerp(1f, left, Mathf.Clamp01(_time / _turnAt)));
-            blows = Mathf.Min(blows, Mathf.Max(0, _tower.Hp - floor));
+            // and it holds until the turn: its hit points cannot fall below a line going from full to a sliver then;
+            // after the turn the floor is gone (Ugo, 2026-12-06): a player who keeps the pipe busy can still win
+            if (_time < _turnAt)
+            {
+                float left = _towerLeftAtTurn * 0.01f;
+                int floor = Mathf.CeilToInt(_tower.MaxHp * Mathf.Lerp(1f, left, Mathf.Clamp01(_time / _turnAt)));
+                blows = Mathf.Min(blows, Mathf.Max(0, _tower.Hp - floor));
+            }
             if (blows > 0 && _tower.Hit(blows))
             {
                 Win();
@@ -606,7 +610,8 @@ namespace MobControl.Gameplay
             _cannon.Shake();
             _audio.Smash();
             _shake = 0.5f;
-            // the first seconds only scare: a first-time player learns where to aim before a loss can count
+            // one red at the cannon is the defeat (Ugo, 2026-12-06), but not in the first seconds: a first-time player
+            // learns where to aim before a loss can count
             if (_time < _loseGrace)
             {
                 return;

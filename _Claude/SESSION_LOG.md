@@ -64,6 +64,13 @@ about 300 lines, move the oldest entries word for word to `SESSION_HISTORY.md` (
 
 ---
 
+## 2026-12-06: a win is possible again, one red at the cannon loses
+
+- Ugo (new iPhone recording): the tower stays stuck at 15 HP; allow the victory; defeat if ONE red touches us.
+- Done: the tower's floor only holds until the turn (32 s), then it can fall; `_enemiesToLose` 1 (after the 12 s
+  grace); the forced end at 62 s is a win (whoever kept the reds off did well). Tests: the three careless players lose
+  at 33-37 s, a defending player through the pipe (`-guard 1` in the harness) wins at 34 s. Built + published.
+
 ## 2026-12-06: the audit's animation list, in order
 
 - Ugo: "Go!" (the audit's list: tower hit, fight stars, shot arc, dust, FPS).
