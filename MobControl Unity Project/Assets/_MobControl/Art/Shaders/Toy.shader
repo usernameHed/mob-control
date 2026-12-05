@@ -13,6 +13,7 @@ Shader "MobControl/Toy"
         _Contact ("Contact darkening near the ground", Range(0, 1)) = 0.35
         _ContactHeight ("Contact height (m)", Float) = 0.5
         _Gloss ("Highlight", Range(0, 1)) = 0.25
+        _WorldUv ("Sample the texture by world position (beams)", Float) = 0
     }
     SubShader
     {
@@ -39,6 +40,7 @@ Shader "MobControl/Toy"
             half _Contact;
             float _ContactHeight;
             half _Gloss;
+            float _WorldUv;
 
             struct Attributes
             {
@@ -63,7 +65,9 @@ Shader "MobControl/Toy"
                 output.world = TransformObjectToWorld(input.position);
                 output.position = TransformWorldToHClip(output.world);
                 output.normal = TransformObjectToWorldNormal(input.normal);
-                output.uv = input.uv * _BaseMap_ST.xy + _BaseMap_ST.zw;
+                // beams and cliffs: the stone pattern laid over the world, not stretched along each face
+                float2 uv = lerp(input.uv, output.world.xz + output.world.y * 0.37, _WorldUv);
+                output.uv = uv * _BaseMap_ST.xy + _BaseMap_ST.zw;
                 output.ao = input.colour.r;
                 return output;
             }

@@ -96,6 +96,7 @@ Material:
     - _SrcBlend: 1
     - _SrcBlendAlpha: 1
     - _Surface: 0
+    - _WorldUv: 0
     - _ZWrite: 1
     m_Colors:
     - _BaseColor: {r: 0.07, g: 0.09, b: 0.14, a: 1}

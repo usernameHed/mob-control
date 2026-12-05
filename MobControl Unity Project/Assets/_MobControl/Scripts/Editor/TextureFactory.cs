@@ -31,6 +31,7 @@ namespace MobControl.EditorTools
             GatePad();
             SoftRect();
             BeachShade();
+            Stone();
             AssetDatabase.Refresh();
             Import(FOLDER + "Sand.png", TextureWrapMode.Repeat, true);
             Import(FOLDER + "Water.png", TextureWrapMode.Repeat, true);
@@ -46,6 +47,7 @@ namespace MobControl.EditorTools
             }
             Import(FOLDER + "SoftRect.png", TextureWrapMode.Clamp, false);
             Import(FOLDER + "BeachShade.png", TextureWrapMode.Clamp, false);
+            Import(FOLDER + "Stone.png", TextureWrapMode.Repeat, true);
             TextureImporter gold = AssetImporter.GetAtPath(FOLDER + "Cannon_Gold.png") as TextureImporter;
             if (gold != null)
             {
@@ -290,6 +292,27 @@ namespace MobControl.EditorTools
             texture.Apply();
             File.WriteAllBytes(FOLDER + "GatePad.png", texture.EncodeToPNG());
             Object.DestroyImmediate(texture);
+        }
+
+        /// <summary>The beams' mottled stone: near-white with soft darker blotches and a few specks, tileable; the
+        /// material's colour gives the tan, the Toy shader samples it in world space so a long beam does not stretch it.</summary>
+        private static void Stone()
+        {
+            int size = 128;
+            Color[] pixels = new Color[size * size];
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float u = (x + 0.5f) / size;
+                    float v = (y + 0.5f) / size;
+                    float blotch = Noise(u, v, 11) * 0.5f + Noise(u * 2f, v * 2f, 12) * 0.3f;
+                    float speck = Mathf.Clamp01((Noise(u * 4f, v * 4f, 13) - 1.3f) * 2f);
+                    float tone = 1f - 0.07f * Mathf.Clamp01(blotch * 0.5f + 0.5f) - 0.16f * speck;
+                    pixels[y * size + x] = new Color(tone, tone * 0.99f, tone * 0.97f, 1f);
+                }
+            }
+            Save(size, pixels, FOLDER + "Stone.png");
         }
 
         /// <summary>A soft-edged rounded rectangle: the ambient shade under beams, pipe and pads.</summary>

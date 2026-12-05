@@ -35,7 +35,7 @@ namespace MobControl.EditorTools
         private static readonly Color PAD_BASE = new Color(0.08f, 0.17f, 0.45f);
         private static readonly Color INK = new Color(0.13f, 0.11f, 0.20f);
         private static readonly Color BEAM = new Color(0.8f, 0.7f, 0.58f);
-        private static readonly Color PIPE = new Color(0.46f, 0.80f, 0.24f);
+        private static readonly Color PIPE = new Color(0.40f, 0.94f, 0.19f);   // the game's pipe measures #59dd28 mid, #8dfe41 lit
         private static readonly Color PIPE_END = new Color(0.07f, 0.09f, 0.14f);
 
         [MenuItem("Mob Control/Setup/Build playable scene")]
@@ -403,6 +403,9 @@ namespace MobControl.EditorTools
         {
             Shader lit = Shader.Find("MobControl/Toy");
             Material wood = Material("Beam", lit, BEAM);
+            wood.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(ROOT + "/Art/Textures/Stone.png"));
+            wood.SetFloat("_WorldUv", 1f);
+            wood.mainTextureScale = new Vector2(0.45f, 0.45f);
             Material pipe = Material("Pipe", lit, PIPE);
             Material pipeEnd = Material("PipeEnd", lit, PIPE_END);
             GameObject root = new GameObject("Walls");
