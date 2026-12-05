@@ -21,6 +21,7 @@ Shader "MobControl/Crowd"
         _Facing ("Facing (1 up the lane, -1 toward the camera)", Float) = 1
         _Swing ("Swing (radians)", Float) = 0.8
         _Bob ("Bob (metres)", Float) = 0.05
+        _ShotLift ("A fresh shot's arc (metres)", Float) = 0
     }
     SubShader
     {
@@ -52,6 +53,7 @@ Shader "MobControl/Crowd"
             float _Facing;
             float _Swing;
             float _Bob;
+            float _ShotLift;
 
             struct Attributes
             {
@@ -99,6 +101,9 @@ Shader "MobControl/Crowd"
                 position.xz *= _Facing;
                 normal.xz *= _Facing;
                 position = position * unit.w + float3(unit.x, 0.0, unit.y);
+                // fresh out of the cannon it is thrown in a small arc and lands (the flash counts its first 0.4 s down)
+                float fresh = saturate(floor(unit.z / 6.2831853) / 31.0);
+                position.y += sin(fresh * 3.1416) * _ShotLift * (1.0 - shade);
 
                 Varyings output;
                 output.position = TransformWorldToHClip(position);
@@ -107,7 +112,7 @@ Shader "MobControl/Crowd"
                 output.ao = input.colour.r;
                 output.accent = input.colour.b;
                 output.height = saturate(input.position.y / 1.15);
-                output.flash = floor(unit.z / 6.2831853) / 7.0;
+                output.flash = floor(unit.z / 6.2831853) / 31.0;
                 // a giant is drawn at least twice a soldier's size (Game: size 3): the champion's own colours
                 output.giant = step(1.8, unit.w);
                 return output;

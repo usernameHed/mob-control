@@ -117,6 +117,8 @@ namespace MobControl.Gameplay
                 _punch = Mathf.Max(0f, _punch - dt * 4f);
                 float p = _punch * _punch;
                 transform.localScale = new Vector3(_baseScale.x * (1f + 0.12f * p), _baseScale.y * (1f - 0.10f * p), _baseScale.z * (1f + 0.12f * p));
+                // and shakes, as the game's tower does under fire
+                transform.position += new Vector3(Mathf.Sin(_idle * 70f) * 0.09f * p, 0f, Mathf.Sin(_idle * 53f) * 0.05f * p);
                 for (int i = 0; i < _materials.Length; i++)
                 {
                     // flashes white on each blow, as the game's tower

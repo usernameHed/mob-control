@@ -74,8 +74,14 @@ namespace MobControl.EditorTools
             AttractionPoint[] points = BuildPoints();
             CrowdGpuRenderer blue = BuildCrowd("Crowd Blue", "Crowd_Blue", new Color(0.2f, 0.55f, 1f), false, 512);
             CrowdGpuRenderer red = BuildCrowd("Crowd Red", "Crowd_Red", new Color(0.95f, 0.22f, 0.3f), true, 256);
+            Material blueMaterial = AssetDatabase.LoadAssetAtPath<Material>(MATERIALS + "Crowd_Blue.mat");
+            blueMaterial.SetFloat("_ShotLift", 1.1f);
+            EditorUtility.SetDirty(blueMaterial);
             // the champions: one batch, a heavier swing of their big arms
             CrowdGpuRenderer champions = BuildCrowd("Crowd Champions", "Crowd_Champion", new Color(1f, 0.78f, 0.15f), false, 32, "Champion_Rest.asset");
+            SerializedObject championBatches = new SerializedObject(champions);
+            championBatches.FindProperty("_batchSize").intValue = 16;
+            championBatches.ApplyModifiedPropertiesWithoutUndo();
             Material championMaterial = AssetDatabase.LoadAssetAtPath<Material>(MATERIALS + "Crowd_Champion.mat");
             championMaterial.SetFloat("_Swing", 0.95f);
             championMaterial.SetFloat("_Bob", 0.07f);

@@ -18,6 +18,10 @@ namespace MobControl.Rendering
         [SerializeField] private Material _material = null;
         [SerializeField] private bool _facingCamera = false;
         [SerializeField] private int _capacity = 512;
+        // soldiers per batch mesh (at most BATCH, the shader's array): a batch draws all its slots, filled or not, so
+        // a renderer of few big units (the champions) takes small batches
+        [SerializeField] private int _batchSize = BATCH;
+        private int _per;
 
         private Material[] _batchMaterials;
         private MeshRenderer[] _batchRenderers;
@@ -42,8 +46,9 @@ namespace MobControl.Rendering
             }
             _ready = true;
             _unitsId = Shader.PropertyToID("_Units");
-            int batches = (_capacity + BATCH - 1) / BATCH;
-            _capacity = batches * BATCH;
+            _per = Mathf.Clamp(_batchSize, 1, BATCH);
+            int batches = (_capacity + _per - 1) / _per;
+            _capacity = batches * _per;
             Mesh batchMesh = BuildBatchMesh();
 
             _batchMaterials = new Material[batches];
@@ -144,13 +149,13 @@ namespace MobControl.Rendering
             int[] triangles = _soldier.Triangles;
             int perUnit = vertices.Length;
 
-            Vector3[] allVertices = new Vector3[perUnit * BATCH];
+            Vector3[] allVertices = new Vector3[perUnit * _per];
             Vector3[] allNormals = new Vector3[allVertices.Length];
             Vector2[] allSwing = new Vector2[allVertices.Length];
             Vector2[] allJoints = new Vector2[allVertices.Length];
             Color[] allColours = new Color[allVertices.Length];
-            int[] allTriangles = new int[triangles.Length * BATCH];
-            for (int unit = 0; unit < BATCH; unit++)
+            int[] allTriangles = new int[triangles.Length * _per];
+            for (int unit = 0; unit < _per; unit++)
             {
                 int offset = unit * perUnit;
                 for (int i = 0; i < perUnit; i++)
@@ -171,7 +176,7 @@ namespace MobControl.Rendering
             }
 
             Mesh mesh = new Mesh();
-            mesh.name = "Crowd batch (" + BATCH + " soldiers)";
+            mesh.name = "Crowd batch (" + _per + " soldiers)";
             // over 65535 vertices a 16-bit index wraps and draws long stray triangles
             if (allVertices.Length > 65535)
             {
@@ -203,11 +208,12 @@ namespace MobControl.Rendering
                 return;
             }
             // written field by field into the existing struct: no new object per soldier per frame in Luna
-            Vector4[] units = _units[_count / BATCH];
-            int i = _count % BATCH;
+            Vector4[] units = _units[_count / _per];
+            int i = _count % _per;
             units[i].x = x;
             units[i].y = z;
-            units[i].z = (cycle + (int)(flash * 7.99f)) * TWO_PI;
+            // 32 levels: fine enough for the shot's arc (Crowd.shader lifts a fresh soldier by it) to move every frame
+            units[i].z = (cycle + (int)(flash * 31.99f)) * TWO_PI;
             units[i].w = scale;
             _count++;
         }
@@ -217,19 +223,19 @@ namespace MobControl.Rendering
             // Soldiers that left since the last frame get size 0: their triangles collapse to a point.
             for (int i = _count; i < _drawnLastFlush; i++)
             {
-                _units[i / BATCH][i % BATCH].w = 0f;
+                _units[i / _per][i % _per].w = 0f;
             }
             int used = _count > _drawnLastFlush ? _count : _drawnLastFlush;
             _drawnLastFlush = _count;
 
             for (int b = 0; b < _batchMaterials.Length; b++)
             {
-                if (b * BATCH < used)
+                if (b * _per < used)
                 {
                     _batchMaterials[b].SetVectorArray(_unitsId, _units[b]);
                 }
                 // an empty batch is not drawn at all
-                _batchRenderers[b].enabled = b * BATCH < _count;
+                _batchRenderers[b].enabled = b * _per < _count;
             }
         }
     }

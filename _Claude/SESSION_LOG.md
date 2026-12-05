@@ -64,6 +64,14 @@ about 300 lines, move the oldest entries word for word to `SESSION_HISTORY.md` (
 
 ---
 
+## 2026-12-06: the audit's animation list, in order
+
+- Ugo: "Go!" (the audit's list: tower hit, fight stars, shot arc, dust, FPS).
+- Done: Puff.shader: tower hit = white ring on its face + 4 blue cubes thrown and falling + a red burst star, tower
+  shakes; fights = a white 4-point star + droplets of both colours; wheel dust grey-beige. Shot arc: the flash now
+  has 32 levels and lifts a fresh soldier up to 1.1 m (`_ShotLift`, Crowd_Blue), shadow stays down. FPS: CPU is
+  0.05 ms/frame in the editor (not it); champions batch 16 not 128 (`_batchSize`): 7.2k vertices, not 57.6k.
+
 ## 2026-12-06: animation audit from two phone recordings, the champion brute, no last phase
 
 - Ugo: our build vs the game (two iPhone recordings): good, do better on animation, new audit; remove the last phase

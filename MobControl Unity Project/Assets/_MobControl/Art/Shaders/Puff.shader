@@ -47,6 +47,8 @@ Shader "MobControl/Puff"
                 half star : TEXCOORD2;
                 // a cloud from the smoke sheet: its cell (x 0-3, y 0-1), and 1 when this quad is a cloud
                 float3 cloud : TEXCOORD3;
+                // 0 a soft disc (or the star above), 1 a little cube (a hit's debris), 2 a thin ring (a hit's flash)
+                half form : TEXCOORD4;
             };
 
             Varyings Vert(Attributes input)
@@ -79,7 +81,7 @@ Shader "MobControl/Puff"
                 // a shot or a champion's streak: small and white, gone fast
                 size = kind == 3.0 ? size * 0.38 : size;
                 // a soldier popping: a small splash of its colour, droplets flying out and falling
-                size = splash > 0.5 ? lerp(0.55 * (1.0 - t), 0.13 * (1.0 - t * 0.7), isPetal) : size;
+                size = splash > 0.5 ? lerp(0.75 * sin(min(t * 6.0, 3.1416)), 0.13 * (1.0 - t * 0.7), isPetal) : size;
                 fly = splash > 0.5 ? isPetal * (0.15 + 0.75 * eased) : fly;
                 // wheel smoke: three soft clouds from the sheet, growing and drifting up and back, fading
                 float cloudSlot = petal < 3.5 ? 1.0 : 0.0;
@@ -94,6 +96,14 @@ Shader "MobControl/Puff"
                 rise = kind == 5.0 ? 1.5 + 0.3 * eased : rise;
                 rise = splash > 0.5 ? 0.55 + 0.5 * eased - 0.9 * t * t : rise;
                 rise = smoke > 0.5 ? 0.25 + 0.5 * eased : rise;
+                // a blow on the tower, as the game's: a white ring flashes on its face (centre), blue cubes burst out and
+                // fall (petals 1-4), a red burst marks the hit (petal 5)
+                float tower = kind == 1.0 ? 1.0 : 0.0;
+                float cube = tower * (petal > 0.5 && petal < 4.5 ? 1.0 : 0.0);
+                float mark = tower * (petal > 4.5 && petal < 5.5 ? 1.0 : 0.0);
+                size = tower > 0.5 ? (isPetal < 0.5 ? 0.45 + 1.1 * eased : cube > 0.5 ? 0.2 * (1.0 - t * 0.5) : mark > 0.5 ? 0.65 * sin(min(t * 5.0, 3.1416)) : 0.0) : size;
+                fly = tower > 0.5 ? cube * (0.3 + 1.5 * eased) : fly;
+                rise = tower > 0.5 ? (cube > 0.5 ? 1.2 + 1.5 * eased - 2.6 * t * t : 1.7) : rise;
 
                 // camera-facing: the view matrix rows are the camera's right and up in world space
                 float3 right = float3(UNITY_MATRIX_V[0].x, UNITY_MATRIX_V[0].y, UNITY_MATRIX_V[0].z);
@@ -118,7 +128,12 @@ Shader "MobControl/Puff"
                 colour = kind == 4.0 ? (isPetal > 0.5 ? yellow : flame) : colour;
                 colour = kind == 5.0 ? white : colour;
                 half3 team = kind == 6.0 ? half3(1.0, 0.36, 0.42) : half3(0.42, 0.78, 1.0);
-                colour = splash > 0.5 ? lerp(lerp(white, team, 0.55), team, saturate(isPetal + t * 1.5)) : colour;
+                // a fight's pop, as the game's: a white star at the heart, droplets of both colours flying out
+                half3 other = kind == 6.0 ? half3(0.42, 0.78, 1.0) : half3(1.0, 0.36, 0.42);
+                half3 droplet = fmod(petal, 2.0) < 0.5 ? team : other;
+                colour = splash > 0.5 ? (isPetal > 0.5 ? droplet : white) : colour;
+                half3 cubeBlue = lerp(half3(0.12, 0.45, 1.0), half3(0.45, 0.8, 1.0), frac(petal * 0.37 + input.which.x * 0.21));
+                colour = tower > 0.5 ? (isPetal < 0.5 ? white : cube > 0.5 ? cubeBlue : half3(1.0, 0.22, 0.25)) : colour;
                 half alpha = (1.0 - t * t) * (kind == 2.0 ? 1.0 : 0.95);
 
                 Varyings output;
@@ -128,8 +143,10 @@ Shader "MobControl/Puff"
                 // the sparkle's centre and a splash's centre are stars (the splash a fat one)
                 float cellIndex = fmod(input.which.x * 3.0 + petal, 8.0);
                 output.cloud = float3(fmod(cellIndex, 4.0), floor(cellIndex / 4.0), smoke);
-                output.colour = smoke > 0.5 ? half4(1.0, 0.98, 0.94, (1.0 - t * t)) : output.colour;
-                output.star = (kind == 5.0 && isPetal < 0.5) ? 1.0 : (splash > 0.5 && isPetal < 0.5) ? 0.5 : (kind == 4.0 && isPetal > 0.5) ? 1.0 : 0.0;
+                // the game leaves grey-beige dust behind its wheels, not white clouds
+                output.colour = smoke > 0.5 ? half4(0.8, 0.76, 0.72, (1.0 - t * t) * 0.9) : output.colour;
+                output.star = (kind == 5.0 && isPetal < 0.5) ? 1.0 : (splash > 0.5 && isPetal < 0.5) ? 1.0 : (kind == 4.0 && isPetal > 0.5) ? 1.0 : mark > 0.5 ? 1.0 : 0.0;
+                output.form = cube > 0.5 ? 1.0 : (tower > 0.5 && isPetal < 0.5) ? 2.0 : 0.0;
                 return output;
             }
 
@@ -142,6 +159,11 @@ Shader "MobControl/Puff"
                 half2 a = abs(input.corner);
                 half star = saturate((0.09 - a.x * a.y * 4.0 - d * 0.06) * 30.0) * saturate((1.0 - d) * 4.0);
                 half shape = lerp(disc, star, input.star);
+                // a cube seen from above: a rounded square, lit on its top half
+                half square = saturate((0.8 - max(a.x, a.y)) * 8.0);
+                half ring = saturate((0.16 - abs(d - 0.75)) * 12.0);
+                shape = input.form > 1.5 ? ring : input.form > 0.5 ? square : shape;
+                half3 tint = input.form > 0.5 && input.form < 1.5 ? lerp(0.75, 1.15, saturate(input.corner.y * 0.5 + 0.5)) : 1.0;
                 if (input.cloud.z > 0.5)
                 {
                     // the cloud's cell of the sheet: 4 across, 2 down (row 0 is the sheet's top)
@@ -150,7 +172,7 @@ Shader "MobControl/Puff"
                     half4 tex = tex2D(_MainTex, uv);
                     return half4(input.colour.rgb * tex.rgb, input.colour.a * tex.a);
                 }
-                return half4(input.colour.rgb, input.colour.a * shape);
+                return half4(input.colour.rgb * tint, input.colour.a * shape);
             }
             ENDHLSL
         }
