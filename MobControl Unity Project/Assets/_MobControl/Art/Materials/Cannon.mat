@@ -38,7 +38,7 @@ Material:
     serializedVersion: 3
     m_TexEnvs:
     - _BaseMap:
-        m_Texture: {fileID: 2800000, guid: 58a6d1134eb9742788faa713cc504088, type: 3}
+        m_Texture: {fileID: 2800000, guid: 396016f00c6e246678e64e6b2d8f03c4, type: 3}
         m_Scale: {x: 1, y: 1}
         m_Offset: {x: 0, y: 0}
     - _BumpMap:
@@ -78,13 +78,13 @@ Material:
     - _Blend: 0
     - _BlendModePreserveSpecular: 1
     - _BumpScale: 1
-    - _Contact: 0.2
+    - _Contact: 0.25
     - _ContactHeight: 0.5
     - _Cull: 2
     - _Cutoff: 0.5
     - _DstBlend: 0
     - _DstBlendAlpha: 0
-    - _Gloss: 0.45
+    - _Gloss: 0.5
     - _GlossinessSource: 0
     - _QueueOffset: 0
     - _ReceiveShadows: 1

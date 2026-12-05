@@ -111,7 +111,8 @@ namespace MobControl.EditorTools
 
         private static void Ground(Transform root, Shader lit, Shader overlay)
         {
-            Material water = TexturedMaterial("Water", lit, "Water.png", Color.white);
+            // lifted in green and blue: the rosy ambient (GameSceneBuilder) would dull its cyan
+            Material water = TexturedMaterial("Water", lit, "Water.png", new Color(1f, 1.14f, 1.16f));
             water.mainTextureScale = new Vector2(16f, 16f);
             water.SetFloat("_Smoothness", 0.45f);
             GameObject sea = GameObject.CreatePrimitive(PrimitiveType.Plane);
@@ -128,7 +129,9 @@ namespace MobControl.EditorTools
             flowObject.FindProperty("_water").objectReferenceValue = seaRenderer;
             flowObject.ApplyModifiedPropertiesWithoutUndo();
 
-            Material sand = TexturedMaterial("Beach", lit, "Sand.png", Color.white);
+            // measured on the game's frame: its sand renders #fed976; under our warm sun the plain texture came out
+            // #f0ba5f (orange), so the material lifts green and blue to land on the game's yellow
+            Material sand = TexturedMaterial("Beach", lit, "Sand.png", new Color(1.04f, 1.3f, 1.44f));
             sand.SetFloat("_Smoothness", 0.08f);
             GameObject beach = new GameObject("Beach");
             beach.transform.SetParent(root, false);
@@ -179,7 +182,7 @@ namespace MobControl.EditorTools
             // (side, z, metres past the shore line, lean toward the lane, size): the near ones frame the cannon, the far ones the tower
             float[,] spots =
             {
-                { -1f, -3.9f, -2.0f, 0.35f, 1.05f }, { 1f, -4.6f, -1.9f, 0.30f, 1f }, { -1f, 5.5f, -1.2f, 0.3f, 0.9f }, { 1f, 21f, -0.8f, 0.25f, 1.0f },
+                { -1f, -4.6f, -0.2f, 0.35f, 0.8f }, { 1f, -5.2f, -0.2f, 0.30f, 0.8f }, { -1f, 5.5f, 0.1f, 0.3f, 0.72f }, { 1f, 21f, -0.8f, 0.25f, 1.0f },
                 { -1f, 28.7f, 0.3f, 0.2f, 1.1f }, { 1f, 29.5f, 0.2f, 0.2f, 1.05f }, { -1f, 38f, 0.8f, 0.15f, 1.2f }, { 1f, 40f, 0.6f, 0.15f, 1.15f },
                 { 1f, 1.5f, 0.3f, 0.3f, 0.7f }, { -1f, 19f, 0.6f, 0.2f, 0.8f }
             };

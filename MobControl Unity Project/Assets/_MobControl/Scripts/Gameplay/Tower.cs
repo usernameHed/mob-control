@@ -24,7 +24,7 @@ namespace MobControl.Gameplay
         public Vector3 LabelPoint
         {
             // on the tower's front, as the game's plate
-            get { return (_basePosition + new Vector3(0f, 1.5f, -1.5f)); }
+            get { return (_basePosition + new Vector3(0f, 0.75f, -1.45f)); }
         }
 
         public void Init(int hp)

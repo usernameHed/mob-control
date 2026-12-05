@@ -57,12 +57,15 @@ namespace MobControl.EditorTools
                 font = AssetDatabase.LoadAssetAtPath<Font>(ROOT + "/UI/Outfit-VariableFont.ttf");
             }
 
+            System.Diagnostics.Stopwatch clock = System.Diagnostics.Stopwatch.StartNew();
             TextureFactory.BakeAll();
+            Debug.Log("[Time] textures " + clock.Elapsed.TotalSeconds.ToString("F1")); clock.Restart();
 
             Scene_();
             Camera camera = BuildCameraAndLight();
             Cannon cannon = BuildCannon(camera);
             SceneryBuilder.Build(LANE_HALF_WIDTH, TOWER_Z, cannon.transform);
+            Debug.Log("[Time] scenery " + clock.Elapsed.TotalSeconds.ToString("F1")); clock.Restart();
             Tower tower = BuildTower();
             Gate[] gates = BuildGates();
             Obstacle[] obstacles = BuildWalls();
@@ -112,7 +115,9 @@ namespace MobControl.EditorTools
             serializedQuality.FindProperty("_sun").objectReferenceValue = Object.FindFirstObjectByType<Light>();
             serializedQuality.ApplyModifiedPropertiesWithoutUndo();
 
+            Debug.Log("[Time] rest of scene " + clock.Elapsed.TotalSeconds.ToString("F1")); clock.Restart();
             BakeOcclusion(cannon, tower);
+            Debug.Log("[Time] occlusion " + clock.Elapsed.TotalSeconds.ToString("F1")); clock.Restart();
             EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene(), SCENE);
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(SCENE, true) };
             AssetDatabase.SaveAssets();
@@ -203,49 +208,41 @@ namespace MobControl.EditorTools
             sun.color = new Color(1f, 0.95f, 0.86f);
             sun.intensity = 1.15f;
             sun.shadows = LightShadows.Soft;
-            sun.shadowStrength = 0.68f;
+            sun.shadowStrength = 0.85f;
             // shadows fall to the left, a little up the lane, as in the game
             sunObject.transform.rotation = Quaternion.Euler(44f, -62f, 0f);
-            // a bright, slightly cool fill, so the shaded sides stay soft as in the game
+            // a warm rosy fill: the game's shadows on the sand are a rosy brown (#c68b5b, measured), not grey
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
-            RenderSettings.ambientLight = new Color(0.60f, 0.63f, 0.70f);
+            RenderSettings.ambientLight = new Color(0.72f, 0.42f, 0.46f);
             return (camera);
         }
 
         private static Cannon BuildCannon(Camera camera)
         {
-            GameObject model = AssetDatabase.LoadAssetAtPath<GameObject>(ROOT + "/Art/Models/Cannon_Classic.fbx");
-            GameObject cannon = (GameObject)PrefabUtility.InstantiatePrefab(model);
-            cannon.name = "Cannon";
+            // the game's cannon as its footage shows it (GameModels): a fat barrel nearly level, big wheels rolling
+            // along the rail; one palette material, the gold palette swapped in when charged
+            Mesh bodyMesh;
+            Mesh wheelMesh;
+            Texture2D bluePalette;
+            Texture2D goldPalette;
+            GameModels.BuildCannon(out bodyMesh, out wheelMesh, out bluePalette, out goldPalette);
+            GameObject cannon = new GameObject("Cannon");
             cannon.transform.position = Vector3.zero;
-            // the game's cannon fills a third of the lane's width
-            cannon.transform.localScale = Vector3.one * 1.05f;
-            Material cannonMaterial = AssetDatabase.LoadAssetAtPath<Material>(MATERIALS + "Cannon.mat");
-            // the toy look with baked occlusion (its texture and colour keep their names: _BaseMap, _BaseColor)
-            cannonMaterial.shader = Shader.Find("MobControl/Toy");
-            cannonMaterial.SetFloat("_Gloss", 0.45f);
-            cannonMaterial.SetFloat("_Contact", 0.2f);
+            cannon.transform.localScale = Vector3.one * CANNON_SCALE;
+            Material cannonMaterial = Material("Cannon", Shader.Find("MobControl/Toy"), Color.white);
+            cannonMaterial.SetTexture("_BaseMap", bluePalette);
+            cannonMaterial.SetFloat("_Gloss", 0.5f);
+            cannonMaterial.SetFloat("_Contact", 0.25f);
             EditorUtility.SetDirty(cannonMaterial);
             List<Renderer> body = new List<Renderer>();
-            Transform[] wheels = new Transform[0];
-            foreach (Renderer renderer in cannon.GetComponentsInChildren<Renderer>())
+            body.Add(ModelPart(cannon.transform, "Body", bodyMesh, cannonMaterial, Vector3.zero));
+            Transform[] wheels = new Transform[4];
+            for (int w = 0; w < 4; w++)
             {
-                // the kit's flat quad for a shadow picture that is not in the kit: the scenery adds its own
-                if (renderer.name == "ShadowPlane")
-                {
-                    renderer.gameObject.SetActive(false);
-                    continue;
-                }
-                if (renderer.name.Contains("Wheels"))
-                {
-                    // the four wheels are one mesh, turned the way the kit's cannon drives (forward): split them,
-                    // turn each a quarter round its hub so they roll along the rail, and let the cannon spin them
-                    wheels = SplitWheels(cannon.transform, renderer, cannonMaterial, body);
-                    renderer.gameObject.SetActive(false);
-                    continue;
-                }
-                renderer.sharedMaterial = cannonMaterial;
-                body.Add(renderer);
+                Vector3 hub = new Vector3((w & 1) == 0 ? -0.78f : 0.78f, 0.49f, (w & 2) == 0 ? -0.55f : 0.55f);
+                Renderer wheel = ModelPart(cannon.transform, "Wheel " + w, wheelMesh, cannonMaterial, hub);
+                body.Add(wheel);
+                wheels[w] = wheel.transform;
             }
             Cannon component = cannon.AddComponent<Cannon>();
             // the gold glow under the charged cannon: our soft disc, gold, shown by the cannon when charged
@@ -263,7 +260,7 @@ namespace MobControl.EditorTools
 
             SerializedObject serialized = new SerializedObject(component);
             serialized.FindProperty("_camera").objectReferenceValue = camera;
-            serialized.FindProperty("_goldTexture").objectReferenceValue = AssetDatabase.LoadAssetAtPath<Texture2D>(ROOT + "/Art/Textures/Cannon_Gold.png");
+            serialized.FindProperty("_goldTexture").objectReferenceValue = goldPalette;
             serialized.FindProperty("_glow").objectReferenceValue = glowRenderer;
             SerializedProperty wheelList = serialized.FindProperty("_wheels");
             wheelList.arraySize = wheels.Length;
@@ -349,30 +346,35 @@ namespace MobControl.EditorTools
             return (wheels);
         }
 
+        // the new models' sizes on the lane, matched against the game's frame
+        private const float CANNON_SCALE = 0.8f;
+        private const float TOWER_SCALE = 0.95f;
+
+        private static Renderer ModelPart(Transform parent, string name, Mesh mesh, Material material, Vector3 at)
+        {
+            GameObject part = new GameObject(name);
+            part.transform.SetParent(parent, false);
+            part.transform.localPosition = at;
+            part.AddComponent<MeshFilter>().sharedMesh = mesh;
+            MeshRenderer renderer = part.AddComponent<MeshRenderer>();
+            renderer.sharedMaterial = material;
+            return (renderer);
+        }
+
         private static Tower BuildTower()
         {
-            GameObject model = AssetDatabase.LoadAssetAtPath<GameObject>(ROOT + "/Art/Models/Tower_Standard_MESH.fbx");
-            GameObject tower = (GameObject)PrefabUtility.InstantiatePrefab(model);
-            tower.name = "Enemy Tower";
+            // the game's tower as its footage shows it (GameModels): a pale base and drum, a red dome, two barrels
+            Mesh towerMesh;
+            Texture2D towerPalette;
+            GameModels.BuildTower(out towerMesh, out towerPalette);
+            GameObject tower = new GameObject("Enemy Tower");
             tower.transform.position = new Vector3(0f, 0f, TOWER_Z + 0.6f);
-            // the game's tower stands about as tall as the lane is wide over three
-            tower.transform.localScale = Vector3.one * 2.4f;
-            Material towerMaterial = AssetDatabase.LoadAssetAtPath<Material>(MATERIALS + "Tower.mat");
-            towerMaterial.shader = Shader.Find("MobControl/Toy");
-            towerMaterial.SetColor("_BaseColor", Color.white);
-            // the game's colours (TextureFactory.TowerGame): pale pinkish grey, red trims
-            Texture2D gameTower = AssetDatabase.LoadAssetAtPath<Texture2D>(ROOT + "/Art/Textures/Tower_Game.png");
-            if (gameTower != null)
-            {
-                towerMaterial.SetTexture("_BaseMap", gameTower);
-                towerMaterial.SetTexture("_MainTex", gameTower);
-                EditorUtility.SetDirty(towerMaterial);
-            }
-            Renderer[] renderers = tower.GetComponentsInChildren<Renderer>();
-            for (int i = 0; i < renderers.Length; i++)
-            {
-                renderers[i].sharedMaterial = towerMaterial;
-            }
+            tower.transform.localScale = Vector3.one * TOWER_SCALE;
+            Material towerMaterial = Material("Tower", Shader.Find("MobControl/Toy"), Color.white);
+            towerMaterial.SetTexture("_BaseMap", towerPalette);
+            towerMaterial.SetFloat("_Gloss", 0.35f);
+            EditorUtility.SetDirty(towerMaterial);
+            Renderer[] renderers = { ModelPart(tower.transform, "Body", towerMesh, towerMaterial, Vector3.zero) };
             Tower component = tower.AddComponent<Tower>();
             SerializedObject serialized = new SerializedObject(component);
             SerializedProperty list = serialized.FindProperty("_body");
