@@ -112,8 +112,10 @@ Shader "MobControl/Puff"
                 colour = kind == 1.0 ? lerp(white, orange, 0.4 + 0.6 * t) : colour;
                 colour = kind == 2.0 ? rainbow : colour;
                 colour = kind == 3.0 ? blue : colour;
-                half3 yellow = half3(1.0, 0.86, 0.25);
-                colour = kind == 4.0 ? (isPetal > 0.5 ? yellow : half3(1.0, 0.98, 0.85)) : colour;
+                // the game's flash is a flame: a pale yellow heart turning orange as it swells, an orange-yellow star
+                half3 yellow = half3(1.0, 0.8, 0.18);
+                half3 flame = lerp(half3(1.0, 0.95, 0.6), half3(1.0, 0.58, 0.12), glowPhase);
+                colour = kind == 4.0 ? (isPetal > 0.5 ? yellow : flame) : colour;
                 colour = kind == 5.0 ? white : colour;
                 half3 team = kind == 6.0 ? half3(1.0, 0.36, 0.42) : half3(0.42, 0.78, 1.0);
                 colour = splash > 0.5 ? lerp(lerp(white, team, 0.55), team, saturate(isPetal + t * 1.5)) : colour;

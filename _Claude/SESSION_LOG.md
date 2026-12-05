@@ -58,7 +58,9 @@ about 300 lines, move the oldest entries word for word to `SESSION_HISTORY.md` (
 - **Night pass on the look (2026-12-05, f8c2e71..7faddda)**: the game's cannon and tower modelled from its footage
   (`GameModels` + `PartsMesh`, palette textures, gold palette on charge); sand, shadows and walls measured to the
   game's colours; orange lane edges; soldiers with a smaller cat head; tutorial hand sweeps with a lime swish.
-  Loops are fast now: build 26 s, recording 7 s, whole audit (4 runs, 21 pairs) 77 s. `Docs/Images/playable_look_v7.png`.
+  Then (e7a8bf0..): tan cliffs in the top corners (`SceneryMeshes.Cliff`), stone beams (world-space `Stone.png`), pipe
+  and pad colours measured, flame-coloured muzzle flash. Loops are fast now: build 26 s, recording 7 s, whole audit
+  (4 runs, 21 pairs) 77 s. `Docs/Images/playable_look_v7.png`. Ugo's iPhone on the old build: 60 FPS, worst 20 ms, 70 soldiers.
 
 ---
 
@@ -69,7 +71,9 @@ about 300 lines, move the oldest entries word for word to `SESSION_HISTORY.md` (
   session ends killed builds. Done: cannon, tower, walls, sand edges, soldier head, hand swish; audit + page republished.
 - Bug found: `Mathf.SmoothStep(a, b, t)` eases between a and b, it is not the shader smoothstep: every soft fade
   (shades, blob shadows, beach shade) never reached 0. `TextureFactory.Smooth` now. Harness: BUILD=0 must skip Art/Models.
-- Open: Build Develop + phone FPS (Ugo), purple rocks/coral and green banks by the road, intro zoom on the cannon.
+- Ugo's iPhone (old build): 60 FPS, worst 20 ms at 70 soldiers, "I think it's good". Then: cliffs, stone beams, pipe, pads, flash.
+- Open: a new Build Develop (Ugo) to see tonight's look and FPS at 300+ soldiers; the game's intro is a Dr. Normie
+  dialogue on another level (no zoom to copy); soldier faces; the tower's gold-cube burst on its fall.
 
 ## 2026-12-05: soldier colours measured on the game
 

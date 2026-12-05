@@ -253,8 +253,8 @@ namespace MobControl.EditorTools
             int h = 96;
             Color navy = new Color(0.07f, 0.16f, 0.44f, 1f);
             Color edge = new Color(0.80f, 0.95f, 1f, 1f);
-            Color back = new Color(0.28f, 0.62f, 1f, 1f);
-            Color front = new Color(0.60f, 0.88f, 1f, 1f);
+            Color back = new Color(0.10f, 0.58f, 1f, 1f);   // the game's panel measures #3cafff mid, #6bc3f0 lit
+            Color front = new Color(0.30f, 0.78f, 1f, 1f);
             Color[] pixels = new Color[w * h];
             for (int y = 0; y < h; y++)
             {
