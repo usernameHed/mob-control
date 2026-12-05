@@ -69,7 +69,8 @@ about 300 lines, move the oldest entries word for word to `SESSION_HISTORY.md` (
 - Ugo: in the game blue meeting red makes a jam, a slow-down that feels nice; the tutorial hand is very bad.
 - Done: `CrowdSim.Fight` is a grapple: the two stop (VZ x0.2), push off, the weaker dies after 0.22 s of contact
   (`GRAPPLE_TIME`), a champion wears several down at once: a front holds and the crowd piles up behind. Hand: pivot at
-  the fingertip, pressed on the rail at the cannon, 1.17x bigger, swing 270 px, lean 22 degrees. Built + published.
+  the fingertip, pressed on the rail at the cannon, 1.17x bigger, swing 270 px, lean 22 degrees; then (Ugo: yes) it
+  lifts 46 px at each end of the swing and squashes (16% shorter) as it presses over the cannon. Built + published.
 
 ## 2026-12-05: the kit's cannon, polished
 

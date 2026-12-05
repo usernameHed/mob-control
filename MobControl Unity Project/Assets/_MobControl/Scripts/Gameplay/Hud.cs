@@ -236,13 +236,17 @@ namespace MobControl.Gameplay
             float t = _tutorialClock;
             // beside the cannon, lower right, as in the game: the cannon itself stays in sight
             // the game's: the finger slides the whole rail, left and right, pressing at each end
-            float slide = Mathf.Sin(t * 1.4f) * 270f;
-            float press = Mathf.Clamp01(Mathf.Abs(Mathf.Sin(t * 1.4f)) * 1.4f - 0.4f);
+            float phase = Mathf.Sin(t * 1.4f);
+            float slide = phase * 270f;
+            // it presses hardest over the cannon (the middle of the swing) and lifts off a little at each end, as the
+            // game's finger does when it turns back
+            float press = Mathf.Clamp01(1.3f - Mathf.Abs(phase) * 1.6f);
+            float lift = Mathf.Clamp01(Mathf.Abs(phase) * 1.6f - 0.9f) * 46f;
             // the hand's pivot is its fingertip (GameSceneBuilder): it presses on the cannon's rail and turns round the tip
-            Vector2 hand = new Vector2(slide + 20f, cannon.y + 10f);
+            Vector2 hand = new Vector2(slide + 20f, cannon.y + 10f + lift);
             _hand.anchoredPosition = hand;
-            float handScale = 1f - 0.12f * press;
-            _hand.localScale = new Vector3(handScale, handScale, 1f);
+            // the press squashes it: shorter and a touch wider
+            _hand.localScale = new Vector3(1f + 0.06f * press, 1f - 0.16f * press, 1f);
             // it leans into its motion, as the game's hand swinging along the rail
             float velocity = Mathf.Cos(t * 1.4f) * 1.4f * 270f;
             _hand.localRotation = Quaternion.Euler(0f, 0f, Mathf.Clamp(-velocity / 378f, -1f, 1f) * 22f);
