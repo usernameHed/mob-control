@@ -27,7 +27,7 @@ namespace MobControl.Gameplay
         [LunaPlaygroundField("Seconds between waves", 6, "Gameplay")]
         [SerializeField] private float _waveInterval = 4.6f;
         [LunaPlaygroundField("Red soldiers already running at start", 7, "Gameplay")]
-        [SerializeField] private int _introRed = 24;
+        [SerializeField] private int _introRed = 10;
         [LunaPlaygroundField("Red giant at (s), 0 = none", 8, "Gameplay")]
         [SerializeField] private float _redGiantAt = 14f;
         [LunaPlaygroundField("Giant hit points", 9, "Gameplay")]
@@ -212,7 +212,8 @@ namespace MobControl.Gameplay
 
             // the hook: enemies already on their way, so holding the screen is urgent from the first second
             // the game's opening: a column marching down the left corridor, into the x3 and x2
-            Column(-1.25f, 10.5f, _introRed, 4);
+            // a small group setting off from the tower, not a crowd already halfway down (Ugo: too many, too close)
+            Column(-1.25f, TOWER_Z - 2f, _introRed, 4);
             LunaBridge.TutorialStarted();
         }
 
