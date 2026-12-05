@@ -243,6 +243,9 @@ namespace MobControl.Gameplay
             _hand.anchoredPosition = hand;
             float handScale = 1f - 0.12f * press;
             _hand.localScale = new Vector3(handScale, handScale, 1f);
+            // it leans into its motion, as the game's hand swinging along the rail
+            float velocity = Mathf.Cos(t * 1.4f) * 1.4f * 360f;
+            _hand.localRotation = Quaternion.Euler(0f, 0f, Mathf.Clamp(-velocity / 504f, -1f, 1f) * 16f);
             // the ring is where the fingertip presses (the game's hand sprite: the finger's tip is top left)
             _ring.anchoredPosition = hand + FINGERTIP;
             float ringScale = 0.6f + 0.9f * press;

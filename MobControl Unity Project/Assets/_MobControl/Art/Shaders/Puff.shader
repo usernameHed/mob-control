@@ -56,7 +56,7 @@ Shader "MobControl/Puff"
                 // a muzzle flash lives a fifth as long as the others
                 float splash = (puff.w == 0.0 || puff.w == 6.0) ? 1.0 : 0.0;
                 float smoke = puff.w == 7.0 ? 1.0 : 0.0;
-                float life = smoke > 0.5 ? _Life * 1.8 : splash > 0.5 ? _Life * 0.6 : puff.w == 4.0 ? _Life * 0.8 : puff.w == 3.0 ? _Life * 0.6 : puff.w == 5.0 ? _Life * 0.7 : _Life;
+                float life = smoke > 0.5 ? _Life * 2.4 : splash > 0.5 ? _Life * 0.6 : puff.w == 4.0 ? _Life * 0.8 : puff.w == 3.0 ? _Life * 0.6 : puff.w == 5.0 ? _Life * 0.7 : _Life;
                 float t = saturate(age / life);
                 // not started, over, or an empty slot: no quad at all
                 float alive = (age >= 0.0 && age <= life && puff.w >= 0.0) ? 1.0 : 0.0;
@@ -83,7 +83,7 @@ Shader "MobControl/Puff"
                 fly = splash > 0.5 ? isPetal * (0.15 + 0.75 * eased) : fly;
                 // wheel smoke: three soft clouds from the sheet, growing and drifting up and back, fading
                 float cloudSlot = petal < 3.5 ? 1.0 : 0.0;
-                size = smoke > 0.5 ? cloudSlot * (0.5 + 0.55 * eased) : size;
+                size = smoke > 0.5 ? cloudSlot * (0.65 + 0.75 * eased) : size;
                 fly = smoke > 0.5 ? (0.25 + 0.45 * eased) * isPetal : fly;
                 // the pad's sparkle: one star that pops big then shrinks, a few tiny ones around
                 size = kind == 5.0 ? lerp(1.0 * sin(min(t * 4.0, 3.1416)) * (1.0 - t * 0.4), 0.14 * (1.0 - t), isPetal) : size;
@@ -128,7 +128,7 @@ Shader "MobControl/Puff"
                 // the sparkle's centre and a splash's centre are stars (the splash a fat one)
                 float cellIndex = fmod(input.which.x * 3.0 + petal, 8.0);
                 output.cloud = float3(fmod(cellIndex, 4.0), floor(cellIndex / 4.0), smoke);
-                output.colour = smoke > 0.5 ? half4(1.0, 1.0, 1.0, (1.0 - t) * 0.85) : output.colour;
+                output.colour = smoke > 0.5 ? half4(1.0, 0.98, 0.94, (1.0 - t * t)) : output.colour;
                 output.star = (kind == 5.0 && isPetal < 0.5) ? 1.0 : (splash > 0.5 && isPetal < 0.5) ? 0.5 : (kind == 4.0 && isPetal > 0.5) ? 1.0 : 0.0;
                 return output;
             }

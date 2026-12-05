@@ -64,6 +64,14 @@ about 300 lines, move the oldest entries word for word to `SESSION_HISTORY.md` (
 
 ---
 
+## 2026-12-05: hand whole and tilting, iOS loupe, wheel clouds
+
+- Ugo: the hand is cut on the left and does not tilt like the game's; a long hold shows iOS's zoom loupe; the cannon's clouds too faint.
+- Done: hand re-cut with its navy outline drawn evenly round the glove (the matte lost one side), it leans up to 16
+  degrees into its swing; the published game page gets `user-select: none`, `-webkit-touch-callout: none`,
+  `touch-action: none` (publish-review.sh injects them: Luna's page has none, iOS shows its text loupe on a long press);
+  clouds 30% bigger, denser, longer, from a slower roll. Built + published.
+
 ## 2026-12-05: the game's own gate picture, pipe, cannon, champion, tower
 
 - Ugo: pipe in the ground, soldiers stuck at its mouth; fewer reds further away; barriers still not the same, build them

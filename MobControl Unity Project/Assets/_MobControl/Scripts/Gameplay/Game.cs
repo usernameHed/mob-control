@@ -378,9 +378,9 @@ namespace MobControl.Gameplay
             }
             _cannon.Charged = _charged;
             // fast along the rail: clouds from the wheels, behind its way
-            if (Mathf.Abs(_cannon.Speed) > 2.5f && _time >= _smokeAt)
+            if (Mathf.Abs(_cannon.Speed) > 1.6f && _time >= _smokeAt)
             {
-                _smokeAt = _time + 0.16f;
+                _smokeAt = _time + 0.11f;
                 float back = _cannon.Speed > 0f ? -0.75f : 0.75f;
                 _puffs.Burst(_cannon.X + back, -0.5f + (Random.value - 0.5f) * 0.6f, PuffRenderer.SMOKE, _time);
             }
