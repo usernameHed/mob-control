@@ -93,7 +93,7 @@ from a Playground field through `Bridge.Script.Write` (default 1.5).
 
 Opening Build Settings selects `MainBuildSetup`; with the PLAYABLE setup its Launch in Prod row is: **Settings**,
 **Size**, **Creatives** (website), **Build** (applies the setup: version, icon, scenes; then opens Playworks on Build &
-upload, click Build Develop there: Luna's code is obfuscated, its build cannot be started from ours), **Play in
+upload, click Build Develop there; Claude builds without the window with `tools/luna-build.sh`, below), **Play in
 Chrome** and **Phone**: the playable's own server on port 8100 (Luna's port + 100), started by itself once a build
 exists: no cache, and its page reloads on a new Build Develop when it comes back to the screen (iOS home-screen
 shortcut: http://<Mac IP>:8100/).
@@ -175,14 +175,34 @@ public static void OpenStore()
 - Error codes (LPxxxx): https://docs.lunalabs.io/docs/playable/code/error-codes/LP1028
 - Release notes: https://docs.lunalabs.io/docs/playable/release-notes
 
+## Building without the window (2026-12-05)
+
+What the Build Develop button does, found by reading the plugin's IL and its Node pipeline (`Luna/pipeline/Jakefile.js`,
+obfuscated: `tools/luna-decode.sh "<text>"` decodes its strings):
+
+1. It writes `Assets/.export-assets`: a JSON `ExportInstruction` (targetPlatform `develop`, targetPath
+   `LunaTemp/stage1`, scenes, excludes, includes, exportables, shadows and batching flags, `locked: false`).
+2. The C# side (`LunaCLI.Export`, static, global namespace, `EditorScripts.dll`) reads it, sets `locked: true`,
+   exports the scenes to `LunaTemp/stage1` (stage 1, ~1 min with the editor start) and deletes the file. A file left
+   with `locked: true` makes the next export idle forever: that was the 2026-12-04 trap.
+3. The Node pipeline `Luna/jake <task>` (its own node in `Luna/tools/node`) does stage 2 (assets), 3 (C# to JS,
+   `report@code:build` ~25 s) and 4 (`LunaTemp/stage4/develop`). `jake -T` lists the tasks; `project:build` runs all of
+   them, and with `$UNITY` set to a Unity command line it launches stage 1 itself and waits for the file to go.
+
+So: `UNITY="<Unity> -batchmode -projectPath <project> -executeMethod LunaCLI.Export -logFile <log>"
+TARGET_PLATFORM=develop PROJECT_PATH=<project> Luna/jake project:build`. `tools/luna-build.sh` does it on the APFS
+clone (the editor keeps the real project open), copies `stage4/develop` back and publishes the review page: about
+3 minutes. The Claude skill `luna-build` (`.claude/skills/`) says when to use it. Auth comes from the stored
+Playworks login ("Authorized using stored user info"); `LunaTemp/PROJECTID` is copied to the clone so diagnostics
+land on the same project.
+
 ## Traps met on 2026-12-04
 
 - **A scene copied into the project while the editor has it open** is reloaded the instant it is imported, before
   the new materials / assets of the same copy are imported: the loaded scene keeps "missing" references and the
   Luna build exports them as null (black screen, console: `Material not found in registry`, null `_soldier`).
   Copy the assets first and the scene ten seconds later. `touch` does not help (same content hash, no reimport).
-- **`LunaCLI.Export`** (static, global namespace, in `EditorScripts.dll`) exists for `-executeMethod`, but in batch
-  mode it created an empty `LunaTemp/` and idled (tried on the clone, killed after 2 min). Build Develop stays a
-  click in the Playworks window.
+- **`LunaCLI.Export`** alone idles: it needs the instruction file `Assets/.export-assets` first (see "Building without
+  the window"). Solved 2026-12-05.
 - The playable's dev server page (port 8100) may throw `Cannot read properties of undefined (reading
   'StartupScene')` once or twice while the engine scripts are still loading; it recovers by itself.

@@ -68,8 +68,9 @@ about 300 lines, move the oldest entries word for word to `SESSION_HISTORY.md` (
 
 - Ugo built (published to the Play link); asked again if I can build myself; too many reds at the start, already mid-screen.
 - Done: opening group 10 reds (was 24) setting off just below the tower (z 16, was 10.5): they reach the pads at ~4 s.
-- Build: `LunaCLI.Export` starts nothing in batch nor in a windowed Unity on the clone (no stage dir, no log line); the
-  window's methods are obfuscated. Left: clicking "Build Develop" in Ugo's editor by screen control, if he agrees.
+- Ugo allowed screen control; not needed in the end: **I can build**. `LunaCLI.Export` only idled because it needs
+  `Assets/.export-assets` (the window's instruction file); the rest is Luna's Node pipeline (`Luna/jake project:build`,
+  `$UNITY` runs stage 1). `tools/luna-build.sh` + skill `luna-build`: build on the clone, copy back, publish. LUNA.md.
 
 ## 2026-12-05: Ugo's phone list (50 FPS on the playable)
 
