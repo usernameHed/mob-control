@@ -64,6 +64,14 @@ about 300 lines, move the oldest entries word for word to `SESSION_HISTORY.md` (
 
 ---
 
+## 2026-12-05: pads in 3D, x10 after the pipe, slower pipe, gold champion
+
+- Ugo: the pads' 3D is not the game's; blues out of the pipe miss the x10; the pipe should take longer; the big
+  soldier should be yellow and go through the x2/x3.
+- Done: pads = navy bevelled tray with a thick lip + the glowing panel sunk in + tall posts with pale caps; x10 pad
+  2.2 half-wide at x 3.3 (spans the corridor); pipe speed 1.3x walking (was 2x); giants multiply on gates; the blue
+  crowd's giants drawn in `_championColor` (Playground, gold) by size in the shader, red giants stay red. Built + published.
+
 ## 2026-12-05: Ugo's build, opening reds, building myself
 
 - Ugo built (published to the Play link); asked again if I can build myself; too many reds at the start, already mid-screen.

@@ -535,7 +535,8 @@ namespace MobControl.EditorTools
             Gate[] gates = new Gate[3];
             gates[0] = Pad("Gate x3", new Vector3(-1.25f, 0f, 4.6f), 3, 1.8f, top, rim);
             gates[1] = Pad("Gate x2", new Vector3(-1.25f, 0f, 6.9f), 2, 1.8f, top, rim);
-            gates[2] = Pad("Gate x10", new Vector3(3.5f, 0f, 15.8f), 10, 1.5f, top, rim);
+            // wide enough that nobody out of the pipe can miss it on the way to the tower
+            gates[2] = Pad("Gate x10", new Vector3(3.3f, 0f, 15.8f), 10, 2.2f, top, rim);
             return (gates);
         }
 
@@ -545,12 +546,20 @@ namespace MobControl.EditorTools
             root.transform.position = at;
             float width = halfWidth * 2f;
             float depth = 1.35f;
-            // the pad is a picture (navy frame, glowing panel) on a flat quad, with a soft shade under it and two
-            // navy posts at its back corners: crisp from any distance, three draw calls
+            // the game's pad is a thing, not a sticker: a navy tray with a thick front lip, the glowing panel sunk in
+            // its top, and two tall navy posts on its back corners; a soft shade under it
             SceneryBuilder.Decal(root.transform, "Pad shade", "SoftRect.png", new Color(0.62f, 0.34f, 0.12f, 0.45f), at + new Vector3(-0.16f, 0f, 0.05f), width + 0.9f, depth + 0.9f, 0f);
+            GameObject tray = new GameObject("Tray");
+            tray.transform.SetParent(root.transform, false);
+            tray.transform.position = at + new Vector3(0f, 0.09f, 0.02f);
+            tray.transform.localScale = new Vector3(width + 0.34f, 0.18f, depth + 0.14f);
+            tray.AddComponent<MeshFilter>().sharedMesh = SceneryMeshes.Save(SceneryMeshes.BevelBox(0.02f, 0.25f, 0.05f));
+            MeshRenderer trayRenderer = tray.AddComponent<MeshRenderer>();
+            trayRenderer.sharedMaterial = s_padBase;
+            trayRenderer.shadowCastingMode = ShadowCastingMode.Off;
             GameObject face = new GameObject("Top");
             face.transform.SetParent(root.transform, false);
-            face.transform.position = at + new Vector3(0f, 0.03f, 0f);
+            face.transform.position = at + new Vector3(0f, 0.185f, 0.02f);
             face.transform.localScale = new Vector3(width + 0.2f, 1f, depth);
             face.AddComponent<MeshFilter>().sharedMesh = SceneryBuilder.GroundQuad();
             MeshRenderer faceRenderer = face.AddComponent<MeshRenderer>();
@@ -566,9 +575,13 @@ namespace MobControl.EditorTools
             faceRenderer.receiveShadows = false;
             for (int side = -1; side <= 1; side += 2)
             {
-                GameObject post = Flat("Post", PrimitiveType.Cube, s_padBase, at + new Vector3(side * (halfWidth + 0.06f), 0.3f, 0.5f), new Vector3(0.18f, 0.6f, 0.36f));
-                post.transform.rotation = Quaternion.Euler(0f, 0f, side * -6f);
+                GameObject post = Flat("Post", PrimitiveType.Cube, s_padBase, at + new Vector3(side * (halfWidth + 0.08f), 0.4f, 0.52f), new Vector3(0.24f, 0.8f, 0.42f));
+                post.transform.rotation = Quaternion.Euler(0f, 0f, side * -5f);
                 post.transform.SetParent(root.transform, true);
+                // a pale cap on each post, as the game's
+                GameObject cap = Flat("Cap", PrimitiveType.Cube, rim, at + new Vector3(side * (halfWidth + 0.08f), 0.81f, 0.52f), new Vector3(0.27f, 0.05f, 0.45f));
+                cap.transform.rotation = Quaternion.Euler(0f, 0f, side * -5f);
+                cap.transform.SetParent(root.transform, true);
             }
             Gate gate = root.AddComponent<Gate>();
             gate.Multiply = multiply;

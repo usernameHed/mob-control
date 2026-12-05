@@ -63,6 +63,8 @@ namespace MobControl.Gameplay
         [SerializeField] private Color _blueColor = new Color(0.03f, 0.55f, 1f);
         [LunaPlaygroundField("Red team colour", 2, "Look")]
         [SerializeField] private Color _redColor = new Color(0.99f, 0.26f, 0.32f);
+        [LunaPlaygroundField("Champion colour", 12, "Look")]
+        [SerializeField] private Color _championColor = new Color(1f, 0.78f, 0.15f);
         [LunaPlaygroundField("End card title (win)", 3, "Look")]
         [SerializeField] private string _winTitle = "VICTORY!";
         [LunaPlaygroundField("End card title (fail)", 4, "Look")]
@@ -195,7 +197,9 @@ namespace MobControl.Gameplay
             _sim.TunnelExit = OnTunnelExit;
 
             _blue.SetColor(_blueColor);
+            _blue.SetGiantColor(_championColor);
             _red.SetColor(_redColor);
+            _red.SetGiantColor(_redColor);
             _cannon.LaneHalfWidth = LANE_HALF_WIDTH - 0.8f;
             _tower.Init(_towerHp);
             _hud.Init(_towerHp, _showFps);

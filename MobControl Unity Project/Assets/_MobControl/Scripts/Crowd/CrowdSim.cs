@@ -296,7 +296,8 @@ namespace MobControl.Crowd
                 return (false);
             }
             float length = _tunnelZOut - _tunnelZIn;
-            float speed = (up ? BlueSpeed : RedSpeed) * 2f;
+            // a little faster than on foot, not a teleport: the game's soldiers take their time in the pipe
+            float speed = (up ? BlueSpeed : RedSpeed) * 1.3f;
             s.VZ[i] = up ? speed : -speed;
             s.Z[i] = mouth;
             s.X[i] = (_tunnelMinX + _tunnelMaxX) * 0.5f;
@@ -503,7 +504,7 @@ namespace MobControl.Crowd
                 }
                 for (int i = 0; i < count; i++)
                 {
-                    if (s.Team[i] != CrowdState.BLUE || (s.GateMask[i] & gate.Bit) != 0 || s.Tunnel[i] > 0f || s.Kind[i] == CrowdState.GIANT)
+                    if (s.Team[i] != CrowdState.BLUE || (s.GateMask[i] & gate.Bit) != 0 || s.Tunnel[i] > 0f)
                     {
                         continue;
                     }

@@ -88,6 +88,20 @@ namespace MobControl.Rendering
             }
         }
 
+        /// <summary>The colour of this crowd's giants (the shader tells them by their size): the game's champion is gold.</summary>
+        public void SetGiantColor(Color color)
+        {
+            Initialise();
+            Color shade = Shade(color);
+            Color light = Light(color);
+            for (int b = 0; b < _batchMaterials.Length; b++)
+            {
+                _batchMaterials[b].SetColor("_GiantColor", color);
+                _batchMaterials[b].SetColor("_GiantShadeColor", shade);
+                _batchMaterials[b].SetColor("_GiantLightColor", light);
+            }
+        }
+
         /// <summary>The shaded side, as the game paints it: deeper, fully saturated, the hue a touch toward purple
         /// (measured on its footage: blue #137eec shades to #0d389f, red #e8404f to #a5262e).</summary>
         private static Color Shade(Color color)

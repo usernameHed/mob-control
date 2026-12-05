@@ -11,6 +11,9 @@ Shader "MobControl/Crowd"
         // the game's toy ramp: a deep saturated shade, the team colour, a bright cool highlight (CrowdGpuRenderer.SetColor)
         _ShadeColor ("Shaded side", Color) = (0.05, 0.22, 0.62, 1)
         _LightColor ("Lit top", Color) = (0.2, 0.85, 1, 1)
+        _GiantColor ("Giant colour", Color) = (1, 0.78, 0.15, 1)
+        _GiantShadeColor ("Giant shaded side", Color) = (0.8, 0.45, 0.05, 1)
+        _GiantLightColor ("Giant lit top", Color) = (1, 0.95, 0.5, 1)
         _ShadowColor ("Shadow on the sand", Color) = (0.72, 0.58, 0.34, 1)
         _Ambient ("Ambient", Color) = (0.45, 0.5, 0.62, 1)
         _Facing ("Facing (1 up the lane, -1 toward the camera)", Float) = 1
@@ -37,6 +40,9 @@ Shader "MobControl/Crowd"
             half4 _BaseColor;
             half4 _ShadeColor;
             half4 _LightColor;
+            half4 _GiantColor;
+            half4 _GiantShadeColor;
+            half4 _GiantLightColor;
             half4 _ShadowColor;
             half4 _Ambient;
             float _Facing;
@@ -63,6 +69,8 @@ Shader "MobControl/Crowd"
                 // baked occlusion, and the height in the soldier (feet 0, head 1) for a contact shade
                 half ao : TEXCOORD3;
                 half height : TEXCOORD4;
+                // 1 on a giant: the champion's colours instead of the team's
+                half giant : TEXCOORD5;
             };
 
             Varyings Vert(Attributes input)
@@ -93,6 +101,8 @@ Shader "MobControl/Crowd"
                 output.ao = input.colour.r;
                 output.height = saturate(input.position.y / 1.15);
                 output.flash = floor(unit.z / 6.2831853) / 7.0;
+                // a giant is drawn at least twice a soldier's size (Game: size 3): the champion's own colours
+                output.giant = step(1.8, unit.w);
                 return output;
             }
 
@@ -107,21 +117,24 @@ Shader "MobControl/Crowd"
                 // where the surface faces the sky
                 half light = saturate(dot(n, sun.direction));
                 half up = saturate(n.y);
-                half3 lit = lerp(_ShadeColor.rgb, _BaseColor.rgb, smoothstep(0.05, 0.6, light + up * 0.4));
-                lit = lerp(lit, _LightColor.rgb, smoothstep(0.4, 0.9, max(up, light * 0.8)));
+                half3 baseColour = lerp(_BaseColor.rgb, _GiantColor.rgb, input.giant);
+                half3 shadeColour = lerp(_ShadeColor.rgb, _GiantShadeColor.rgb, input.giant);
+                half3 lightColour = lerp(_LightColor.rgb, _GiantLightColor.rgb, input.giant);
+                half3 lit = lerp(shadeColour, baseColour, smoothstep(0.05, 0.6, light + up * 0.4));
+                lit = lerp(lit, lightColour, smoothstep(0.4, 0.9, max(up, light * 0.8)));
                 // baked: occlusion (arms against the body, under the head) and a darker bottom near the sand, pulling
                 // toward the shade colour rather than black
                 half ao = lerp(0.55, 1.0, saturate(input.ao)) * lerp(0.75, 1.0, saturate(input.height * 1.8));
-                lit = lerp(_ShadeColor.rgb * 0.8, lit, ao);
+                lit = lerp(shadeColour * 0.8, lit, ao);
                 // the shine: a tight white spot toward the sun, and a thin bright rim on the top edges
                 half3 halfway = normalize(sun.direction + toCamera);
                 half spot = pow(saturate(dot(n, halfway)), 64.0) * 0.35;
                 half rim = pow(1.0 - saturate(dot(n, toCamera)), 3.0) * saturate(n.y + 0.3) * 0.5;
-                lit += spot * half3(1.0, 1.0, 1.0) + rim * _LightColor.rgb;
+                lit += spot * half3(1.0, 1.0, 1.0) + rim * lightColour;
                 // a thin darker edge at the very outline, where the surface turns away from the camera
                 half edge = 1.0 - saturate(dot(n, toCamera));
                 edge = edge * edge * edge * edge * edge * edge;
-                lit = lerp(lit, _ShadeColor.rgb * 0.7, edge * 0.6);
+                lit = lerp(lit, shadeColour * 0.7, edge * 0.6);
                 // just shot: gold, then white, then its own colour (the game's pop out of the cannon)
                 half3 gold = half3(1.0, 0.8, 0.25) * (0.75 + 0.35 * light);
                 half early = saturate((input.flash - 0.6) * 4.0);
