@@ -1,5 +1,5 @@
 // Record a clip: the button by the drawing's, a small menu above it to choose what to film (the whole screen, Unity's window,
-// or an area dragged on the screen), the seconds counted while it films, the clip joining the question as a dropped video.
+// an area dragged on the screen, or an editor window clicked), the seconds counted while it films, the clip joining the question as a dropped video.
 using System;
 using UnityEditor;
 using UnityEngine;
@@ -51,7 +51,7 @@ namespace UnityEssentials.Claude
             ShowRecording();
         }
 
-        /// <summary>Three actions, in the project list's look, above the record button, each a red dot and "Record ...": a
+        /// <summary>Four actions, in the project list's look, above the record button, each a red dot and "Record ...": a
         /// click on one starts it; Enter or Space starts the last one used (a little brighter, "last used"), Escape or a
         /// click beside it closes it</summary>
         private void OpenRecordMenu()
@@ -74,6 +74,7 @@ namespace UnityEssentials.Claude
             box.Add(RecordRow(RecordArea.FullScreen, "Record full screen", "Starts recording the whole screen Unity is on", last, pick));
             box.Add(RecordRow(RecordArea.UnityWindow, "Record Unity window", "Starts recording Unity's main window only", last, pick));
             box.Add(RecordRow(RecordArea.Selection, "Record a selection…", "Drag the area to record on the screen, recording starts as you let go (Esc to cancel)", last, pick));
+            box.Add(RecordRow(RecordArea.EditorPane, "Record an editor window…", "Then click a window (Scene, Game, Inspector, Console…): recording starts on it (Esc to cancel)", last, pick));
             backdrop.Add(box);
             backdrop.RegisterCallback<ClickEvent>(e =>
             {
@@ -203,7 +204,8 @@ namespace UnityEssentials.Claude
             if (ScreenRecorder.Choosing)
             {
                 _recordButton.text = "● Select";
-                _recordButton.tooltip = "Drag the area to record on the screen (Esc, or this button, to cancel)";
+                _recordButton.tooltip = ScreenRecorder.LastArea == RecordArea.EditorPane ? "Click the editor window to record (Esc, or this button, to cancel)"
+                    : "Drag the area to record on the screen (Esc, or this button, to cancel)";
             }
             else
             {
@@ -223,7 +225,8 @@ namespace UnityEssentials.Claude
 
     /// <summary>
     /// The small red picture of each record choice: a screen on its stand (full screen), Unity's logo (the Unity
-    /// window, Unity's own editor icon, a window outline if it is missing), a dashed frame with a crosshair (selection)
+    /// window, Unity's own editor icon, a window outline if it is missing), a dashed frame with a crosshair (selection), a
+    /// window with one pane filled (an editor window)
     /// </summary>
     internal class RecordAreaIcon : VisualElement
     {
@@ -278,6 +281,21 @@ namespace UnityEssentials.Claude
                 }
                 Line(p, w * 0.5f, h * 0.38f, w * 0.5f, h * 0.62f);
                 Line(p, w * 0.38f, h * 0.5f, w * 0.62f, h * 0.5f);
+            }
+            else if (_area == RecordArea.EditorPane)
+            {
+                // a window, its title bar, and one pane of it highlighted (filled)
+                Rect(p, w * 0.06f, h * 0.14f, w * 0.94f, h * 0.86f);
+                Line(p, w * 0.06f, h * 0.32f, w * 0.94f, h * 0.32f);
+                p.fillColor = Red;
+                p.BeginPath();
+                p.MoveTo(new Vector2(w * 0.52f, h * 0.42f));
+                p.LineTo(new Vector2(w * 0.84f, h * 0.42f));
+                p.LineTo(new Vector2(w * 0.84f, h * 0.76f));
+                p.LineTo(new Vector2(w * 0.52f, h * 0.76f));
+                p.ClosePath();
+                p.Fill();
+                Line(p, w * 0.44f, h * 0.32f, w * 0.44f, h * 0.86f);
             }
             else
             {

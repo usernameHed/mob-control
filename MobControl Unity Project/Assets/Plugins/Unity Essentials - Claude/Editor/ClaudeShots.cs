@@ -316,6 +316,10 @@ namespace UnityEssentials.Claude
             {
                 window.UsageForShot(); // the plan, the model, the effort, the context
             }
+            if (parts.Length > 1 && parts[1] == "panes")
+            {
+                EditorPanes.Begin(ClaudePaths.In("panes.txt"), () => false); // the editor windows "Record an editor window" offers, once
+            }
             if (parts.Length > 1 && parts[1] == "recordmenu")
             {
                 window.RecordMenuForShot(); // the record button's menu: full screen, Unity window, selection

@@ -8,19 +8,20 @@ using UnityEngine;
 
 namespace UnityEssentials.Claude
 {
-    /// <summary>What a recording films: the whole screen holding Unity's main window, that window only, or an area the
-    /// person drags on that screen first</summary>
+    /// <summary>What a recording films: the whole screen holding Unity's main window, that window only, an area the
+    /// person drags on that screen first, or one editor window (a docked pane or a floating window) clicked first</summary>
     internal enum RecordArea
     {
         FullScreen,
         UnityWindow,
         Selection,
+        EditorPane, // last: the choice is kept as its number
     }
 
     /// <summary>
     /// A short clip of the screen for a question ("Record a clip"): on a Mac the capture app (MacCapture, already allowed to
     /// record the screen) films Unity's main window, the whole screen holding it, or an area dragged on that screen (the
-    /// app shows the dimmed overlay itself), H.264 at 20 fps with the cursor, a minute at most, into
+    /// app shows the dimmed overlay itself) or one editor window clicked on (EditorPanes lists them for the app), H.264 at 20 fps with the cursor, a minute at most, into
     /// Library/UnityEssentials.Claude/recordings. On Windows, WindowsRecorder does the same with Windows PowerShell's frames
     /// encoded by Unity (H.264 at 10 fps). One recording at a time; nothing runs between them.
     /// Not on Linux (no recorder there without an extra install): Supported is false and no button shows.
@@ -54,7 +55,25 @@ namespace UnityEssentials.Claude
         public static bool Filming { get { return (Busy && s_filming); } }
 
         /// <summary>The area being dragged on the screen, nothing filmed yet</summary>
-        public static bool Choosing { get { return (Busy && !s_filming && !s_stopping && s_area == RecordArea.Selection); } }
+        public static bool Choosing { get { return (Busy && !s_filming && !s_stopping && Picks(s_area)); } }
+
+        /// <summary>The area is chosen on the screen first (dragged, or an editor window clicked)</summary>
+        public static bool Picks(RecordArea area)
+        {
+            return (area == RecordArea.Selection || area == RecordArea.EditorPane);
+        }
+
+        /// <summary>The capture app's mode for `area`</summary>
+        private static string Mode(RecordArea area)
+        {
+            switch (area)
+            {
+                case RecordArea.FullScreen: return ("screen");
+                case RecordArea.Selection: return ("select");
+                case RecordArea.EditorPane: return ("pane");
+                default: return ("window");
+            }
+        }
 
         public static double Elapsed { get { return (Filming ? EditorApplication.timeSinceStartup - s_startedAt : 0); } }
 
@@ -118,6 +137,10 @@ namespace UnityEssentials.Claude
             s_area = area;
             s_startedAt = EditorApplication.timeSinceStartup;
             Watch();
+            if (area == RecordArea.EditorPane)
+            {
+                EditorPanes.Begin(clip + ".panes", () => Choosing);
+            }
             string reason = null;
             try
             {
@@ -173,6 +196,10 @@ namespace UnityEssentials.Claude
             string clip = kept[0], done = clip + ".done", go = clip + ".go";
             s_stop = clip + ".stop";
             s_draw = clip + ".draw";
+            if ((RecordArea)int.Parse(kept[1], CultureInfo.InvariantCulture) == RecordArea.EditorPane && kept[3] != "1")
+            {
+                EditorPanes.Begin(clip + ".panes", () => Choosing); // still choosing: the windows' places kept fresh again
+            }
             s_area = (RecordArea)int.Parse(kept[1], CultureInfo.InvariantCulture);
             s_startedAt = double.Parse(kept[2], CultureInfo.InvariantCulture);
             s_filming = kept[3] == "1";
@@ -180,7 +207,7 @@ namespace UnityEssentials.Claude
             Watch();
             EditorApplication.delayCall += ClaudeChatWindow.RecordingResumed; // the windows rebuilt meanwhile show the seconds again
             // the app's own limits, from the click: past them it is gone without a word
-            double until = s_startedAt + MAX_SECONDS + 30 + (s_area == RecordArea.Selection ? CHOOSING_SECONDS : 0);
+            double until = s_startedAt + MAX_SECONDS + 30 + (Picks(s_area) ? CHOOSING_SECONDS : 0);
             while (!File.Exists(done) && EditorApplication.timeSinceStartup < until)
             {
                 if (!s_filming && File.Exists(go))
@@ -200,6 +227,8 @@ namespace UnityEssentials.Claude
             Forget(clip + ".stop");
             Forget(clip + ".go");
             Forget(clip + ".draw");
+            EditorPanes.End();
+            Forget(clip + ".panes");
             AssemblyReloadEvents.beforeAssemblyReload -= Stop;
             AssemblyReloadEvents.beforeAssemblyReload -= Keep;
             EditorApplication.quitting -= Stop;
@@ -225,10 +254,10 @@ namespace UnityEssentials.Claude
                 return (null);
             }
             Rect unity = EditorGUIUtility.GetMainWindowPosition(); // points, from the main screen's top left, as the app reads them
-            string mode = area == RecordArea.FullScreen ? "screen" : area == RecordArea.Selection ? "select" : "window";
+            string mode = Mode(area);
             string[] arguments = { "--record", done, clip, stop, MAX_SECONDS.ToString(CultureInfo.InvariantCulture),
                 Number(unity.x), Number(unity.y), Number(unity.width), Number(unity.height), mode };
-            int wait = (MAX_SECONDS + 30 + (area == RecordArea.Selection ? CHOOSING_SECONDS : 0)) * 1000;
+            int wait = (MAX_SECONDS + 30 + (Picks(area) ? CHOOSING_SECONDS : 0)) * 1000;
             Task<string> run = Task.Run(() => MacApp.Open(app, true, wait, arguments));
             while (!run.IsCompleted)
             {

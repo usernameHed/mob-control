@@ -33,7 +33,7 @@ namespace UnityEssentials.Claude
 
         // PowerShell's part: the recorder loaded (compiled the first time), run, and its answer written to $done as the Mac
         // app writes its own ("0", or "1" and why on the next line). Variables set before it: $dir $stop $done $max
-        // $unityPid $x $y $w $h $fps $maxW $maxH $cs $dll $mode $choose $draw
+        // $unityPid $x $y $w $h $fps $maxW $maxH $cs $dll $mode $choose $draw $panes
         private const string SCRIPT = @"$ErrorActionPreference = 'Stop'
 $why = $null
 try {
@@ -51,7 +51,7 @@ try {
             Add-Type -TypeDefinition $source -ReferencedAssemblies $refs
         }
     }
-    $why = [UeClipRecorder]::Run($dir, $stop, $draw, [int]$max, [int]$unityPid, [int]$x, [int]$y, [int]$w, [int]$h, [int]$fps, [int]$maxW, [int]$maxH, [string]$mode, [int]$choose)
+    $why = [UeClipRecorder]::Run($dir, $stop, $draw, $panes, [int]$max, [int]$unityPid, [int]$x, [int]$y, [int]$w, [int]$h, [int]$fps, [int]$maxW, [int]$maxH, [string]$mode, [int]$choose)
 } catch {
     $why = $_.Exception.Message
     if (-not $why) { $why = 'the recording failed' }
@@ -105,8 +105,9 @@ public static class UeClipRecorder
 
     /// <summary>Films until the stop file, the time limit or Unity's end; null when frames were written, else why not
     /// (""cancelled"" when the area's choice was given up). `mode`: ""window"" (Unity's), ""screen"" (the monitor holding it)
-    /// or ""select"" (an area dragged on that monitor, at most `chooseSeconds` to choose it)</summary>
-    public static string Run(string dir, string stopFile, string drawFile, int maxSeconds, int unityPid, int x, int y, int w, int h, int fps, int maxW, int maxH, string mode, int chooseSeconds)
+    /// , ""select"" (an area dragged on that monitor, at most `chooseSeconds` to choose it) or ""pane"" (one of Unity's editor
+    /// windows listed in `panesFile`, clicked)</summary>
+    public static string Run(string dir, string stopFile, string drawFile, string panesFile, int maxSeconds, int unityPid, int x, int y, int w, int h, int fps, int maxW, int maxH, string mode, int chooseSeconds)
     {
         Aware();
         Rectangle area = Rectangle.Intersect(UnityArea(unityPid, new Rectangle(x, y, w, h)), SystemInformation.VirtualScreen);
@@ -114,7 +115,20 @@ public static class UeClipRecorder
         {
             return ""Unity's window is not on a screen"";
         }
-        if (mode == ""screen"" || mode == ""select"")
+        if (mode == ""pane"")
+        {
+            Rectangle picked;
+            if (!PanePicker.Pick(panesFile, stopFile, chooseSeconds, out picked))
+            {
+                return ""cancelled"";
+            }
+            area = Rectangle.Intersect(picked, SystemInformation.VirtualScreen);
+            if (area.Width < 16 || area.Height < 16)
+            {
+                return ""cancelled"";
+            }
+        }
+        else if (mode == ""screen"" || mode == ""select"")
         {
             Rectangle monitor = Screen.FromRectangle(area).Bounds;
             area = monitor;
@@ -532,6 +546,269 @@ public static class UeClipRecorder
             if (disposing)
             {
                 _watch.Dispose();
+                _font.Dispose();
+            }
+            base.Dispose(disposing);
+        }
+    }
+
+    /// <summary>One of Unity's editor windows clicked: the list Unity keeps fresh (""x y w h title"" per line, tabs, pixels,
+    /// the front ones first), the one under the mouse framed in green with its title on a see-through, click-through form,
+    /// the clicks taken by a nearly invisible one over every monitor. Esc, a right click, the stop file or the time limit
+    /// cancel; a click beside every window does nothing</summary>
+    private sealed class PanePicker : Form
+    {
+        private sealed class Pane
+        {
+            public Rectangle Rect;
+            public string Title;
+        }
+
+        private readonly string _file;
+        private readonly string _stopFile;
+        private readonly int _limitMs;
+        private readonly Stopwatch _clock = Stopwatch.StartNew();
+        private readonly System.Windows.Forms.Timer _watch = new System.Windows.Forms.Timer();
+        private readonly PaneFrame _frame;
+        private List<Pane> _panes = new List<Pane>();
+        private Pane _hovered;
+        private bool _picked;
+
+        private PanePicker(string file, string stopFile, int seconds)
+        {
+            FormBorderStyle = FormBorderStyle.None;
+            ShowInTaskbar = false;
+            TopMost = true;
+            StartPosition = FormStartPosition.Manual;
+            AutoScaleMode = AutoScaleMode.None;
+            Bounds = SystemInformation.VirtualScreen;
+            BackColor = Color.Black;
+            Opacity = 0.01; // unseen, yet every click comes here
+            KeyPreview = true;
+            Cursor = Cursors.Hand;
+            Text = ""Choose the window to record"";
+            _file = file;
+            _stopFile = stopFile;
+            _limitMs = Math.Max(5, seconds) * 1000;
+            _frame = new PaneFrame();
+            _watch.Interval = 250;
+            _watch.Tick += delegate (object sender, EventArgs e)
+            {
+                if (File.Exists(_stopFile) || _clock.ElapsedMilliseconds > _limitMs)
+                {
+                    Close();
+                    return;
+                }
+                ReadList();
+                Hover(Cursor.Position);
+            };
+        }
+
+        /// <summary>True with the window's rect (screen pixels) when one was clicked</summary>
+        public static bool Pick(string file, string stopFile, int seconds, out Rectangle area)
+        {
+            area = Rectangle.Empty;
+            using (PanePicker picker = new PanePicker(file, stopFile, seconds))
+            {
+                picker.ReadList();
+                picker._frame.Show();
+                picker._watch.Start();
+                picker.Hover(Cursor.Position);
+                picker.ShowDialog();
+                picker._watch.Stop();
+                picker._frame.Close();
+                picker._frame.Dispose();
+                if (!picker._picked || picker._hovered == null)
+                {
+                    return false;
+                }
+                area = picker._hovered.Rect;
+            }
+            Application.DoEvents();
+            Thread.Sleep(150); // both forms gone from the screen before the first frame
+            return true;
+        }
+
+        /// <summary>Unity's list read again (being rewritten or unreadable: the last one kept)</summary>
+        private void ReadList()
+        {
+            try
+            {
+                if (!File.Exists(_file))
+                {
+                    return;
+                }
+                List<Pane> read = new List<Pane>();
+                foreach (string line in File.ReadAllLines(_file, Encoding.UTF8))
+                {
+                    string[] parts = line.Split(new char[] { '\t' }, 5);
+                    int x, y, w, h;
+                    if (parts.Length == 5 && int.TryParse(parts[0], out x) && int.TryParse(parts[1], out y) && int.TryParse(parts[2], out w)
+                        && int.TryParse(parts[3], out h) && w > 0 && h > 0)
+                    {
+                        Pane pane = new Pane();
+                        pane.Rect = new Rectangle(x, y, w, h);
+                        pane.Title = parts[4];
+                        read.Add(pane);
+                    }
+                }
+                _panes = read;
+            }
+            catch (Exception)
+            {
+            }
+        }
+
+        private void Hover(Point screen)
+        {
+            Pane found = null;
+            foreach (Pane pane in _panes)
+            {
+                if (pane.Rect.Contains(screen))
+                {
+                    found = pane;
+                    break;
+                }
+            }
+            bool same = found == null ? _hovered == null : (_hovered != null && _hovered.Rect == found.Rect && _hovered.Title == found.Title);
+            if (!same)
+            {
+                _hovered = found;
+                _frame.Show(found == null ? Rectangle.Empty : found.Rect, found == null ? null : found.Title, screen);
+            }
+        }
+
+        protected override void OnShown(EventArgs e)
+        {
+            base.OnShown(e);
+            Activate(); // the keys (Esc) come here
+        }
+
+        protected override void OnKeyDown(KeyEventArgs e)
+        {
+            if (e.KeyCode == Keys.Escape)
+            {
+                Close();
+                return;
+            }
+            base.OnKeyDown(e);
+        }
+
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            Hover(Cursor.Position);
+        }
+
+        protected override void OnMouseDown(MouseEventArgs e)
+        {
+            if (e.Button != MouseButtons.Left)
+            {
+                Close();
+                return;
+            }
+            Hover(Cursor.Position);
+            if (_hovered != null)
+            {
+                _picked = true;
+                Close();
+            }
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                _watch.Dispose();
+            }
+            base.Dispose(disposing);
+        }
+    }
+
+    /// <summary>The green frame and title of the window under the mouse (or a hint), see-through and click-through</summary>
+    private sealed class PaneFrame : Form
+    {
+        private static readonly Color Key = Color.FromArgb(255, 0, 255);
+        private static readonly Color Green = Color.FromArgb(79, 209, 139);
+        private readonly Font _font = new Font(""Segoe UI"", 10f, FontStyle.Bold);
+        private Rectangle _rect = Rectangle.Empty;
+        private string _title;
+        private Point _mouse;
+
+        public PaneFrame()
+        {
+            FormBorderStyle = FormBorderStyle.None;
+            ShowInTaskbar = false;
+            TopMost = true;
+            StartPosition = FormStartPosition.Manual;
+            AutoScaleMode = AutoScaleMode.None;
+            Bounds = SystemInformation.VirtualScreen;
+            BackColor = Key;
+            TransparencyKey = Key;
+            DoubleBuffered = true;
+            Text = ""Window to record"";
+        }
+
+        protected override bool ShowWithoutActivation
+        {
+            get { return true; }
+        }
+
+        protected override CreateParams CreateParams
+        {
+            get
+            {
+                CreateParams p = base.CreateParams;
+                p.ExStyle |= 0x80000 | 0x20 | 0x80 | 0x8000000; // layered, click-through, no taskbar, never activated
+                return p;
+            }
+        }
+
+        public void Show(Rectangle rect, string title, Point mouse)
+        {
+            _rect = rect;
+            _title = title;
+            _mouse = mouse;
+            Invalidate();
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            Graphics g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.None; // no soft edges: they would blend with the see-through color
+            Point origin = Bounds.Location;
+            if (_title != null && _rect.Width > 0)
+            {
+                Rectangle r = new Rectangle(_rect.X - origin.X, _rect.Y - origin.Y, _rect.Width, _rect.Height);
+                using (Pen pen = new Pen(Green, 4f))
+                {
+                    pen.Alignment = PenAlignment.Inset;
+                    g.DrawRectangle(pen, r);
+                }
+                Size text = TextRenderer.MeasureText(_title, _font);
+                Rectangle chip = new Rectangle(r.X + 8, r.Y + 8, text.Width + 16, text.Height + 6);
+                using (SolidBrush brush = new SolidBrush(Green))
+                {
+                    g.FillRectangle(brush, chip);
+                }
+                TextRenderer.DrawText(g, _title, _font, chip, Color.Black, Green, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
+                return;
+            }
+            string hint = ""Click an editor window to record it · Esc to cancel"";
+            Rectangle monitor = Screen.FromPoint(_mouse).Bounds;
+            Size size = TextRenderer.MeasureText(hint, _font);
+            Rectangle pill = new Rectangle(monitor.X - origin.X + (monitor.Width - size.Width) / 2 - 10, monitor.Y - origin.Y + 60, size.Width + 20, size.Height + 8);
+            Color dark = Color.FromArgb(20, 20, 20);
+            using (SolidBrush brush = new SolidBrush(dark))
+            {
+                g.FillRectangle(brush, pill);
+            }
+            TextRenderer.DrawText(g, hint, _font, pill, Color.White, dark, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
                 _font.Dispose();
             }
             base.Dispose(disposing);
@@ -1227,7 +1504,8 @@ public static class UeClipRecorder
                     + Set("x", Mathf.RoundToInt(unity.x * ppp)) + Set("y", Mathf.RoundToInt(unity.y * ppp))
                     + Set("w", Mathf.RoundToInt(unity.width * ppp)) + Set("h", Mathf.RoundToInt(unity.height * ppp))
                     + Set("fps", FPS) + Set("maxW", MAX_WIDTH) + Set("maxH", MAX_HEIGHT)
-                    + Set("mode", area == RecordArea.FullScreen ? "screen" : area == RecordArea.Selection ? "select" : "window")
+                    + Set("mode", area == RecordArea.FullScreen ? "screen" : area == RecordArea.Selection ? "select" : area == RecordArea.EditorPane ? "pane" : "window")
+                    + Set("panes", clip + ".panes")
                     + Set("choose", chooseSeconds) + Set("draw", draw) + SCRIPT;
                 ProcessStartInfo info = new ProcessStartInfo("powershell.exe", "-NoProfile -NonInteractive -Sta " + WindowsShell.PowerShellArgs(script))
                 {
@@ -1246,7 +1524,7 @@ public static class UeClipRecorder
                             going = true;
                             started?.Invoke();
                         }
-                        if (wait.ElapsedMilliseconds > (maxSeconds + 30 + (area == RecordArea.Selection ? chooseSeconds : 0)) * 1000L)
+                        if (wait.ElapsedMilliseconds > (maxSeconds + 30 + (ScreenRecorder.Picks(area) ? chooseSeconds : 0)) * 1000L)
                         {
                             Kill(process);
                             return ("the recording did not end");

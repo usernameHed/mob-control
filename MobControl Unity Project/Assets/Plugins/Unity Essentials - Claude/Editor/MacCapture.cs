@@ -28,10 +28,12 @@ import CoreMedia
 // own (opened with `open`), so macOS asks for screen recording once in its name, whichever Unity runs. Usage:
 //   capture <done file> <screencapture arguments...>
 //     Runs /usr/sbin/screencapture with those arguments, then writes its exit code in <done file>.
-//   capture --record <done file> <out.mp4> <stop file> <max seconds> <x> <y> <width> <height> [window|screen|select]
+//   capture --record <done file> <out.mp4> <stop file> <max seconds> <x> <y> <width> <height> [window|screen|select|pane]
 //     <x> <y> <width> <height>: Unity's main window (global points, top left origin). window (the default): that rect;
 //     screen: the whole display holding it; select: a dimmed overlay on that display, the person drags the rect to record
-//     (Esc, a click without a drag or <stop file> cancel). H.264 at 20 fps with the cursor, until <stop file> appears or
+//     (Esc, a click without a drag or <stop file> cancel); pane: Unity's editor windows listed in <out.mp4>.panes (lines
+//     ""x y w h title"", tabs, the same points as Unity's window, the front ones first, rewritten by Unity as they move) get a
+//     green frame and their title under the mouse, a click records that one (Esc, a right click or <stop file> cancel). H.264 at 20 fps with the cursor, until <stop file> appears or
 //     <max seconds> pass; <out.mp4>.go is written when the first frames are being recorded; while <out.mp4>.draw exists the
 //     mouse draws live on the recorded area (filmed), with a small bar beside it (not filmed); then writes
 //     ""<code>\n<reason>"" in <done file> (0: the clip is written, 4: not allowed or failed, 3: not on this macOS, 5: cancelled).
@@ -42,7 +44,7 @@ let args = CommandLine.arguments
 let recording = args.count >= 2 && args[1] == ""--record""
 guard args.count >= 3 && (!recording || args.count >= 10) else
 {
-    FileHandle.standardError.write(""usage: capture <done file> <screencapture arguments...> | capture --record <done file> <out.mp4> <stop file> <max seconds> <x> <y> <width> <height> [window|screen|select]\n"".data(using: .utf8)!)
+    FileHandle.standardError.write(""usage: capture <done file> <screencapture arguments...> | capture --record <done file> <out.mp4> <stop file> <max seconds> <x> <y> <width> <height> [window|screen|select|pane]\n"".data(using: .utf8)!)
     exit(2)
 }
 let mode = recording && args.count >= 11 ? args[10] : ""window""
@@ -309,6 +311,156 @@ func pickArea(on screen: NSScreen, stop: String, _ done: @escaping (NSRect?) -> 
         if FileManager.default.fileExists(atPath: stop) || Date().timeIntervalSince(began) > 120 {
             view.picked?(nil)
         }
+    }
+}
+
+// ---- An editor window picked: a see-through overlay on every screen, the window under the mouse framed in green ----
+
+let green = NSColor(calibratedRed: 0.31, green: 0.82, blue: 0.55, alpha: 1)
+var panes: [(rect: NSRect, title: String)] = [] // AppKit points, the front ones first
+var hoveredPane: (rect: NSRect, title: String)? = nil
+var paneViews: [PaneView] = []
+
+/// Unity's list read again (a list being rewritten or unreadable keeps the last one)
+func loadPanes(_ file: String) {
+    guard let text = try? String(contentsOfFile: file, encoding: .utf8) else { return }
+    var read: [(rect: NSRect, title: String)] = []
+    for line in text.split(separator: ""\n"") {
+        let parts = line.split(separator: ""\t"", maxSplits: 4, omittingEmptySubsequences: false).map(String.init)
+        guard parts.count == 5, let x = Double(parts[0]), let y = Double(parts[1]), let w = Double(parts[2]), let h = Double(parts[3]), w > 0, h > 0 else { continue }
+        read.append((flipped(CGRect(x: x, y: y, width: w, height: h)), parts[4]))
+    }
+    panes = read
+}
+
+/// The window under `point` (AppKit global points); every screen's overlay drawn again when it changes
+func hover(_ point: NSPoint) {
+    let found = panes.first { $0.rect.contains(point) }
+    if found?.rect != hoveredPane?.rect || found?.title != hoveredPane?.title {
+        hoveredPane = found
+        paneViews.forEach { $0.needsDisplay = true }
+    }
+}
+
+final class PaneView: NSView {
+    var picked: ((NSRect?) -> Void)?
+    var origin = NSPoint.zero // this screen's corner in global points
+    private let font = NSFont.systemFont(ofSize: 12, weight: .semibold)
+
+    override var acceptsFirstResponder: Bool { return true }
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { return true }
+    override func resetCursorRects() { addCursorRect(bounds, cursor: .pointingHand) }
+    override func cursorUpdate(with event: NSEvent) { NSCursor.pointingHand.set() }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        trackingAreas.forEach { removeTrackingArea($0) }
+        addTrackingArea(NSTrackingArea(rect: bounds, options: [.cursorUpdate, .mouseMoved, .activeAlways, .inVisibleRect], owner: self, userInfo: nil))
+    }
+
+    private func global(_ event: NSEvent) -> NSPoint {
+        let p = convert(event.locationInWindow, from: nil)
+        return NSPoint(x: p.x + origin.x, y: p.y + origin.y)
+    }
+
+    override func mouseMoved(with event: NSEvent) { hover(global(event)) }
+
+    override func draw(_ dirty: NSRect) {
+        NSColor(white: 0, alpha: 0.01).setFill() // all but see-through: the clicks come here, not to the window under
+        bounds.fill()
+        let attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: NSColor.white]
+        if let pane = hoveredPane {
+            let r = pane.rect.offsetBy(dx: -origin.x, dy: -origin.y)
+            if r.intersects(bounds) {
+                green.withAlphaComponent(0.14).setFill()
+                NSBezierPath(roundedRect: r, xRadius: 6, yRadius: 6).fill()
+                green.setStroke()
+                let edge = NSBezierPath(roundedRect: r.insetBy(dx: 1.5, dy: 1.5), xRadius: 6, yRadius: 6)
+                edge.lineWidth = 3
+                edge.stroke()
+                let size = (pane.title as NSString).size(withAttributes: attributes)
+                let chip = NSRect(x: r.minX + 8, y: r.maxY - size.height - 16, width: size.width + 16, height: size.height + 8)
+                green.setFill()
+                NSBezierPath(roundedRect: chip, xRadius: 6, yRadius: 6).fill()
+                (pane.title as NSString).draw(at: NSPoint(x: chip.minX + 8, y: chip.minY + 4), withAttributes: [.font: font, .foregroundColor: NSColor.black])
+            }
+            return
+        }
+        let text = ""Click an editor window to record it · Esc to cancel""
+        let size = (text as NSString).size(withAttributes: attributes)
+        let pill = NSRect(x: bounds.midX - size.width / 2 - 8, y: bounds.maxY - size.height - 70, width: size.width + 16, height: size.height + 8)
+        NSColor(white: 0, alpha: 0.75).setFill()
+        NSBezierPath(roundedRect: pill, xRadius: 6, yRadius: 6).fill()
+        (text as NSString).draw(at: NSPoint(x: pill.minX + 8, y: pill.minY + 4), withAttributes: attributes)
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        hover(global(event))
+        if let pane = hoveredPane { picked?(pane.rect) } // a click beside every window: nothing, another try
+    }
+
+    override func rightMouseDown(with event: NSEvent) { picked?(nil) }
+
+    override func keyDown(with event: NSEvent) {
+        if event.keyCode == 53 { picked?(nil) } else { super.keyDown(with: event) }
+    }
+
+    override func cancelOperation(_ sender: Any?) { picked?(nil) }
+}
+
+/// The person clicks one of Unity's editor windows (listed in `file`, kept fresh); `done` gets its rect in global AppKit
+/// points, nil when cancelled (Esc, a right click, the stop file, 2 minutes without a choice)
+func pickPane(file: String, stop: String, _ done: @escaping (NSRect?) -> Void) {
+    loadPanes(file)
+    var overlays: [NSWindow] = []
+    var ended = false
+    var watch: Timer? = nil
+    let began = Date()
+    let finishPick: (NSRect?) -> Void = { rect in
+        if ended { return }
+        ended = true
+        watch?.invalidate()
+        overlays.forEach { $0.orderOut(nil) }
+        NSCursor.arrow.set()
+        done(rect)
+    }
+    for screen in NSScreen.screens {
+        let window = PickWindow(contentRect: screen.frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        window.level = .screenSaver
+        window.isOpaque = false
+        window.backgroundColor = .clear
+        window.hasShadow = false
+        window.sharingType = .none
+        window.ignoresMouseEvents = false // see-through, yet every click comes here
+        window.acceptsMouseMovedEvents = true
+        window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle]
+        window.hidesOnDeactivate = false
+        window.becomesKeyOnlyIfNeeded = false
+        let view = PaneView(frame: NSRect(origin: .zero, size: screen.frame.size))
+        view.origin = screen.frame.origin
+        view.picked = finishPick
+        window.contentView = view
+        window.orderFrontRegardless()
+        overlays.append(window)
+        paneViews.append(view)
+    }
+    if #available(macOS 14.0, *) {
+        app.activate()
+    } else {
+        app.activate(ignoringOtherApps: true)
+    }
+    if let first = overlays.first(where: { $0.frame.contains(NSEvent.mouseLocation) }) ?? overlays.first {
+        first.makeKeyAndOrderFront(nil)
+        first.makeFirstResponder(first.contentView)
+    }
+    hover(NSEvent.mouseLocation)
+    watch = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { _ in
+        if FileManager.default.fileExists(atPath: stop) || Date().timeIntervalSince(began) > 120 {
+            finishPick(nil)
+            return
+        }
+        loadPanes(file) // windows moved, a tab switched
+        hover(NSEvent.mouseLocation)
     }
 }
 
@@ -709,7 +861,16 @@ if recording {
     #if canImport(ScreenCaptureKit)
     if #available(macOS 12.3, *) {
         let out = args[3], stop = args[4], seconds = max(1, number(5))
-        if mode == ""select"" {
+        if mode == ""pane"" {
+            DispatchQueue.main.async {
+                pickPane(file: out + "".panes"", stop: stop) { picked in
+                    guard let picked = picked else { finish(5, ""cancelled""); return }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+                        record(out: out, stop: stop, seconds: seconds, area: flipped(picked), whole: false)
+                    }
+                }
+            }
+        } else if mode == ""select"" {
             let center = flipped(unity)
             let screen = NSScreen.screens.first { $0.frame.contains(NSPoint(x: center.midX, y: center.midY)) } ?? NSScreen.main ?? NSScreen.screens.first
             if let screen = screen {
