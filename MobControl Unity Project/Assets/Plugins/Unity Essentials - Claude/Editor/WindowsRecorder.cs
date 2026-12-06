@@ -118,7 +118,7 @@ public static class UeClipRecorder
         if (mode == ""pane"")
         {
             Rectangle picked;
-            if (!PanePicker.Pick(panesFile, stopFile, chooseSeconds, out picked))
+            if (!PanePicker.Pick(panesFile.Substring(0, panesFile.Length - "".panes"".Length), stopFile, chooseSeconds, out picked))
             {
                 return ""cancelled"";
             }
@@ -560,7 +560,9 @@ public static class UeClipRecorder
     {
         private sealed class Pane
         {
-            public Rectangle Rect;
+            public Rectangle Rect;   // where the window shows (recorded)
+            public Rectangle Header; // a tab's header (hovered there), empty for a shown window
+            public string Id;
             public string Title;
         }
 
@@ -605,9 +607,11 @@ public static class UeClipRecorder
         }
 
         /// <summary>True with the window's rect (screen pixels) when one was clicked</summary>
-        public static bool Pick(string file, string stopFile, int seconds, out Rectangle area)
+        public static bool Pick(string clip, string stopFile, int seconds, out Rectangle area)
         {
             area = Rectangle.Empty;
+            string file = clip + "".panes"";
+            Pane pane;
             using (PanePicker picker = new PanePicker(file, stopFile, seconds))
             {
                 picker.ReadList();
@@ -622,9 +626,38 @@ public static class UeClipRecorder
                 {
                     return false;
                 }
-                area = picker._hovered.Rect;
+                pane = picker._hovered;
             }
             Application.DoEvents();
+            area = pane.Rect;
+            if (!pane.Header.IsEmpty)
+            {
+                // a tab: Unity brings its window to the front and writes where it is (else its predicted place after 2.5 s)
+                string placed = clip + "".area"";
+                try
+                {
+                    File.Delete(placed);
+                    File.WriteAllText(clip + "".picked"", pane.Id);
+                }
+                catch (Exception)
+                {
+                }
+                Stopwatch asked = Stopwatch.StartNew();
+                while (asked.ElapsedMilliseconds < 2500 && !File.Exists(stopFile))
+                {
+                    Rectangle told;
+                    if (ReadArea(placed, out told))
+                    {
+                        area = told;
+                        break;
+                    }
+                    Thread.Sleep(30);
+                }
+                if (File.Exists(stopFile))
+                {
+                    return false;
+                }
+            }
             Thread.Sleep(150); // both forms gone from the screen before the first frame
             return true;
         }
@@ -638,19 +671,31 @@ public static class UeClipRecorder
                 {
                     return;
                 }
+                // ""kind x y w h tx ty tw th id title"" (EditorPanes)
                 List<Pane> read = new List<Pane>();
                 foreach (string line in File.ReadAllLines(_file, Encoding.UTF8))
                 {
-                    string[] parts = line.Split(new char[] { '\t' }, 5);
-                    int x, y, w, h;
-                    if (parts.Length == 5 && int.TryParse(parts[0], out x) && int.TryParse(parts[1], out y) && int.TryParse(parts[2], out w)
-                        && int.TryParse(parts[3], out h) && w > 0 && h > 0)
+                    string[] parts = line.Split(new char[] { '\t' }, 11);
+                    if (parts.Length != 11)
                     {
-                        Pane pane = new Pane();
-                        pane.Rect = new Rectangle(x, y, w, h);
-                        pane.Title = parts[4];
-                        read.Add(pane);
+                        continue;
                     }
+                    int[] n = new int[8];
+                    bool ok = true;
+                    for (int k = 0; k < 8 && ok; k++)
+                    {
+                        ok = int.TryParse(parts[k + 1], out n[k]);
+                    }
+                    if (!ok || n[2] <= 0 || n[3] <= 0)
+                    {
+                        continue;
+                    }
+                    Pane pane = new Pane();
+                    pane.Rect = new Rectangle(n[0], n[1], n[2], n[3]);
+                    pane.Header = parts[0] == ""tab"" && n[6] > 0 && n[7] > 0 ? new Rectangle(n[4], n[5], n[6], n[7]) : Rectangle.Empty;
+                    pane.Id = parts[9];
+                    pane.Title = parts[10];
+                    read.Add(pane);
                 }
                 _panes = read;
             }
@@ -661,21 +706,58 @@ public static class UeClipRecorder
 
         private void Hover(Point screen)
         {
+            // a tab header first, else a shown window
             Pane found = null;
             foreach (Pane pane in _panes)
             {
-                if (pane.Rect.Contains(screen))
+                if (!pane.Header.IsEmpty && pane.Header.Contains(screen))
                 {
                     found = pane;
                     break;
                 }
             }
-            bool same = found == null ? _hovered == null : (_hovered != null && _hovered.Rect == found.Rect && _hovered.Title == found.Title);
+            if (found == null)
+            {
+                foreach (Pane pane in _panes)
+                {
+                    if (pane.Header.IsEmpty && pane.Rect.Contains(screen))
+                    {
+                        found = pane;
+                        break;
+                    }
+                }
+            }
+            bool same = found == null ? _hovered == null
+                : (_hovered != null && _hovered.Rect == found.Rect && _hovered.Header == found.Header && _hovered.Title == found.Title);
             if (!same)
             {
                 _hovered = found;
-                _frame.Show(found == null ? Rectangle.Empty : found.Rect, found == null ? null : found.Title, screen);
+                _frame.Show(found == null ? Rectangle.Empty : found.Rect, found == null ? Rectangle.Empty : found.Header, found == null ? null : found.Title, screen);
             }
+        }
+
+        /// <summary>""x y w h"" written by Unity once the tab's window is in front</summary>
+        private static bool ReadArea(string file, out Rectangle area)
+        {
+            area = Rectangle.Empty;
+            try
+            {
+                if (!File.Exists(file))
+                {
+                    return false;
+                }
+                string[] n = File.ReadAllText(file).Split(new char[] { ' ', '\t', '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries);
+                int x, y, w, h;
+                if (n.Length == 4 && int.TryParse(n[0], out x) && int.TryParse(n[1], out y) && int.TryParse(n[2], out w) && int.TryParse(n[3], out h) && w > 0 && h > 0)
+                {
+                    area = new Rectangle(x, y, w, h);
+                    return true;
+                }
+            }
+            catch (Exception)
+            {
+            }
+            return false;
         }
 
         protected override void OnShown(EventArgs e)
@@ -731,6 +813,7 @@ public static class UeClipRecorder
         private static readonly Color Green = Color.FromArgb(79, 209, 139);
         private readonly Font _font = new Font(""Segoe UI"", 10f, FontStyle.Bold);
         private Rectangle _rect = Rectangle.Empty;
+        private Rectangle _header = Rectangle.Empty;
         private string _title;
         private Point _mouse;
 
@@ -763,9 +846,10 @@ public static class UeClipRecorder
             }
         }
 
-        public void Show(Rectangle rect, string title, Point mouse)
+        public void Show(Rectangle rect, Rectangle header, string title, Point mouse)
         {
             _rect = rect;
+            _header = header;
             _title = title;
             _mouse = mouse;
             Invalidate();
@@ -791,6 +875,15 @@ public static class UeClipRecorder
                     g.FillRectangle(brush, chip);
                 }
                 TextRenderer.DrawText(g, _title, _font, chip, Color.Black, Green, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.SingleLine);
+                if (!_header.IsEmpty)
+                {
+                    // the tab header itself: where the click brings that window to the front
+                    using (Pen pen = new Pen(Green, 3f))
+                    {
+                        pen.Alignment = PenAlignment.Inset;
+                        g.DrawRectangle(pen, new Rectangle(_header.X - origin.X, _header.Y - origin.Y, _header.Width, _header.Height));
+                    }
+                }
                 return;
             }
             string hint = ""Click an editor window to record it · Esc to cancel"";

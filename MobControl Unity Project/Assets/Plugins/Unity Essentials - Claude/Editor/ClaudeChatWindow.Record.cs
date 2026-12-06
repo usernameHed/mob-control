@@ -56,6 +56,7 @@ namespace UnityEssentials.Claude
         /// click beside it closes it</summary>
         private void OpenRecordMenu()
         {
+            ScreenRecorder.Warm(); // the Mac's capture app started now, waiting: a choice shows its overlay at once
             VisualElement root = rootVisualElement;
             VisualElement backdrop = new VisualElement { focusable = true };
             backdrop.AddToClassList("proj-backdrop");
@@ -74,13 +75,14 @@ namespace UnityEssentials.Claude
             box.Add(RecordRow(RecordArea.FullScreen, "Record full screen", "Starts recording the whole screen Unity is on", last, pick));
             box.Add(RecordRow(RecordArea.UnityWindow, "Record Unity window", "Starts recording Unity's main window only", last, pick));
             box.Add(RecordRow(RecordArea.Selection, "Record a selection…", "Drag the area to record on the screen, recording starts as you let go (Esc to cancel)", last, pick));
-            box.Add(RecordRow(RecordArea.EditorPane, "Record an editor window…", "Then click a window (Scene, Game, Inspector, Console…): recording starts on it (Esc to cancel)", last, pick));
+            box.Add(RecordRow(RecordArea.EditorPane, "Record an editor window…", "Then click a window (Scene, Game, Inspector, Console…) or a hidden tab (it comes to the front): recording starts on it (Esc to cancel)", last, pick));
             backdrop.Add(box);
             backdrop.RegisterCallback<ClickEvent>(e =>
             {
                 if (e.target == backdrop)
                 {
                     backdrop.RemoveFromHierarchy();
+                    ScreenRecorder.Cool();
                 }
             });
             backdrop.RegisterCallback<KeyDownEvent>(e =>
@@ -88,6 +90,7 @@ namespace UnityEssentials.Claude
                 if (e.keyCode == KeyCode.Escape)
                 {
                     backdrop.RemoveFromHierarchy();
+                    ScreenRecorder.Cool();
                     e.StopPropagation();
                 }
                 else if (e.keyCode == KeyCode.Return || e.keyCode == KeyCode.KeypadEnter || e.keyCode == KeyCode.Space)

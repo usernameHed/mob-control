@@ -32,15 +32,35 @@ import CoreMedia
 //     <x> <y> <width> <height>: Unity's main window (global points, top left origin). window (the default): that rect;
 //     screen: the whole display holding it; select: a dimmed overlay on that display, the person drags the rect to record
 //     (Esc, a click without a drag or <stop file> cancel); pane: Unity's editor windows listed in <out.mp4>.panes (lines
-//     ""x y w h title"", tabs, the same points as Unity's window, the front ones first, rewritten by Unity as they move) get a
-//     green frame and their title under the mouse, a click records that one (Esc, a right click or <stop file> cancel). H.264 at 20 fps with the cursor, until <stop file> appears or
+//     ""kind x y w h tx ty tw th id title"", tabs, the same points as Unity's window, the front ones first, rewritten by Unity
+//     as they move; kind ""pane"": a window shown, ""tab"": a dock area's tab header at tx ty tw th, its window to show in
+//     x y w h) get a green frame and their title under the mouse; a click records that one (a tab: its id written in
+//     <out.mp4>.picked, Unity shows that window and writes its place ""x y w h"" in <out.mp4>.area). Esc, a right click or
+//     <stop file> cancel. <out.mp4>.ready is written once the overlay is up (Unity times the start with it). H.264 at 20 fps with the cursor, until <stop file> appears or
 //     <max seconds> pass; <out.mp4>.go is written when the first frames are being recorded; while <out.mp4>.draw exists the
 //     mouse draws live on the recorded area (filmed), with a small bar beside it (not filmed); then writes
 //     ""<code>\n<reason>"" in <done file> (0: the clip is written, 4: not allowed or failed, 3: not on this macOS, 5: cancelled).
 // Meanwhile a red outline goes round what is captured (every screen for a capture, the recorded area for a recording) with
 // a red label (""● Capturing"", or ""● Recording 0:12"" counting, a click on it stops the recording), so the person always sees when the screen is recorded, kept
 // out of the picture itself, at least 0.7 s so it is seen.
-let args = CommandLine.arguments
+var args = CommandLine.arguments
+let app = NSApplication.shared
+app.setActivationPolicy(.accessory)
+// capture --wait <command file>: started ahead (Unity's record menu opening) and idle until Unity writes the real arguments
+// in <command file>, one per line (""quit"": ends), so the overlay shows at once on the click; ends by itself after 45 s
+if args.count >= 3 && args[1] == ""--wait"" {
+    let command = args[2], until = Date().addingTimeInterval(45)
+    while true {
+        if let text = try? String(contentsOfFile: command, encoding: .utf8) {
+            try? FileManager.default.removeItem(atPath: command)
+            if text.hasPrefix(""quit"") { exit(0) }
+            args = [args[0]] + text.split(separator: ""\n"").map(String.init)
+            break
+        }
+        if Date() > until { exit(0) }
+        usleep(8_000)
+    }
+}
 let recording = args.count >= 2 && args[1] == ""--record""
 guard args.count >= 3 && (!recording || args.count >= 10) else
 {
@@ -48,8 +68,6 @@ guard args.count >= 3 && (!recording || args.count >= 10) else
     exit(2)
 }
 let mode = recording && args.count >= 11 ? args[10] : ""window""
-let app = NSApplication.shared
-app.setActivationPolicy(.accessory)
 let red = NSColor(calibratedRed: 0.90, green: 0.10, blue: 0.14, alpha: 1)
 
 func overlay(_ rect: NSRect) -> NSWindow {
@@ -317,33 +335,44 @@ func pickArea(on screen: NSScreen, stop: String, _ done: @escaping (NSRect?) -> 
 // ---- An editor window picked: a see-through overlay on every screen, the window under the mouse framed in green ----
 
 let green = NSColor(calibratedRed: 0.31, green: 0.82, blue: 0.55, alpha: 1)
-var panes: [(rect: NSRect, title: String)] = [] // AppKit points, the front ones first
-var hoveredPane: (rect: NSRect, title: String)? = nil
+
+/// One of Unity's editor windows: `rect` where it shows (recorded), `tab` its tab header when listed as a tab (hovered there)
+struct Pane: Equatable {
+    var rect: NSRect
+    var tab: NSRect?
+    var id: String
+    var title: String
+}
+var panes: [Pane] = [] // AppKit points, the front ones first
+var hoveredPane: Pane? = nil
 var paneViews: [PaneView] = []
 
 /// Unity's list read again (a list being rewritten or unreadable keeps the last one)
 func loadPanes(_ file: String) {
     guard let text = try? String(contentsOfFile: file, encoding: .utf8) else { return }
-    var read: [(rect: NSRect, title: String)] = []
+    var read: [Pane] = []
     for line in text.split(separator: ""\n"") {
-        let parts = line.split(separator: ""\t"", maxSplits: 4, omittingEmptySubsequences: false).map(String.init)
-        guard parts.count == 5, let x = Double(parts[0]), let y = Double(parts[1]), let w = Double(parts[2]), let h = Double(parts[3]), w > 0, h > 0 else { continue }
-        read.append((flipped(CGRect(x: x, y: y, width: w, height: h)), parts[4]))
+        let p = line.split(separator: ""\t"", maxSplits: 10, omittingEmptySubsequences: false).map(String.init)
+        guard p.count == 11, let n = Optional(p[1...8].compactMap { Double($0) }), n.count == 8, n[2] > 0, n[3] > 0 else { continue }
+        let rect = flipped(CGRect(x: n[0], y: n[1], width: n[2], height: n[3]))
+        let tab: NSRect? = p[0] == ""tab"" && n[6] > 0 && n[7] > 0 ? flipped(CGRect(x: n[4], y: n[5], width: n[6], height: n[7])) : nil
+        read.append(Pane(rect: rect, tab: tab, id: p[9], title: p[10]))
     }
     panes = read
 }
 
-/// The window under `point` (AppKit global points); every screen's overlay drawn again when it changes
+/// The window under `point` (AppKit global points): a tab header first, else a shown window; every screen's overlay
+/// drawn again when it changes
 func hover(_ point: NSPoint) {
-    let found = panes.first { $0.rect.contains(point) }
-    if found?.rect != hoveredPane?.rect || found?.title != hoveredPane?.title {
+    let found = panes.first { $0.tab?.contains(point) ?? false } ?? panes.first { $0.tab == nil && $0.rect.contains(point) }
+    if found != hoveredPane {
         hoveredPane = found
         paneViews.forEach { $0.needsDisplay = true }
     }
 }
 
 final class PaneView: NSView {
-    var picked: ((NSRect?) -> Void)?
+    var picked: ((Pane?) -> Void)?
     var origin = NSPoint.zero // this screen's corner in global points
     private let font = NSFont.systemFont(ofSize: 12, weight: .semibold)
 
@@ -384,6 +413,15 @@ final class PaneView: NSView {
                 NSBezierPath(roundedRect: chip, xRadius: 6, yRadius: 6).fill()
                 (pane.title as NSString).draw(at: NSPoint(x: chip.minX + 8, y: chip.minY + 4), withAttributes: [.font: font, .foregroundColor: NSColor.black])
             }
+            if let tab = pane.tab?.offsetBy(dx: -origin.x, dy: -origin.y), tab.intersects(bounds) {
+                // the tab header itself: where the click brings that window to the front
+                green.withAlphaComponent(0.3).setFill()
+                NSBezierPath(roundedRect: tab, xRadius: 4, yRadius: 4).fill()
+                green.setStroke()
+                let edge = NSBezierPath(roundedRect: tab.insetBy(dx: 1, dy: 1), xRadius: 4, yRadius: 4)
+                edge.lineWidth = 2
+                edge.stroke()
+            }
             return
         }
         let text = ""Click an editor window to record it · Esc to cancel""
@@ -396,7 +434,7 @@ final class PaneView: NSView {
 
     override func mouseDown(with event: NSEvent) {
         hover(global(event))
-        if let pane = hoveredPane { picked?(pane.rect) } // a click beside every window: nothing, another try
+        if let pane = hoveredPane { picked?(pane) } // a click beside every window: nothing, another try
     }
 
     override func rightMouseDown(with event: NSEvent) { picked?(nil) }
@@ -410,19 +448,40 @@ final class PaneView: NSView {
 
 /// The person clicks one of Unity's editor windows (listed in `file`, kept fresh); `done` gets its rect in global AppKit
 /// points, nil when cancelled (Esc, a right click, the stop file, 2 minutes without a choice)
-func pickPane(file: String, stop: String, _ done: @escaping (NSRect?) -> Void) {
+func pickPane(out: String, stop: String, _ done: @escaping (NSRect?) -> Void) {
+    let file = out + "".panes""
     loadPanes(file)
     var overlays: [NSWindow] = []
     var ended = false
     var watch: Timer? = nil
     let began = Date()
-    let finishPick: (NSRect?) -> Void = { rect in
+    let finishPick: (Pane?) -> Void = { pane in
         if ended { return }
         ended = true
         watch?.invalidate()
         overlays.forEach { $0.orderOut(nil) }
         NSCursor.arrow.set()
-        done(rect)
+        guard let pane = pane else { done(nil); return }
+        if pane.tab == nil { done(pane.rect); return }
+        // a tab: Unity brings its window to the front and says where it is (its predicted place after 2.5 s)
+        let area = out + "".area""
+        try? FileManager.default.removeItem(atPath: area)
+        try? pane.id.write(toFile: out + "".picked"", atomically: true, encoding: .utf8)
+        let asked = Date()
+        Timer.scheduledTimer(withTimeInterval: 0.03, repeats: true) { t in
+            if let text = try? String(contentsOfFile: area, encoding: .utf8) {
+                let n = text.split(whereSeparator: { $0 == "" "" || $0 == ""\t"" || $0 == ""\n"" }).compactMap { Double($0) }
+                if n.count == 4 && n[2] > 0 && n[3] > 0 {
+                    t.invalidate()
+                    done(flipped(CGRect(x: n[0], y: n[1], width: n[2], height: n[3])))
+                    return
+                }
+            }
+            if Date().timeIntervalSince(asked) > 2.5 || FileManager.default.fileExists(atPath: stop) {
+                t.invalidate()
+                done(FileManager.default.fileExists(atPath: stop) ? nil : pane.rect)
+            }
+        }
     }
     for screen in NSScreen.screens {
         let window = PickWindow(contentRect: screen.frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
@@ -454,6 +513,7 @@ func pickPane(file: String, stop: String, _ done: @escaping (NSRect?) -> Void) {
         first.makeFirstResponder(first.contentView)
     }
     hover(NSEvent.mouseLocation)
+    FileManager.default.createFile(atPath: out + "".ready"", contents: Data(String(Date().timeIntervalSince1970).utf8))
     watch = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { _ in
         if FileManager.default.fileExists(atPath: stop) || Date().timeIntervalSince(began) > 120 {
             finishPick(nil)
@@ -863,7 +923,7 @@ if recording {
         let out = args[3], stop = args[4], seconds = max(1, number(5))
         if mode == ""pane"" {
             DispatchQueue.main.async {
-                pickPane(file: out + "".panes"", stop: stop) { picked in
+                pickPane(out: out, stop: stop) { picked in
                     guard let picked = picked else { finish(5, ""cancelled""); return }
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
                         record(out: out, stop: stop, seconds: seconds, area: flipped(picked), whole: false)

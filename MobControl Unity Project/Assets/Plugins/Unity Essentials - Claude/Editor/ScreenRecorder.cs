@@ -42,6 +42,10 @@ namespace UnityEssentials.Claude
         private static bool s_stopping;
         private static bool s_filming;
         private static RecordArea s_area;
+        private static DateTime s_clickedUtc; // the click on a record choice: the start is timed from it (timing.log)
+        private static Task<string> s_warmRun; // the capture app started ahead, idle until told what to film
+        private static string s_warmCommand;
+        private const int WARM_SECONDS = 45; // its own limit when nothing is asked (the app's --wait)
 
         public static bool Supported { get { return (Application.platform == RuntimePlatform.OSXEditor || Application.platform == RuntimePlatform.WindowsEditor); } }
 
@@ -127,6 +131,7 @@ namespace UnityEssentials.Claude
                 return;
             }
             LastArea = area;
+            s_clickedUtc = DateTime.UtcNow;
             string folder = Path.GetFullPath(Folder);
             string clip = Path.Combine(folder, DateTime.Now.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture) + ".mp4");
             string done = clip + ".done", stop = clip + ".stop", go = clip + ".go", draw = clip + ".draw";
@@ -227,6 +232,9 @@ namespace UnityEssentials.Claude
             Forget(clip + ".stop");
             Forget(clip + ".go");
             Forget(clip + ".draw");
+            Forget(clip + ".ready");
+            Forget(clip + ".picked");
+            Forget(clip + ".area");
             EditorPanes.End();
             Forget(clip + ".panes");
             AssemblyReloadEvents.beforeAssemblyReload -= Stop;
@@ -258,9 +266,21 @@ namespace UnityEssentials.Claude
             string[] arguments = { "--record", done, clip, stop, MAX_SECONDS.ToString(CultureInfo.InvariantCulture),
                 Number(unity.x), Number(unity.y), Number(unity.width), Number(unity.height), mode };
             int wait = (MAX_SECONDS + 30 + (Picks(area) ? CHOOSING_SECONDS : 0)) * 1000;
-            Task<string> run = Task.Run(() => MacApp.Open(app, true, wait, arguments));
+            double prepared = (DateTime.UtcNow - s_clickedUtc).TotalMilliseconds;
+            Task<string> run = TakeWarm(arguments);
+            bool warm = run != null;
+            if (run == null)
+            {
+                run = Task.Run(() => MacApp.Open(app, true, wait, arguments));
+            }
+            bool timed = false;
             while (!run.IsCompleted)
             {
+                if (!timed && File.Exists(clip + ".ready"))
+                {
+                    timed = true;
+                    LogTiming(clip + ".ready", area, warm, prepared);
+                }
                 if (!s_filming && File.Exists(go))
                 {
                     s_filming = true;
@@ -269,6 +289,95 @@ namespace UnityEssentials.Claude
                 await Task.Delay(100); // back on the main thread after each wait
             }
             return (Result(done, clip, await run));
+        }
+
+        /// <summary>Mac: the capture app started as the record menu opens, waiting in the background (a launch through `open`
+        /// takes 0.2 to 0.7 s, more the first time after a rebuild), so a choice shows its overlay at once. Nothing when it is
+        /// not built yet, or already waiting</summary>
+        public static void Warm()
+        {
+            if (WindowsShell.IsWindows || !Supported || Busy || (s_warmRun != null && !s_warmRun.IsCompleted))
+            {
+                return;
+            }
+            Task<string> built = MacCapture.Prepare();
+            if (!built.IsCompleted || built.Result == null)
+            {
+                return; // being built: this time starts the usual way
+            }
+            string app = built.Result;
+            try
+            {
+                string folder = Path.GetFullPath(Folder);
+                Directory.CreateDirectory(folder);
+                string command = Path.Combine(folder, "warm-" + Guid.NewGuid().ToString("N") + ".command");
+                int wait = (WARM_SECONDS + MAX_SECONDS + 30 + CHOOSING_SECONDS) * 1000;
+                s_warmCommand = command;
+                s_warmRun = Task.Run(() => MacApp.Open(app, true, wait, "--wait", command));
+            }
+            catch (Exception)
+            {
+                s_warmCommand = null;
+                s_warmRun = null;
+            }
+        }
+
+        /// <summary>The menu closed without a choice: the waiting app ends</summary>
+        public static void Cool()
+        {
+            string command = s_warmCommand;
+            s_warmCommand = null;
+            s_warmRun = null;
+            if (command != null)
+            {
+                WriteWhole(command, "quit");
+            }
+        }
+
+        /// <summary>The waiting app told what to film (one argument per line); null when none is waiting</summary>
+        private static Task<string> TakeWarm(string[] arguments)
+        {
+            Task<string> run = s_warmRun;
+            string command = s_warmCommand;
+            s_warmRun = null;
+            s_warmCommand = null;
+            if (run == null || command == null || run.IsCompleted || !WriteWhole(command, string.Join("\n", arguments) + "\n"))
+            {
+                return (null);
+            }
+            return (run);
+        }
+
+        private static bool WriteWhole(string file, string text)
+        {
+            try
+            {
+                File.WriteAllText(file + ".part", text);
+                File.Move(file + ".part", file);
+                return (true);
+            }
+            catch (Exception)
+            {
+                return (false);
+            }
+        }
+
+        /// <summary>From the click to the overlay up, one line per recording in recordings/timing.log (the app writes the
+        /// moment its overlay showed in `ready`)</summary>
+        private static void LogTiming(string ready, RecordArea area, bool warm, double prepared)
+        {
+            try
+            {
+                double shown = double.Parse(File.ReadAllText(ready).Trim(), CultureInfo.InvariantCulture);
+                double ms = (DateTimeOffset.FromUnixTimeMilliseconds((long)(shown * 1000)).UtcDateTime - s_clickedUtc).TotalMilliseconds;
+                File.AppendAllText(Path.Combine(Path.GetFullPath(Folder), "timing.log"), string.Format(CultureInfo.InvariantCulture,
+                    "{0:yyyy-MM-dd HH:mm:ss} {1} {2}: app ready {3:0} ms, overlay up {4:0} ms after the click\n",
+                    DateTime.Now, area, warm ? "warm" : "cold", prepared, ms));
+            }
+            catch (Exception)
+            {
+                // timing only
+            }
         }
 
         /// <summary>Ends the recording: the app sees the stop file, writes the clip's end and quits</summary>
