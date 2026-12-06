@@ -40,6 +40,10 @@ namespace MobControl.Crowd
         public float SoldierScale = 0.45f;
         // a giant's speed against a soldier's, both teams (the Game sets it from its Playground field)
         public float GiantPace = 0.5f;
+        // a giant's collider against a soldier's (its drawn size is 3)
+        public float GiantBody = 1.4f;
+        // reds walking toward their line run this much faster above it: they come out of the tower and rush to it
+        public float RedRush = 1.8f;
         // a red line the reds hold instead of advancing (z, and only left of RedHoldMaxX): the wall the game builds in
         // front of the gates so the pipe is the way through; float.MinValue = no line
         public float RedHoldZ = float.MinValue;
@@ -140,7 +144,10 @@ namespace MobControl.Crowd
 
         public float RadiusOf(int i)
         {
-            return (Radius * State.Size[i] * SoldierScale);
+            // a giant is drawn three times a soldier but jostles like a big soldier (Ugo, 2026-12-06): champions can
+            // walk close together instead of filling the corridor
+            float size = State.Size[i];
+            return (Radius * (size > 1.5f ? GiantBody : size) * SoldierScale);
         }
 
         public void Step(float dt, float now)
@@ -193,6 +200,10 @@ namespace MobControl.Crowd
                     continue;
                 }
                 float target = team == CrowdState.BLUE ? BlueSpeed : -RedSpeed;
+                if (team == CrowdState.RED && RedHoldZ > float.MinValue && s.Z[i] > RedHoldZ + 0.5f && s.X[i] < RedHoldMaxX)
+                {
+                    target *= RedRush;
+                }
                 if (team == CrowdState.RED && s.Z[i] <= RedHoldZ && s.X[i] < RedHoldMaxX)
                 {
                     // on the line: hold it, a wall that the stream has to chew through
@@ -453,7 +464,7 @@ namespace MobControl.Crowd
         }
 
         // how long two soldiers wrestle before one goes: the game's fronts hold a moment and the crowd piles up behind
-        private const float GRAPPLE_TIME = 0.22f;
+        private const float GRAPPLE_TIME = 0.16f;
         private float _dt;
 
         /// <summary>Blue meets red: both stop and lean on each other, the weaker dies after GRAPPLE_TIME of contact (a
@@ -473,8 +484,9 @@ namespace MobControl.Crowd
                 _pushX[b] -= dx / d * overlap * 0.5f;
                 _pushZ[b] -= dz / d * overlap * 0.5f;
             }
-            s.VZ[a] *= 0.2f;
-            s.VZ[b] *= 0.2f;
+            // a softer check than a full stop (Ugo: the jam slowed them too much)
+            s.VZ[a] *= 0.55f;
+            s.VZ[b] *= 0.55f;
             float weaker = s.Hp[a] < s.Hp[b] ? s.Hp[a] : s.Hp[b];
             float damage = _dt / GRAPPLE_TIME;
             if (damage > weaker)

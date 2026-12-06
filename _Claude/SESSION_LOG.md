@@ -64,6 +64,14 @@ about 300 lines, move the oldest entries word for word to `SESSION_HISTORY.md` (
 
 ---
 
+## 2026-12-06: reds out of the tower, a softer jam, smaller champions
+
+- Ugo: the red army appears from nowhere; the jam in the middle slows too much; the yellow brutes a bit big, their
+  collider should be a soldier's so three can stand close.
+- Done: front waves spawn at the tower and rush to their line (`CrowdSim.RedRush` 1.8x above it); grapple 0.16 s,
+  speed kept at 55% (was 20%); giants collide at 1.4x a soldier (`GiantBody`, drawn 3x), champion drawn 0.6 (was
+  0.72). Tests: no-pipe stuck at 190, careless lose at 29-37 s, the defender wins at 35 s. Built + published.
+
 ## 2026-12-06: a win is possible again, one red at the cannon loses
 
 - Ugo (new iPhone recording): the tower stays stuck at 15 HP; allow the victory; defeat if ONE red touches us.

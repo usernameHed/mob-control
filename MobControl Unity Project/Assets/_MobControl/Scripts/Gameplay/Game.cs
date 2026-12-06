@@ -112,7 +112,7 @@ namespace MobControl.Gameplay
         private const float TOWER_Z = 18f;
         private const float GIANT_SIZE = 3.0f;
         // the champion's body (a brute) is drawn this much of a giant soldier's size: as wide, a little taller
-        private const float CHAMPION_BODY = 0.72f;
+        private const float CHAMPION_BODY = 0.6f;
         private const float STRIDE = 0.42f;
         private const float FLASH_TIME = 0.4f;
         private float _trailAt;
@@ -498,11 +498,10 @@ namespace MobControl.Gameplay
                 {
                     return;
                 }
-                // the front: dropped straight onto the line above the x2, across the corridor between the beams (a
-                // group spawned at the tower would meet the stream there and never form the wall); none in the pipe's
-                _puffs.Burst(-0.25f, _frontLineZ + 2.0f, PuffRenderer.CANCEL_RED, _time);
-                Clump(-1.0f, _frontLineZ + 2.0f, count / 2, _time);
-                Clump(0.5f, _frontLineZ + 2.0f, count - count / 2, _time);
+                // the front: out of the tower, rushing down to their line above the x2 (CrowdSim.RedRush), across the
+                // corridor between the beams, none in the pipe's (Ugo: dropped mid-lane they came from nowhere)
+                Clump(-1.0f, TOWER_Z - 1.6f, count / 2, _time);
+                Clump(0.5f, TOWER_Z - 1.6f, count - count / 2, _time);
                 return;
             }
             Clump(centre, TOWER_Z - 1.6f, count, _time);
