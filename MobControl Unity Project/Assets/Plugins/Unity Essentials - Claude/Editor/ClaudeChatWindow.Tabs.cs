@@ -95,6 +95,47 @@ namespace UnityEssentials.Claude
             RenderTabs();
         }
 
+        // A dot on a tab whose answer finished while another conversation was open, gone when it is opened. In SessionState:
+        // a script reload (entering Play) neither loses the dots nor the answers being waited for.
+        private const string UNREAD_KEY = "UnityEssentials.Claude.UnreadTabs", WAITED_KEY = "UnityEssentials.Claude.WaitedTabs";
+
+        private static HashSet<string> LoadIds(string key)
+        {
+            return (new HashSet<string>(SessionState.GetString(key, "").Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries)));
+        }
+
+        private static void SaveIds(string key, HashSet<string> ids)
+        {
+            SessionState.SetString(key, string.Join("\n", ids));
+        }
+
+        /// <summary>The conversations that were working and no longer are get a dot, unless open; the open one loses its dot</summary>
+        private HashSet<string> UnreadRoots(HashSet<string> working)
+        {
+            HashSet<string> unread = LoadIds(UNREAD_KEY);
+            HashSet<string> waited = LoadIds(WAITED_KEY);
+            bool changed = false;
+            HashSet<string> known = new HashSet<string>((_list?.roots ?? new List<Ask>()).Select(r => r.id));
+            foreach (string id in waited)
+            {
+                // still in this project's list but not working: finished (another project's ids are left waiting)
+                if (!working.Contains(id) && known.Contains(id) && id != _root)
+                {
+                    changed |= unread.Add(id);
+                }
+            }
+            waited.RemoveWhere(id => known.Contains(id) && !working.Contains(id));
+            changed |= working.Any(id => !waited.Contains(id));
+            waited.UnionWith(working);
+            changed |= !string.IsNullOrEmpty(_root) && unread.Remove(_root);
+            if (changed)
+            {
+                SaveIds(UNREAD_KEY, unread);
+                SaveIds(WAITED_KEY, waited);
+            }
+            return (unread);
+        }
+
         /// <summary>The conversations Claude is answering in: a working follow-up counts for its conversation's root</summary>
         private HashSet<string> WorkingRoots()
         {
@@ -127,12 +168,14 @@ namespace UnityEssentials.Claude
 
         private void RenderTabs()
         {
-            if (_tabs.Children().OfType<ChromeTab>().Any(t => t.IsDragging))
+            if (_tabs.Children().OfType<ChromeTab>().Any(t => t.IsDragging || t.IsEditing))
             {
-                return; // a refresh during a drag would pull the tab from under the pointer; the drop draws the row again
+                return; // a refresh during a drag would pull the tab from under the pointer, during a rename it closed the
+                        // field (the 3 s refresh); the drop or the rename draws the row again, the next refresh after Escape
             }
             _tabs.Clear();
             HashSet<string> working = WorkingRoots();
+            HashSet<string> unread = UnreadRoots(working);
             List<Ask> roots = OrderedRoots(true);
             int openAt = string.IsNullOrEmpty(_root) ? roots.Count : roots.FindIndex(r => r.id == _root);
             for (int i = 0; i < roots.Count; i++)
@@ -146,6 +189,7 @@ namespace UnityEssentials.Claude
                     close: () => _ = HideConversation(id));
                 tab.ConversationId = id;
                 tab.Working = working.Contains(id);
+                tab.Unread = unread.Contains(id) && !working.Contains(id);
                 tab.Dropped += SaveTabOrder;
                 // a thin line between two closed tabs, none beside the open one (Chrome)
                 if (i > 0 && i != openAt && i - 1 != openAt)

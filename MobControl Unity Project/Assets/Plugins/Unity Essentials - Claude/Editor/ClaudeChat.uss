@@ -113,6 +113,7 @@ Button.primary:hover { background-color: var(--unity-colors-highlight-background
 .ctab-x { width: 18px; height: 18px; padding: 0; margin: 0 0 0 2px; border-width: 0; border-radius: 999px; background-color: rgba(0, 0, 0, 0); color: var(--unity-colors-label-text, #a0a0a0); font-size: 13px; -unity-text-align: middle-center; opacity: 0; flex-shrink: 0; }
 .ctab-on > .ctab-x, .ctab:hover > .ctab-x { opacity: 0.8; }
 .ctab-x:hover { background-color: rgba(255, 255, 255, 0.12); opacity: 1; }
+.ctab-dot { width: 7px; height: 7px; border-radius: 999px; background-color: rgb(217, 119, 87); margin: 0 2px 0 6px; flex-shrink: 0; }
 .ctab-edit { flex-grow: 1; margin: 0; }
 .tab-plus { align-self: center; margin: 0 0 4px 6px; }
 .spacer { flex-grow: 1; }

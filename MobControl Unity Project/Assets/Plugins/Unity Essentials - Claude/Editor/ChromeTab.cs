@@ -34,6 +34,22 @@ namespace UnityEssentials.Claude
 
         private ClaudeMark _mark;
 
+        /// <summary>An answer came in this conversation while another one was open: an orange dot after the title, until opened</summary>
+        public bool Unread
+        {
+            set
+            {
+                if (value && _dot == null)
+                {
+                    _dot = new VisualElement { tooltip = "New answer" };
+                    _dot.AddToClassList("ctab-dot");
+                    Insert(IndexOf(_title) + 1, _dot);
+                }
+            }
+        }
+
+        private VisualElement _dot;
+
         /// <summary>The conversation this tab shows (null: the new one, not movable)</summary>
         public string ConversationId { get; set; }
 
@@ -100,6 +116,9 @@ namespace UnityEssentials.Claude
 
         /// <summary>A drag is going on: the window does not rebuild the row under it</summary>
         public bool IsDragging { get { return (_dragging); } }
+
+        /// <summary>The title is being renamed in place: a redraw of the row would throw the field away</summary>
+        public bool IsEditing { get; private set; }
 
         private void OnPointerDown(PointerDownEvent e)
         {
@@ -229,6 +248,7 @@ namespace UnityEssentials.Claude
             field.AddToClassList("ctab-edit");
             _title.style.display = DisplayStyle.None;
             Insert(0, field);
+            IsEditing = true;
             bool finished = false;
             void Finish(bool keep)
             {
@@ -237,6 +257,7 @@ namespace UnityEssentials.Claude
                     return;
                 }
                 finished = true;
+                IsEditing = false;
                 string typed = field.value.Trim();
                 if (keep && typed.Length > 0 && typed != _title.text)
                 {

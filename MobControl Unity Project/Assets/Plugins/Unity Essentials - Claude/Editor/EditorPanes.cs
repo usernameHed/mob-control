@@ -117,19 +117,67 @@ namespace UnityEssentials.Claude
             s_showAt = EditorApplication.timeSinceStartup + 0.1;
         }
 
+        /// <summary>The window's whole place on the screen, from the top of its tab row to the bottom of its view. On 6000.6
+        /// EditorWindow.position of a docked window starts at the dock area's top (the tab row) but has only the view's size,
+        /// so it ended one tab row (24 points) short. The dock area's screenPosition less its own borders (DockArea's
+        /// kSideBorders on the right, kBottomBorders at the bottom: the splitter's half) ends exactly where the splitter
+        /// starts (checked on screen pixel by pixel for every pane)</summary>
+        private static Rect Whole(EditorWindow w, object parent = null)
+        {
+            try
+            {
+                parent = parent ?? ParentField?.GetValue(w);
+                Type type = parent?.GetType();
+                PropertyInfo screen = type?.GetProperty("screenPosition", ALL);
+                if (screen != null && type.GetField("m_Panes", ALL) != null && screen.GetValue(parent) is Rect dock && dock.width >= 40 && dock.height >= 40)
+                {
+                    float side = Constant(type, "kSideBorders", 1f), bottom = Constant(type, "kBottomBorders", 2f);
+                    return (Rect.MinMaxRect(dock.x, dock.y, dock.xMax - side, dock.yMax - bottom));
+                }
+            }
+            catch (Exception)
+            {
+                // Unity's inside changed: the window's own place
+            }
+            return (w.position);
+        }
+
+        private static float Constant(Type type, string name, float otherwise)
+        {
+            try
+            {
+                FieldInfo f = type.GetField(name, BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic);
+                object v = f != null && f.IsLiteral ? f.GetRawConstantValue() : f?.GetValue(null);
+                return (v is float x ? x : v is int i ? i : otherwise);
+            }
+            catch (Exception)
+            {
+                return (otherwise);
+            }
+        }
+
         private static string Place(EditorWindow w)
         {
-            Rect r = w.position;
+            Rect r = Whole(w);
             float scale = Scale;
-            return (Int(r.x * scale) + " " + Int(r.y * scale) + " " + Int(r.width * scale) + " " + Int(r.height * scale));
+            return (Edges(r, Scale, ' '));
+        }
+
+        /// <summary>"x y w h" in whole points (pixels on Windows), the edges rounded outwards: a window at a fractional place
+        /// (370.5 wide) is covered to its last point (rounding x and the width each was a point short on the right)</summary>
+        private static string Edges(Rect r, float scale, char between)
+        {
+            if (r.width <= 0 || r.height <= 0)
+            {
+                return ("0" + between + "0" + between + "0" + between + "0");
+            }
+            int x0 = Mathf.FloorToInt(r.xMin * scale + 0.01f), y0 = Mathf.FloorToInt(r.yMin * scale + 0.01f);
+            int x1 = Mathf.CeilToInt(r.xMax * scale - 0.01f), y1 = Mathf.CeilToInt(r.yMax * scale - 0.01f);
+            System.Globalization.CultureInfo c = System.Globalization.CultureInfo.InvariantCulture;
+            return (x0.ToString(c) + between + y0.ToString(c) + between + (x1 - x0).ToString(c) + between + (y1 - y0).ToString(c));
         }
 
         private static float Scale { get { return (WindowsShell.IsWindows ? EditorGUIUtility.pixelsPerPoint : 1f); } }
-
-        private static string Int(float v)
-        {
-            return (Mathf.RoundToInt(v).ToString(System.Globalization.CultureInfo.InvariantCulture));
-        }
 
         private struct Entry
         {
@@ -153,10 +201,7 @@ namespace UnityEssentials.Claude
                 s_ids[id] = e.Window;
                 string title = (e.Window.titleContent?.text ?? e.Window.GetType().Name).Replace('\t', ' ').Replace('\n', ' ').Replace('\r', ' ');
                 text.Append(e.Tab ? "tab" : "pane");
-                foreach (float v in new[] { e.Rect.x, e.Rect.y, e.Rect.width, e.Rect.height, e.Header.x, e.Header.y, e.Header.width, e.Header.height })
-                {
-                    text.Append('\t').Append(Int(v * scale));
-                }
+                text.Append('\t').Append(Edges(e.Rect, scale, '\t')).Append('\t').Append(Edges(e.Header, scale, '\t'));
                 text.Append('\t').Append(id).Append('\t').Append(title).Append('\n');
             }
             string list = text.ToString();
@@ -217,7 +262,7 @@ namespace UnityEssentials.Claude
                 }
                 if (w.position.width >= 40 && w.position.height >= 40 && Shown(w, parent))
                 {
-                    entries.Add(new Entry { Rect = w.position, Window = w, Floating = !w.docked });
+                    entries.Add(new Entry { Rect = Whole(w, parent), Window = w, Floating = !w.docked });
                 }
             }
             return (entries);
@@ -239,7 +284,7 @@ namespace UnityEssentials.Claude
                 {
                     return (true); // a dock area off screen: nothing to offer
                 }
-                Rect content = shown.position;
+                Rect content = Whole(shown, parent);
                 bool floating = !shown.docked;
                 entries.Add(new Entry { Rect = content, Window = shown, Floating = floating });
                 Rect[] headers = Headers(parent, type, list, content);
