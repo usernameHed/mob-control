@@ -20,11 +20,14 @@ namespace UnityEssentials.Claude
             return (_pins.Any(p => p.id == id && p.side == side));
         }
 
-        /// <summary>Right-click on a question or an answer: Pin or Unpin, beside the text's own Copy</summary>
+        /// <summary>Right-click on a question or an answer: copy it whole, Pin or Unpin, beside the text's own Copy</summary>
         private void PinMenu(VisualElement target, Ask ask, string side, string words)
         {
             target.AddManipulator(new ContextualMenuManipulator(e =>
             {
+                // each paragraph is its own label and a selection cannot cross labels: the whole message, as written
+                e.menu.AppendAction(side == "q" ? "Copy the whole question" : "Copy the whole answer", action => EditorGUIUtility.systemCopyBuffer = words ?? "",
+                    string.IsNullOrWhiteSpace(words) ? DropdownMenuAction.Status.Disabled : DropdownMenuAction.Status.Normal);
                 if (IsLocal(ask) || string.IsNullOrEmpty(_root))
                 {
                     return;
