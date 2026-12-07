@@ -74,6 +74,7 @@ namespace UnityEssentials.Claude
 
         private VisualElement _signIn, _chat, _tabs, _composerPics;
         private ScrollView _body;
+        private TextSpanSelection _spanSelection;
         private Label _state, _signInError;
         private TextField _input;
         private Button _send, _stop;
@@ -279,6 +280,8 @@ namespace UnityEssentials.Claude
             // measured, and wrapped lines spilled out of their bubbles
             _body = new ScrollView(ScrollViewMode.Vertical) { horizontalScrollerVisibility = ScrollerVisibility.Hidden, verticalScrollerVisibility = ScrollerVisibility.AlwaysVisible };
             _body.AddToClassList("body");
+            // a selection dragged over several paragraphs, as on the web (a label selects inside itself only)
+            _spanSelection = new TextSpanSelection(rootVisualElement, _body.contentContainer);
             // only his own scrolling (wheel, trackpad, the scrollbar) decides where he reads: the scroll view also moves
             // its value itself while it lays out again, and taking that for him made a resize drift to another message
             _body.RegisterCallback<WheelEvent>(_ => OnUserScrolled(), TrickleDown.TrickleDown);

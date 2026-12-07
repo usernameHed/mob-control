@@ -127,6 +127,14 @@ namespace UnityEssentials.Claude
             RenderThread(scrollToEnd: true);
         }
 
+        internal void VideoPeekForShot(string path)
+        {
+            MediaView.OpenFile(rootVisualElement, path);
+            MediaView view = rootVisualElement.Q<MediaView>();
+            // once the video is prepared (the hover does nothing before), then time for the preview's frame
+            rootVisualElement.schedule.Execute(() => view?.PeekForShot(0.4f)).Every(250).ForDuration(2500);
+        }
+
         internal void OpenFirstPreviewForShot()
         {
             VisualElement card = _body.Query(className: "file-preview").Last() ?? _body.Query(className: MediaView.VideoClass).Last();
@@ -314,6 +322,69 @@ namespace UnityEssentials.Claude
         }
 
         /// <summary>Everything selected, then Down as Unity sends it: the cursor must land at the end</summary>
+        /// <summary>A drag from the middle of the last answer's first text to the middle of its third, sent as the mouse
+        /// sends it; what Cmd+C would copy goes to the console</summary>
+        internal void SpanDragForShot()
+        {
+            List<TextElement> texts = _body.contentContainer.Query(className: "answer").ToList()
+                .Select(a => a.Query<TextElement>().Where(t => t.selection.isSelectable && (t.ClassListContains("md-p") || t.ClassListContains("md-li-text"))).ToList())
+                .LastOrDefault(l => l.Count >= 3) ?? new List<TextElement>();
+            if (texts.Count < 3)
+            {
+                Debug.Log($"Claude chat test: span drag needs an answer with 3 texts");
+                return;
+            }
+            _body.ScrollTo(texts[0]);
+            _body.schedule.Execute(() =>
+            {
+                Vector2 from = texts[0].worldBound.center, to = texts[2].worldBound.center;
+                // one event a frame, each sent once the one before was handled, as a hand would
+                int step = 0;
+                IVisualElementScheduledItem drag = null;
+                drag = _body.schedule.Execute(() =>
+                {
+                    if (step == 0)
+                    {
+                        Mouse(EventType.MouseDown, from);
+                    }
+                    else if (step <= 8)
+                    {
+                        Mouse(EventType.MouseDrag, Vector2.Lerp(from, to, step / 8f));
+                    }
+                    else if (step == 9)
+                    {
+                        Mouse(EventType.MouseUp, to);
+                    }
+                    else
+                    {
+                        drag.Pause();
+                        Debug.Log("Claude chat test: span copies\n" + _spanSelection.Text);
+                    }
+                    step++;
+                }).Every(30);
+            }).ExecuteLater(300);
+        }
+
+        private void Mouse(EventType type, Vector2 at)
+        {
+            // a sent event leaves the pointer's buttons as they were: pressed and let go here as the mouse would
+            Type state = typeof(VisualElement).Assembly.GetType("UnityEngine.UIElements.PointerDeviceState");
+            if (type == EventType.MouseDown)
+            {
+                state?.GetMethod("PressButton", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public)?.Invoke(null, new object[] { PointerId.mousePointerId, 0 });
+            }
+            Event e = new Event { type = type, mousePosition = at, button = 0, clickCount = 1 };
+            using (EventBase evt = type == EventType.MouseDown ? PointerDownEvent.GetPooled(e) : type == EventType.MouseUp ? PointerUpEvent.GetPooled(e) : (EventBase)PointerMoveEvent.GetPooled(e))
+            {
+                evt.target = rootVisualElement.panel.Pick(at) ?? rootVisualElement;
+                rootVisualElement.panel.visualTree.SendEvent(evt);
+            }
+            if (type == EventType.MouseUp)
+            {
+                rootVisualElement.schedule.Execute(() => state?.GetMethod("ReleaseButton", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public)?.Invoke(null, new object[] { PointerId.mousePointerId, 0 }));
+            }
+        }
+
         internal void SelectAllDownForShot()
         {
             _input.SetValueWithoutNotify("one two three");

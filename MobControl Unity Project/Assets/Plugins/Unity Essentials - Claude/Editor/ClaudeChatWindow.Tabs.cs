@@ -110,8 +110,11 @@ namespace UnityEssentials.Claude
         }
 
         /// <summary>The conversations that were working and no longer are get a dot, unless open; the open one loses its dot</summary>
-        private HashSet<string> UnreadRoots(HashSet<string> working)
+        private HashSet<string> UnreadRoots()
         {
+            // waited for: only what the dashboard's list says is working. The open tab's thread can be its saved copy, taken
+            // while it still worked: counted, the dot came back after the tab was opened and left before the fresh read
+            HashSet<string> working = WorkingRoots(listOnly: true);
             HashSet<string> unread = LoadIds(UNREAD_KEY);
             HashSet<string> waited = LoadIds(WAITED_KEY);
             bool changed = false;
@@ -137,7 +140,7 @@ namespace UnityEssentials.Claude
         }
 
         /// <summary>The conversations Claude is answering in: a working follow-up counts for its conversation's root</summary>
-        private HashSet<string> WorkingRoots()
+        private HashSet<string> WorkingRoots(bool listOnly = false)
         {
             HashSet<string> working = new HashSet<string>();
             Dictionary<string, Ask> byId = new Dictionary<string, Ask>();
@@ -159,7 +162,7 @@ namespace UnityEssentials.Claude
                 }
                 working.Add(top.id);
             }
-            if (!string.IsNullOrEmpty(_root) && _thread.Count > 0 && _thread[_thread.Count - 1].IsWorking)
+            if (!listOnly && !string.IsNullOrEmpty(_root) && _thread.Count > 0 && _thread[_thread.Count - 1].IsWorking)
             {
                 working.Add(_root); // the open one, as drawn now (a question just sent is not in the list yet)
             }
@@ -175,7 +178,7 @@ namespace UnityEssentials.Claude
             }
             _tabs.Clear();
             HashSet<string> working = WorkingRoots();
-            HashSet<string> unread = UnreadRoots(working);
+            HashSet<string> unread = UnreadRoots();
             List<Ask> roots = OrderedRoots(true);
             int openAt = string.IsNullOrEmpty(_root) ? roots.Count : roots.FindIndex(r => r.id == _root);
             for (int i = 0; i < roots.Count; i++)
@@ -229,6 +232,13 @@ namespace UnityEssentials.Claude
 
         private void SelectConversation(string id)
         {
+            // seen: its dot goes, and it is no longer waited for (an answer still coming gets a new dot when it ends)
+            HashSet<string> unread = LoadIds(UNREAD_KEY), waited = LoadIds(WAITED_KEY);
+            if (unread.Remove(id) | waited.Remove(id))
+            {
+                SaveIds(UNREAD_KEY, unread);
+                SaveIds(WAITED_KEY, waited);
+            }
             _root = id;
             _startingNew = false;
             _thread.Clear();

@@ -87,8 +87,9 @@ namespace UnityEssentials.Claude
             image.AddToClassList(MediaView.MediaClass);
             image.userData = src;
             image.style.maxWidth = maxWidth;
-            image.tooltip = "Click to see it big";
-            image.RegisterCallback<ClickEvent>(_ => MediaView.Open(image));
+            image.tooltip = "Click to see it big; right-click to copy, download, show or open it";
+            image.RegisterCallback<ClickEvent>(e => { if (e.button == 0) MediaView.Open(image); });
+            MediaMenu.Attach(image);
             if (fit)
             {
                 image.style.width = Length.Percent(100);

@@ -352,7 +352,7 @@ namespace UnityEssentials.Claude
             foreach (string path in files)
             {
                 bool video = MarkdownView.IsVideo(path);
-                VisualElement card = new VisualElement { userData = path, tooltip = path + "\nClick to watch it here; right-click to show it in the " + (WindowsShell.IsWindows ? "Explorer" : "Finder") };
+                VisualElement card = new VisualElement { userData = path, tooltip = path + "\nClick to watch it here; right-click to copy, download, show or open it" };
                 card.AddToClassList("file-preview");
                 card.AddToClassList(MediaView.MediaClass);
                 if (video)
@@ -389,13 +389,10 @@ namespace UnityEssentials.Claude
                 Label name = new Label(Path.GetFileName(path));
                 name.AddToClassList("file-preview-name");
                 card.Add(name);
+                MediaMenu.Attach(card);
                 card.RegisterCallback<PointerUpEvent>(e =>
                 {
-                    if (e.button == 1)
-                    {
-                        ClaudeConnect.ShowFile(path);
-                    }
-                    else if (e.button == 0)
+                    if (e.button == 0)
                     {
                         MediaView.Open(card);
                     }
@@ -670,7 +667,8 @@ namespace UnityEssentials.Claude
                 {
                     chip.AddToClassList(MediaView.VideoClass);
                 }
-                chip.RegisterCallback<ClickEvent>(_ => MediaView.Open(chip));
+                chip.RegisterCallback<ClickEvent>(e => { if (e.button == 0) MediaView.Open(chip); });
+                MediaMenu.Attach(chip);
             }
             else
             {

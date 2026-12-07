@@ -36,6 +36,16 @@ namespace UnityEssentials.Claude
         private readonly Label _time = new Label(), _length = new Label();
         private double _seekedAt = -1; // when the person last moved the bar: the playing time does not pull it back meanwhile
         private int _redraw;           // frames still to draw after a seek while paused
+        // hovering the bar: a small preview above the pointer, that moment's frame and time. The frame comes from a second
+        // player, silent and never playing, that jumps to the hovered time (the one on screen keeps playing)
+        private readonly VisualElement _peek = new VisualElement { pickingMode = PickingMode.Ignore };
+        private readonly Image _peekFrame = new Image { scaleMode = ScaleMode.ScaleToFit, pickingMode = PickingMode.Ignore };
+        private readonly Label _peekTime = new Label { pickingMode = PickingMode.Ignore };
+        private VideoPlayer _scrub;
+        private string _videoPath;
+        private double _scrubWant = -1; // the hovered time still to show; -1: shown
+        private bool _scrubSeeking;
+        private int _scrubPump;         // player loop updates still to run for the preview's frame (edit mode)
         private int _at;
         private VideoPlayer _video;
         private RenderTexture _frames;
@@ -105,6 +115,7 @@ namespace UnityEssentials.Claude
             _seekRow.Add(_time);
             _seek.AddToClassList("mv-seek");
             _seek.Moved += Seek;
+            _seek.Hovered += Peek;
             _seekRow.Add(_seek);
             _length.AddToClassList("mv-time");
             _seekRow.Add(_length);
@@ -125,6 +136,12 @@ namespace UnityEssentials.Claude
             };
             _seekRow.Add(_volume);
             Add(_seekRow);
+            _peek.AddToClassList("mv-peek");
+            _peekFrame.AddToClassList("mv-peek-frame");
+            _peek.Add(_peekFrame);
+            _peekTime.AddToClassList("mv-peek-time");
+            _peek.Add(_peekTime);
+            Add(_peek);
 
             VisualElement bar = new VisualElement();
             bar.AddToClassList("mv-bar");
@@ -251,42 +268,14 @@ namespace UnityEssentials.Claude
             return (b);
         }
 
-        // the copy the viewer already reads: the dashboard gives a file only with the session cookie, so a browser tab or
-        // a download link of its address was refused
-        private async void OpenOutside()
+        private void OpenOutside()
         {
-            string src = Src;
-            try
-            {
-                EditorUtility.OpenWithDefaultApp(await MediaFiles.Local(src));
-            }
-            catch (Exception e)
-            {
-                Debug.LogWarning($"Claude: {src} could not be opened: {e.GetBaseException().Message}");
-                DashboardClient.OpenSent(src);
-            }
+            MediaMenu.Open(Src);
         }
 
-        private async void SaveCopy()
+        private void SaveCopy()
         {
-            string src = Src;
-            string name = SentFile.Parse(src)?.name ?? Path.GetFileName(src.Split('?')[0]);
-            string to = EditorUtility.SaveFilePanel("Save", Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads"),
-                name, Path.GetExtension(name).TrimStart('.'));
-            if (string.IsNullOrEmpty(to))
-            {
-                return;
-            }
-            try
-            {
-                string from = await MediaFiles.Local(src);
-                await System.Threading.Tasks.Task.Run(() => File.Copy(from, to, true));
-                EditorUtility.RevealInFinder(to);
-            }
-            catch (Exception e)
-            {
-                Debug.LogWarning($"Claude: {src} could not be saved: {e.GetBaseException().Message}");
-            }
+            MediaMenu.Download(Src);
         }
 
         private void SideButton(string text, string cls, Action click)
@@ -426,6 +415,7 @@ namespace UnityEssentials.Claude
             {
                 return;
             }
+            _videoPath = path;
             GameObject host = new GameObject("Claude video preview") { hideFlags = HideFlags.HideAndDontSave };
             _video = host.AddComponent<VideoPlayer>();
             _video.playOnAwake = false;
@@ -491,7 +481,17 @@ namespace UnityEssentials.Claude
             }
             // preparing too: outside Play mode, Prepare() never finished without the player loop ("Loading..."
             // forever)
-            if (_video.isPlaying || !_video.isPrepared || _redraw > 0)
+            bool scrubbing = _scrubPump > 0 || (_scrub != null && !_scrub.isPrepared && _peek.style.display == DisplayStyle.Flex);
+            if (scrubbing)
+            {
+                _scrubPump--;
+                if (_scrub.texture != null && _peekFrame.image != _scrub.texture)
+                {
+                    _peekFrame.image = _scrub.texture;
+                }
+                _peekFrame.MarkDirtyRepaint();
+            }
+            if (_video.isPlaying || !_video.isPrepared || _redraw > 0 || scrubbing)
             {
                 _redraw--;
                 EditorApplication.QueuePlayerLoopUpdate();
@@ -519,6 +519,81 @@ namespace UnityEssentials.Claude
             }
             _time.text = Clock(_video.time);
             _length.text = Clock(length);
+        }
+
+        /// <summary>The pointer over the bar (0..1, or -1 when it left): the preview follows it, above the gray point</summary>
+        private void Peek(float at)
+        {
+            if (at < 0f || _video == null || !_video.isPrepared || _video.length <= 0)
+            {
+                _peek.style.display = DisplayStyle.None;
+                return;
+            }
+            double time = at * _video.length;
+            _peekTime.text = Clock(time);
+            _peek.style.display = DisplayStyle.Flex;
+            // above the point, kept inside the view
+            float width = _peek.resolvedStyle.width > 0 ? _peek.resolvedStyle.width : 83f;
+            Vector2 point = _seek.ChangeCoordinatesTo(this, new Vector2(_seek.PointX(at), 0f));
+            _peek.style.left = Mathf.Clamp(point.x - width / 2f, 6f, Mathf.Max(6f, layout.width - width - 6f));
+            _peek.style.bottom = layout.height - _seekRow.layout.yMin + 4f;
+            if (_scrub == null)
+            {
+                OpenScrub();
+            }
+            _scrubWant = time;
+            ScrubNext();
+        }
+
+#if !UNITYESSENTIALS_CLAUDE_STORE
+        internal void PeekForShot(float at)
+        {
+            _seek.HoverForShot(at);
+            Peek(at);
+        }
+#endif
+
+        private void OpenScrub()
+        {
+            GameObject host = new GameObject("Claude video hover preview") { hideFlags = HideFlags.HideAndDontSave };
+            _scrub = host.AddComponent<VideoPlayer>();
+            _scrub.playOnAwake = false;
+            _scrub.source = VideoSource.Url;
+            _scrub.url = _videoPath;
+            _scrub.renderMode = VideoRenderMode.APIOnly;
+            _scrub.audioOutputMode = VideoAudioOutputMode.None;
+            _scrub.skipOnDrop = true;
+            // a player that never played gives no picture: each jump plays it until its first frame, then pauses it there
+            _scrub.sendFrameReadyEvents = true;
+            _scrub.frameReady += (p, frame) =>
+            {
+                if (p != _scrub || !_scrubSeeking)
+                {
+                    return;
+                }
+                p.Pause();
+                _peekFrame.image = p.texture;
+                _peekFrame.MarkDirtyRepaint();
+                _scrubSeeking = false;
+                ScrubNext();
+            };
+            _scrub.prepareCompleted += p => ScrubNext();
+            _scrub.Prepare();
+            _scrubPump = 10;
+        }
+
+        /// <summary>One jump at a time: a pointer moving fast asks only for where it is when the last jump ended</summary>
+        private void ScrubNext()
+        {
+            if (_scrub == null || !_scrub.isPrepared || _scrubSeeking || _scrubWant < 0)
+            {
+                return;
+            }
+            _scrubSeeking = true;
+            _scrub.time = _scrubWant;
+            _scrubWant = -1;
+            _scrub.Play();
+            _scrubPump = 30;
         }
 
         private static string Clock(double seconds)
@@ -648,6 +723,15 @@ namespace UnityEssentials.Claude
                 UnityEngine.Object.DestroyImmediate(_video.gameObject);
             }
             _video = null;
+            if (_scrub != null)
+            {
+                UnityEngine.Object.DestroyImmediate(_scrub.gameObject);
+            }
+            _scrub = null;
+            _scrubWant = -1;
+            _scrubSeeking = false;
+            _peekFrame.image = null;
+            _peek.style.display = DisplayStyle.None;
             if (_frames != null)
             {
                 _frames.Release();
@@ -672,7 +756,10 @@ namespace UnityEssentials.Claude
         private readonly Color _color;
         private float _value;
         private bool _dragging;
+        private float _hover = -1f; // where the pointer is over the bar (0..1), -1: not over it
         public event Action<float> Moved;
+        /// <summary>The pointer over the bar, 0..1; -1 when it leaves</summary>
+        public event Action<float> Hovered;
 
         public SeekBar(Color color)
         {
@@ -691,6 +778,21 @@ namespace UnityEssentials.Claude
                 if (_dragging)
                 {
                     MoveTo(e.localPosition.x);
+                }
+                if (Hovered != null)
+                {
+                    _hover = Mathf.Clamp01((e.localPosition.x - Knob) / Mathf.Max(1f, contentRect.width - 2f * Knob));
+                    MarkDirtyRepaint();
+                    Hovered(_hover);
+                }
+            });
+            RegisterCallback<PointerLeaveEvent>(e =>
+            {
+                if (_hover >= 0f)
+                {
+                    _hover = -1f;
+                    MarkDirtyRepaint();
+                    Hovered?.Invoke(-1f);
                 }
             });
             RegisterCallback<PointerUpEvent>(e =>
@@ -721,6 +823,20 @@ namespace UnityEssentials.Claude
 
         private float Knob { get { return (6f); } }
 
+#if !UNITYESSENTIALS_CLAUDE_STORE
+        internal void HoverForShot(float at)
+        {
+            _hover = at;
+            MarkDirtyRepaint();
+        }
+#endif
+
+        /// <summary>Where a value sits along the bar, in its own points</summary>
+        public float PointX(float value)
+        {
+            return (Mathf.Lerp(Knob, contentRect.width - Knob, Mathf.Clamp01(value)));
+        }
+
         private void Draw(MeshGenerationContext ctx)
         {
             Rect r = contentRect;
@@ -740,6 +856,14 @@ namespace UnityEssentials.Claude
                 p.MoveTo(new Vector2(left, y));
                 p.LineTo(new Vector2(at, y));
                 p.Stroke();
+            }
+            if (_hover >= 0f && !_dragging)
+            {
+                // the gray point under the pointer, where a click would go
+                p.fillColor = new Color(0.75f, 0.75f, 0.75f, 0.9f);
+                p.BeginPath();
+                p.Arc(new Vector2(Mathf.Lerp(left, right, _hover), y), Knob - 1f, 0f, 360f);
+                p.Fill();
             }
             p.fillColor = _color;
             p.BeginPath();

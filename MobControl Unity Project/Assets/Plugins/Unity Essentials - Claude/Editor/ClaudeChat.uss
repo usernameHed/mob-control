@@ -159,6 +159,9 @@ Button.primary:hover { background-color: var(--unity-colors-highlight-background
 .mv-icon:hover { background-color: rgba(255, 255, 255, 0.14); }
 .mv-time { color: rgba(255, 255, 255, 0.85); font-size: 11px; min-width: 38px; -unity-text-align: middle-center; }
 .mv-seek { flex-grow: 1; height: 24px; margin: 0 4px; }
+.mv-peek { display: none; position: absolute; width: 83px; padding: 3px; border-radius: 6px; background-color: rgba(28, 28, 28, 0.95); border-width: 1px; border-color: rgba(255, 255, 255, 0.15); align-items: center; }
+.mv-peek-frame { width: 77px; height: 43px; border-radius: 4px; background-color: rgb(0, 0, 0); }
+.mv-peek-time { color: #ffffff; font-size: 11px; -unity-font-style: bold; margin: 3px 0 1px 0; padding: 0; }
 .mv-volume { width: 64px; height: 24px; margin: 0 6px 0 0; flex-shrink: 0; }
 .mv-with-strip > .mv-side { top: 40%; }
 .mv-note { display: none; position: absolute; left: 16px; right: 16px; top: 48%; bottom: 16px; padding: 8px 10px; border-radius: 8px; background-color: rgba(255, 255, 255, 0.06); }

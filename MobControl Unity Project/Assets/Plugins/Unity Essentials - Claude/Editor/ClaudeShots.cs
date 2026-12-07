@@ -246,6 +246,10 @@ namespace UnityEssentials.Claude
             {
                 window.TypeForShot("A draft that must survive a recompile"); // words in the box
             }
+            if (parts.Length > 1 && parts[1] == "spandrag")
+            {
+                window.SpanDragForShot(); // a selection dragged over three texts of the last answer
+            }
             if (parts.Length > 1 && parts[1] == "selectdown")
             {
                 window.SelectAllDownForShot(); // Cmd+A then Down
@@ -287,6 +291,11 @@ namespace UnityEssentials.Claude
             if (parts.Length > 1 && parts[1].StartsWith("answer:"))
             {
                 window.AnswerForShot(string.Join(" ", parts.Skip(1)).Substring(7).Replace("\\n", "\n"));
+            }
+            // "videopeek=<file>" (no spaces in it): that video big, the pointer over its bar at 40% (the gray point and the preview)
+            if (parts.Length > 1 && parts[1].StartsWith("videopeek="))
+            {
+                window.VideoPeekForShot(parts[1].Substring(10));
             }
             if (parts.Length > 1 && parts[1] == "previewopen")
             {
@@ -341,6 +350,10 @@ namespace UnityEssentials.Claude
             }
             window.Repaint();
             s_shootAt = now + 1.5; // time to draw, and for a first load from the dashboard
+            if (parts.Length > 1 && parts[1].StartsWith("videopeek="))
+            {
+                s_shootAt = now + 4.0; // the video prepared, then the preview's own player prepared and moved
+            }
             s_closeAt = now + IDLE_CLOSE;
         }
 
