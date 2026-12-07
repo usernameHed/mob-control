@@ -64,6 +64,12 @@ about 300 lines, move the oldest entries word for word to `SESSION_HISTORY.md` (
 
 ---
 
+## 2026-12-07: the answer doc for exercises 1-4
+
+- Ugo: a Google Doc with every question of the assignment, a box for his answer and my suggestion under each.
+- Done: doc in his Drive (link in `Docs/EXERCISES.md`); the three Paper.io 2 ads played headless (PO2_03 suggested as
+  the winner), Card Factory competitors researched (Pixel Flow!, Magic Sort, Colony Flow!). Ugo writes the answers.
+
 ## 2026-12-06: reds out of the tower, a softer jam, smaller champions
 
 - Ugo: the red army appears from nowhere; the jam in the middle slows too much; the yellow brutes a bit big, their

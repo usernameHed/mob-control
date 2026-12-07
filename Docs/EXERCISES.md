@@ -3,6 +3,14 @@
 Ugo writes the final answers in his own words (a Google Doc or PDF for Voodoo). This file holds the plan and the
 raw notes. Brief and links: `_Claude/BRIEF.md`.
 
+Ugo's answer doc (every question, a box for his answer, Claude's suggestion under each, 2026-12-07):
+https://docs.google.com/document/d/1eWb5JhzZYNpQIA4TneBho9Pm9vSo9VqvKKaBwLI5_sw/edit (his Drive).
+
+Seen 2026-12-07 (headless phone browser): PO2_01 = donut/food arena, "Swipe to move", 30 s timer. PO2_02 = runner
+intro "Choose your skin!" (cake / burger gate) then the real map, rivals, minimap, "Conquer the map!". PO2_03 = tiny
+round map, "Fill the map to win", 0 to 93% in one loop, stays at 98%. Card Factory = Voodoo conveyor colour sort
+("Card Factory! Relaxing Puzzle"); suggested competitors Pixel Flow!, Magic Sort, Colony Flow! (sources in the doc's research).
+
 ## Exercise 1: Paper.io 2 playable deconstruction
 
 Play each one on a phone (open the link in Chrome on Android and Safari on iPhone) and on desktop. For each, note:
