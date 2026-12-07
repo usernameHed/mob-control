@@ -68,6 +68,8 @@ about 300 lines, move the oldest entries word for word to `SESSION_HISTORY.md` (
 
 - Ugo: cannot select the full text of an answer. Each paragraph is its own UI Toolkit label (no selection across).
 - Done: right-click a message > "Copy the whole answer / question" (UnityEssentials f0071a05, copied here 87f16cb).
+- Then Ugo: make the drag work anyway. `TextSpanSelection`: a drag across labels selects and highlights them all, Cmd+C
+  copies it (Unity internals by reflection, checked in 6.0/6.3/6.6; tested by a simulated drag in a GUI clone). UE 8249e9ef, here c85e9a8.
 
 ## 2026-12-07: the answer doc for exercises 1-4
 
