@@ -64,6 +64,11 @@ about 300 lines, move the oldest entries word for word to `SESSION_HISTORY.md` (
 
 ---
 
+## 2026-12-07: copy a whole answer in the Claude window
+
+- Ugo: cannot select the full text of an answer. Each paragraph is its own UI Toolkit label (no selection across).
+- Done: right-click a message > "Copy the whole answer / question" (UnityEssentials f0071a05, copied here 87f16cb).
+
 ## 2026-12-07: the answer doc for exercises 1-4
 
 - Ugo: a Google Doc with every question of the assignment, a box for his answer and my suggestion under each.
