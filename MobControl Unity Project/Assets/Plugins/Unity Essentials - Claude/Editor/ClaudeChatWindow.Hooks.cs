@@ -367,22 +367,8 @@ namespace UnityEssentials.Claude
 
         private void Mouse(EventType type, Vector2 at)
         {
-            // a sent event leaves the pointer's buttons as they were: pressed and let go here as the mouse would
-            Type state = typeof(VisualElement).Assembly.GetType("UnityEngine.UIElements.PointerDeviceState");
-            if (type == EventType.MouseDown)
-            {
-                state?.GetMethod("PressButton", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public)?.Invoke(null, new object[] { PointerId.mousePointerId, 0 });
-            }
-            Event e = new Event { type = type, mousePosition = at, button = 0, clickCount = 1 };
-            using (EventBase evt = type == EventType.MouseDown ? PointerDownEvent.GetPooled(e) : type == EventType.MouseUp ? PointerUpEvent.GetPooled(e) : (EventBase)PointerMoveEvent.GetPooled(e))
-            {
-                evt.target = rootVisualElement.panel.Pick(at) ?? rootVisualElement;
-                rootVisualElement.panel.visualTree.SendEvent(evt);
-            }
-            if (type == EventType.MouseUp)
-            {
-                rootVisualElement.schedule.Execute(() => state?.GetMethod("ReleaseButton", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public)?.Invoke(null, new object[] { PointerId.mousePointerId, 0 }));
-            }
+            // through the window, as the mouse comes: the label pressed captures the pointer, as it would for a hand
+            SendEvent(new Event { type = type, mousePosition = at, button = 0, clickCount = 1, delta = Vector2.one });
         }
 
         internal void SelectAllDownForShot()

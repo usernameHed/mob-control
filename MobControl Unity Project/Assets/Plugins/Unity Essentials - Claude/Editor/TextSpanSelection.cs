@@ -47,8 +47,8 @@ namespace UnityEssentials.Claude
                 return;
             }
             root.RegisterCallback<PointerDownEvent>(OnDown, TrickleDown.TrickleDown);
-            root.RegisterCallback<PointerMoveEvent>(OnMove, TrickleDown.TrickleDown);
-            root.RegisterCallback<PointerUpEvent>(OnUp, TrickleDown.TrickleDown);
+            root.RegisterCallback<PointerMoveEvent>(OnRootMove, TrickleDown.TrickleDown);
+            root.RegisterCallback<PointerUpEvent>(OnRootUp, TrickleDown.TrickleDown);
             root.RegisterCallback<KeyDownEvent>(OnKey, TrickleDown.TrickleDown);
             root.RegisterCallback<ValidateCommandEvent>(e => { if (e.commandName == "Copy" && _span.Count > 1) e.StopPropagation(); }, TrickleDown.TrickleDown);
             root.RegisterCallback<ExecuteCommandEvent>(e => { if (e.commandName == "Copy" && _span.Count > 1) { Copy(); e.StopPropagation(); } }, TrickleDown.TrickleDown);
@@ -102,9 +102,46 @@ namespace UnityEssentials.Claude
                 return;
             }
             Clear();
+            _anchor?.UnregisterCallback<PointerMoveEvent>(OnAnchorMove, TrickleDown.TrickleDown);
+            _anchor?.UnregisterCallback<PointerUpEvent>(OnAnchorUp, TrickleDown.TrickleDown);
             _anchor = SelectableAt(e.target as VisualElement);
             _pressed = _anchor != null;
             _spanning = false;
+            // the label pressed captures the pointer, and a captured move or release goes to it alone, never through
+            // the window's root: heard on the label itself
+            _anchor?.RegisterCallback<PointerMoveEvent>(OnAnchorMove, TrickleDown.TrickleDown);
+            _anchor?.RegisterCallback<PointerUpEvent>(OnAnchorUp, TrickleDown.TrickleDown);
+        }
+
+        private void OnAnchorMove(PointerMoveEvent e)
+        {
+            OnMove(e);
+            if (_spanning)
+            {
+                e.StopImmediatePropagation(); // the label's own selection must not move back
+            }
+        }
+
+        private void OnAnchorUp(PointerUpEvent e)
+        {
+            OnUp(e);
+        }
+
+        // the root hears what the label pressed does not (the pointer not captured); what reaches that label is its own
+        private void OnRootMove(PointerMoveEvent e)
+        {
+            if (e.target != _anchor)
+            {
+                OnMove(e);
+            }
+        }
+
+        private void OnRootUp(PointerUpEvent e)
+        {
+            if (e.target != _anchor)
+            {
+                OnUp(e);
+            }
         }
 
         private void OnMove(PointerMoveEvent e)
@@ -150,6 +187,10 @@ namespace UnityEssentials.Claude
 
         private void OnUp(PointerUpEvent e)
         {
+            if (!_pressed)
+            {
+                return;
+            }
             _pressed = false;
             if (_spanning)
             {
