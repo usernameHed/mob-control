@@ -70,6 +70,8 @@ about 300 lines, move the oldest entries word for word to `SESSION_HISTORY.md` (
 - Done: right-click a message > "Copy the whole answer / question" (UnityEssentials f0071a05, copied here 87f16cb).
 - Then Ugo: make the drag work anyway. `TextSpanSelection`: a drag across labels selects and highlights them all, Cmd+C
   copies it (Unity internals by reflection, checked in 6.0/6.3/6.6; tested by a simulated drag in a GUI clone). UE 8249e9ef, here c85e9a8.
+- 2026-12-08 Ugo: "doesn't work". The label pressed captures the pointer: real moves go to it alone, never the root.
+  Fixed (UE df84875d, here a2d7b11); tested through `EditorWindow.SendEvent` (the real input path), not panel events.
 
 ## 2026-12-07: the answer doc for exercises 1-4
 
