@@ -525,12 +525,12 @@ namespace MobControl.EditorTools
             GameObject root = new GameObject("Attraction Points");
             AttractionPoint[] points =
             {
-                Point(root.transform, "To the pipe", new Vector3(3.6f, 0f, 6.0f), 3.2f, 1.6f, AttractionPoint.BLUE),
+                Point(root.transform, "To the pipe", new Vector3(3.6f, 0f, 6.0f), 2f, 1.6f, AttractionPoint.BLUE),
                 Point(root.transform, "Onto the tower", new Vector3(0f, 0f, 18f), 7f, 1.2f, AttractionPoint.BLUE),
                 // the pipe's corridor is a dead end for a red coming from the tower: its far mouth is walled in on both
                 // sides by the beams; this point turns them off it toward the middle before they reach it
-                Point(root.transform, "Reds past the pipe", new Vector3(0.6f, 0f, 15.6f), 4.5f, 2.6f, AttractionPoint.RED),
-                Point(root.transform, "Reds down the middle", new Vector3(-0.3f, 0f, 10.5f), 4.2f, 1.4f, AttractionPoint.RED),
+                Point(root.transform, "Reds past the pipe", new Vector3(-0.01f, 0f, 15.6f), 3f, 2.6f, AttractionPoint.RED),
+                Point(root.transform, "Reds down the middle", new Vector3(-0.3f, 0f, 10.5f), 3.54f, 1.4f, AttractionPoint.RED),
             };
             return (points);
         }

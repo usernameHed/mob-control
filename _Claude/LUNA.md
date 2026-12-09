@@ -206,3 +206,5 @@ land on the same project.
   the window"). Solved 2026-12-05.
 - The playable's dev server page (port 8100) may throw `Cannot read properties of undefined (reading
   'StartupScene')` once or twice while the engine scripts are still loading; it recovers by itself.
+- 2026-12-09: on a freshly made clone, stage 1 (`LunaCLI.Export`) runs well over 10 minutes (full import first): give
+  `tools/luna-build.sh` a 30-60 min timeout then, or a killed run looks like a hang.

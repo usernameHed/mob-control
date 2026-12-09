@@ -80,7 +80,7 @@ namespace MobControl.Gameplay
         [LunaPlaygroundField("Soldier size", 14, "Gameplay")]
         [SerializeField] private float _soldierSize = 1.0f;
         [LunaPlaygroundField("Show FPS (development)", 15, "Gameplay")]
-        [SerializeField] private bool _showFps = true;
+        [SerializeField] private bool _showFps = false;
 
         [LunaPlaygroundField("Blue team colour", 1, "Look")]
         [SerializeField] private Color _blueColor = new Color(0.03f, 0.55f, 1f);
