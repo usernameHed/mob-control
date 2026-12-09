@@ -18,6 +18,8 @@ namespace UnityEssentials.Claude
         private void RenderAll(bool scrollToEnd)
         {
             FollowDraft();
+            BusyCompanion.Root = _root; // what the Claude button shown while Unity is busy opens
+            BusyCompanion.History = HistoryText();
             RenderPins();
             RenderProjectChip();
             RenderTabs();
@@ -84,6 +86,13 @@ namespace UnityEssentials.Claude
 
         private void RenderState()
         {
+            // Claude works on a computer: a message now is read at its next step, without stopping it
+            Ask lastAsk = _thread.LastOrDefault();
+            string hint = lastAsk != null && lastAsk.TakesMessages ? "Message Claude: it answers without stopping" : "Ask Claude about this project";
+            if (_input != null && _input.textEdition.placeholder != hint)
+            {
+                _input.textEdition.placeholder = hint;
+            }
             if (_state == null)
             {
                 return;
@@ -91,7 +100,8 @@ namespace UnityEssentials.Claude
             List<Machine> machines = _list?.machines ?? new List<Machine>();
             // the Mac's state is the dashboard's: the local login has no other computer to wait for
             _state.style.display = GuestChat.Active ? DisplayStyle.None : DisplayStyle.Flex;
-            _state.text = _offline ? "Offline, last copy" : machines.Any(m => m.awake) ? "Mac awake" : "Mac asleep";
+            string computer = WindowsShell.IsWindows ? "PC" : "Mac"; // a teammate on Windows reads PC
+            _state.text = _offline ? "Offline, last copy" : machines.Any(m => m.awake) ? computer + " awake" : computer + " asleep";
             _state.EnableInClassList("state-off", _offline || !machines.Any(m => m.awake));
             bool working = _thread.Any(a => a.IsWorking);
             _stop.style.display = working ? DisplayStyle.Flex : DisplayStyle.None;
@@ -282,6 +292,10 @@ namespace UnityEssentials.Claude
             public readonly List<string> answerKeys = new List<string>();
             public VisualElement tail;
             public string tailKey;
+            public VisualElement head;     // the parts before the last, and the last one's message and reply (Cut)
+            public string headKey;
+            public VisualElement unread;   // the messages sent while Claude works, not read yet
+            public string unreadKey;
         }
 
         private readonly Dictionary<string, TurnParts> _turnParts = new Dictionary<string, TurnParts>();
@@ -313,6 +327,10 @@ namespace UnityEssentials.Claude
                 parts.answerKeys.Clear();
                 parts.tail = null;
                 parts.tailKey = null;
+                parts.head = null;
+                parts.headKey = null;
+                parts.unread = null;
+                parts.unreadKey = null;
             }
             FillTurn(turn, parts, ask);
         }
@@ -351,64 +369,80 @@ namespace UnityEssentials.Claude
             row.AddToClassList("file-previews");
             foreach (string path in files)
             {
-                bool video = MarkdownView.IsVideo(path);
-                VisualElement card = new VisualElement { userData = path, tooltip = path + "\nClick to watch it here; right-click to copy, download, show or open it" };
-                card.AddToClassList("file-preview");
-                card.AddToClassList(MediaView.MediaClass);
-                if (video)
-                {
-                    card.AddToClassList(MediaView.VideoClass);
-                }
-                VisualElement still = new VisualElement();
-                still.AddToClassList("file-preview-still");
-                card.Add(still);
-                if (video)
-                {
-                    string made = MediaThumbs.PathFor(path);
-                    if (made != null)
-                    {
-                        still.Add(MediaThumbs.Element(made, 120));
-                    }
-                    else
-                    {
-                        AddStillWhenMade(still, path);
-                    }
-                    Label play = new Label("▶");
-                    play.AddToClassList("file-preview-play");
-                    still.Add(play);
-                }
-                else
-                {
-                    Pictures.Load(path, tex =>
-                    {
-                        Image picture = new Image { image = tex, scaleMode = ScaleMode.ScaleAndCrop, pickingMode = PickingMode.Ignore, style = { height = 120, width = 120f * tex.width / Mathf.Max(1, tex.height) } };
-                        still.Add(picture);
-                        Pictures.Animate(picture, path);
-                    }, () => { }, still);
-                }
-                Label name = new Label(Path.GetFileName(path));
-                name.AddToClassList("file-preview-name");
-                card.Add(name);
-                MediaMenu.Attach(card);
-                card.RegisterCallback<PointerUpEvent>(e =>
-                {
-                    if (e.button == 0)
-                    {
-                        MediaView.Open(card);
-                    }
-                    e.StopPropagation();
-                });
-                row.Add(card);
+                row.Add(PreviewCard(path, Path.GetFileName(path), MarkdownView.IsVideo(path)));
             }
             answer.Add(row);
         }
 
-        /// <summary>A video's still made by Quick Look (a moment), then shown: back on the main thread after the await</summary>
-        private static async void AddStillWhenMade(VisualElement still, string path)
+        /// <summary>A picture or video of the chat as a card: its still (a video's made once, ▶ on it), its name under it,
+        /// in the pictures' black frame; a click opens it big, a right-click copies, downloads, shows or opens it.
+        /// The address is a file of this computer, or a file the dashboard keeps (read into the cache for its still)</summary>
+        internal static VisualElement PreviewCard(string src, string fileName, bool video)
         {
-            if (await MediaThumbs.Make(path, path) && MediaThumbs.PathFor(path) is string made)
+            VisualElement card = new VisualElement { userData = src, tooltip = fileName + "\nClick to watch it here; right-click to copy, download, show or open it" };
+            card.AddToClassList("file-preview");
+            card.AddToClassList(MediaView.MediaClass);
+            if (video)
             {
-                still.Insert(0, MediaThumbs.Element(made, 120));
+                card.AddToClassList(MediaView.VideoClass);
+            }
+            VisualElement still = new VisualElement();
+            still.AddToClassList("file-preview-still");
+            card.Add(still);
+            if (video)
+            {
+                string made = MediaThumbs.PathFor(src);
+                if (made != null)
+                {
+                    still.Add(MediaThumbs.Element(made, 120));
+                }
+                else
+                {
+                    AddStillWhenMade(still, src);
+                }
+                Label play = new Label("▶");
+                play.AddToClassList("file-preview-play");
+                still.Add(play);
+            }
+            else
+            {
+                Pictures.Load(src, tex =>
+                {
+                    Image picture = new Image { image = tex, scaleMode = ScaleMode.ScaleAndCrop, pickingMode = PickingMode.Ignore, style = { height = 120, width = 120f * tex.width / Mathf.Max(1, tex.height) } };
+                    still.Add(picture);
+                    Pictures.Animate(picture, src);
+                }, () => { }, still);
+            }
+            Label name = new Label(fileName);
+            name.AddToClassList("file-preview-name");
+            card.Add(name);
+            MediaMenu.Attach(card);
+            card.RegisterCallback<PointerUpEvent>(e =>
+            {
+                if (e.button == 0)
+                {
+                    MediaView.Open(card);
+                }
+                e.StopPropagation();
+            });
+            return (card);
+        }
+
+        /// <summary>A video's still made by Quick Look (a moment), then shown: back on the main thread after the await. A
+        /// file the dashboard keeps is read into the media cache first (once: the still is kept by its address)</summary>
+        private static async void AddStillWhenMade(VisualElement still, string src)
+        {
+            try
+            {
+                string local = File.Exists(src) ? src : await MediaFiles.Local(src);
+                if (await MediaThumbs.Make(local, src) && MediaThumbs.PathFor(src) is string made)
+                {
+                    still.Insert(0, MediaThumbs.Element(made, 120));
+                }
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning($"Claude: no still for {src}: {e.GetBaseException().Message}");
             }
         }
 
@@ -433,15 +467,30 @@ namespace UnityEssentials.Claude
             bool fresh = parts.answer == null;
             parts.working = ask.IsWorking;
             List<AskBlock> blocks = ask.blocks ?? new List<AskBlock>();
-            int stepsEnd = StepsEnd(blocks, ask.status == "running");
+            // cut at the messages sent while Claude worked: the parts before the last one in a box of their own, drawn
+            // again only when they change; the last part's steps and answer as a turn's always were
+            List<Part> cut = Cut(blocks, ask.status == "running");
+            Part last = cut[cut.Count - 1];
+            string headKey = cut.Count == 1 ? "" : string.Join("\u0002", cut.Take(cut.Count - 1).SelectMany(c => (c.asked != null ? new[] { c.asked } : new AskBlock[0]).Concat(c.reply).Concat(c.steps))
+                .Concat(new[] { last.asked }).Concat(last.reply).Select(BlockKey));
+            if (headKey != parts.headKey)
+            {
+                parts.head?.RemoveFromHierarchy();
+                parts.head = headKey.Length == 0 ? null : Head(ask, cut);
+                parts.headKey = headKey;
+                if (parts.head != null)
+                {
+                    turn.Insert(parts.askedEnd, parts.head);
+                }
+            }
 
-            List<AskBlock> steps = blocks.Take(stepsEnd).Where(b => !string.IsNullOrWhiteSpace(b.text)).ToList();
+            List<AskBlock> steps = last.steps.Where(b => !string.IsNullOrWhiteSpace(b.text)).ToList();
             if (steps.Count > 0)
             {
                 if (parts.steps == null)
                 {
                     parts.steps = StepsFold(ask);
-                    turn.Insert(parts.askedEnd, parts.steps);
+                    turn.Insert(parts.askedEnd + (parts.head != null ? 1 : 0), parts.steps);
                 }
                 string latest = steps[steps.Count - 1].text.Trim().Split('\n').Last();
                 parts.steps.text = ClaudeText.Short(ask.IsWorking ? latest : $"{steps.Count} step{(steps.Count > 1 ? "s" : "")}", 120);
@@ -455,7 +504,7 @@ namespace UnityEssentials.Claude
             }
 
             // the answer in one box: its right-click pins it, its mark shows it pinned
-            List<AskBlock> said = blocks.Skip(stepsEnd).Where(b => b.kind == "note" || (b.kind == "text" && !string.IsNullOrWhiteSpace(b.text))).ToList();
+            List<AskBlock> said = last.answer.Where(b => b.kind == "note" || (b.kind == "text" && !string.IsNullOrWhiteSpace(b.text))).ToList();
             if (fresh)
             {
                 parts.answer = new VisualElement();
@@ -466,10 +515,31 @@ namespace UnityEssentials.Claude
                 i => said[i].kind == "note" ? MarkdownView.Text(said[i].text, "note", rich: false) : MarkdownView.Render(said[i].text));
             if (fresh && !ask.IsWorking)
             {
-                PinMenu(parts.answer, ask, "a", string.Join("\n\n", blocks.Skip(stepsEnd).Where(b => b.kind == "text").Select(b => b.text)));
-                AddFilePreviews(parts.answer, blocks.Skip(stepsEnd).Where(b => b.kind == "text").Select(b => b.text));
+                List<AskBlock> answered = last.answer.Count > 0 || last.asked == null ? last.answer : last.reply;
+                PinMenu(parts.answer, ask, "a", string.Join("\n\n", answered.Where(b => b.kind == "text").Select(b => b.text)));
+                AddFilePreviews(parts.answer, last.answer.Where(b => b.kind == "text").Select(b => b.text));
             }
             MarkPinned(turn, ask.id);
+
+            // sent while Claude works, not read yet: under its work, faded, saying Claude reads it without stopping
+            List<AskAdded> unread = ask.status == "running" ? ask.Unread : new List<AskAdded>();
+            string unreadKey = string.Join(",", unread.Select(m => m.id));
+            if (unreadKey != parts.unreadKey)
+            {
+                parts.unread?.RemoveFromHierarchy();
+                parts.unread = null;
+                parts.unreadKey = unreadKey;
+                if (unread.Count > 0)
+                {
+                    parts.unread = new VisualElement();
+                    foreach (AskAdded m in unread)
+                    {
+                        parts.unread.Add(Added(m.text, m.pics, read: false));
+                    }
+                    parts.unread.Add(SendUnreadNow());
+                    turn.Insert(turn.IndexOf(parts.answer) + 1, parts.unread);
+                }
+            }
 
             string tailKey = TailKey(ask);
             if (tailKey != parts.tailKey)
@@ -485,6 +555,84 @@ namespace UnityEssentials.Claude
                     turn.Add(parts.tail);
                 }
             }
+        }
+
+        /// <summary>The parts of a turn before its last one (see <see cref="Cut"/>): each one's work folded, each message sent
+        /// while Claude worked as a bubble where Claude read it, with Claude's words about it; and the last part's message
+        /// and words (its work and answer are drawn by FillTurn)</summary>
+        private VisualElement Head(Ask ask, List<Part> cut)
+        {
+            VisualElement head = new VisualElement();
+            for (int k = 0; k < cut.Count; k++)
+            {
+                Part part = cut[k];
+                if (part.asked != null)
+                {
+                    head.Add(Added(part.asked.text, ask.added?.FirstOrDefault(m => m.id == part.asked.id)?.pics, read: true));
+                }
+                foreach (AskBlock b in part.reply.Where(b => !string.IsNullOrWhiteSpace(b.text)))
+                {
+                    head.Add(b.kind == "note" ? MarkdownView.Text(b.text, "note", rich: false) : MarkdownView.Render(b.text));
+                }
+                List<AskBlock> steps = part.steps.Where(b => !string.IsNullOrWhiteSpace(b.text)).ToList();
+                if (k < cut.Count - 1 && steps.Count > 0)
+                {
+                    string key = ask.id + "#part" + k;
+                    Foldout fold = new Foldout { text = $"{steps.Count} step{(steps.Count > 1 ? "s" : "")}", value = _openFolds.Contains(key) };
+                    fold.AddToClassList("steps");
+                    fold.RegisterValueChangedCallback(e => { if (e.target == fold) { if (e.newValue) _openFolds.Add(key); else _openFolds.Remove(key); } });
+                    for (int i = 0; i < steps.Count; i++)
+                    {
+                        fold.Add(Step(ask, steps[i], 1000 * (k + 1) + i));
+                    }
+                    head.Add(fold);
+                }
+            }
+            return (head);
+        }
+
+        /// <summary>A message sent while Claude worked: its bubble, and a line under it saying whether Claude read it (it
+        /// answers it, then goes on with its work)</summary>
+        private static VisualElement Added(string text, List<string> pics, bool read)
+        {
+            VisualElement box = new VisualElement();
+            box.AddToClassList("added");
+            box.EnableInClassList("added-unread", !read);
+            Asked(box, text, pics ?? new List<string>());
+            Label meta = new Label(read ? "✓  Read while working" : "Claude reads it at its next step, without stopping");
+            meta.AddToClassList("added-meta");
+            box.Add(meta);
+            return (box);
+        }
+
+        /// <summary>Under the messages Claude has not read yet: a first click asks "Send now?", a second stops Claude and
+        /// they go at once as the next question (a stopped run keeps its unread messages as the kept one)</summary>
+        private VisualElement SendUnreadNow()
+        {
+            VisualElement meta = new VisualElement();
+            meta.AddToClassList("kept-meta");
+            Button now = new Button { text = "↑  Send now", tooltip = "Stop Claude and send it at once" };
+            now.AddToClassList("kept-send");
+            bool armed = false;
+            void Arm(bool on)
+            {
+                armed = on;
+                now.text = on ? "Send now?" : "↑  Send now";
+                now.EnableInClassList("kept-armed", on);
+            }
+            now.clicked += () =>
+            {
+                if (armed)
+                {
+                    Arm(false);
+                    _ = SendKeptNow();
+                    return;
+                }
+                Arm(true);
+                now.schedule.Execute(() => Arm(false)).ExecuteLater(3000);
+            };
+            meta.Add(now);
+            return (meta);
         }
 
         /// <summary>What the line under a turn says depends on: drawn again only when this changes</summary>
@@ -527,9 +675,22 @@ namespace UnityEssentials.Claude
                 }
                 // the bubble in a row pushed right: its text then wraps at the bubble's own width, also after a resize
                 // (aligned right inside a column, the layout measured it at the column's width and it spilled over)
+                (string quote, string said) = SplitQuote(part.text);
+                if (quote.Length > 0)
+                {
+                    // a reply: the message answered, small above the question
+                    VisualElement quoted = new VisualElement();
+                    quoted.AddToClassList("q-row");
+                    quoted.Add(MarkdownView.Text(quote, "q-quote", rich: false));
+                    turn.Add(quoted);
+                }
+                if (said.Length == 0)
+                {
+                    continue;
+                }
                 VisualElement row = new VisualElement();
                 row.AddToClassList("q-row");
-                Label bubble = MarkdownView.Text(part.text, "q", rich: false);
+                Label bubble = MarkdownView.Text(said, "q", rich: false);
                 row.Add(bubble);
                 // its widest in pixels, from the row's real width: a percentage max-width was measured wrong and the
                 // wrapped lines spilled out of the bubble

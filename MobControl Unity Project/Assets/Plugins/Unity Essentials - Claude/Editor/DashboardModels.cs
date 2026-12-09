@@ -1,17 +1,37 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace UnityEssentials.Claude
 {
     // The dashboard's shapes (dashboard repo, shared/ask.ts), as JsonUtility reads them: plain fields, no properties.
     // One Ask is one question and its answer; a conversation is a chain of them linked by `parent`.
 
-    /// <summary>One part of an answer: thinking, text, a tool call or a note</summary>
+    /// <summary>One part of an answer: thinking, text, a tool call, a note, or a message sent while Claude worked
+    /// ("asked", where Claude read it; `id` is its id in <see cref="Ask.added"/>)</summary>
     [Serializable]
     public class AskBlock
     {
-        public string kind; // thinking, text, tool, note
+        public string kind; // thinking, text, tool, note, asked
         public string text;
+        public string id;
+    }
+
+    /// <summary>A message sent to a run while Claude works: Claude Code reads it at its next step, answers and goes on</summary>
+    [Serializable]
+    public class AskAdded
+    {
+        public string id;
+        public string text;
+        public List<string> pics = new List<string>();
+        public long at;
+    }
+
+    /// <summary>POST /api/asks/:id/add: whether the run took it (false: it ended, or it is not a computer's run)</summary>
+    [Serializable]
+    public class AddReply
+    {
+        public bool ok;
     }
 
     /// <summary>How much of the model's context window the conversation uses</summary>
@@ -41,8 +61,19 @@ namespace UnityEssentials.Claude
         public string effort;
         public string device;
         public AskContext context;
+        public List<AskAdded> added = new List<AskAdded>(); // messages sent while it ran
 
         public bool IsWorking { get { return (status == "queued" || status == "running"); } }
+
+        /// <summary>Claude reads a message now, while it works: a computer's run going on (the cloud's answer, or a
+        /// question still waiting, keeps it for when Claude is done)</summary>
+        public bool TakesMessages { get { return (status == "running" && engine != "api" && updatedAt != 0); } }
+
+        /// <summary>The messages sent while it works that Claude has not read yet</summary>
+        public List<AskAdded> Unread
+        {
+            get { return ((added ?? new List<AskAdded>()).Where(m => !(blocks ?? new List<AskBlock>()).Any(b => b.kind == "asked" && b.id == m.id)).ToList()); }
+        }
     }
 
     /// <summary>A computer that can answer: its name, whether it is awake and busy</summary>
@@ -61,6 +92,7 @@ namespace UnityEssentials.Claude
     {
         public List<Ask> asks = new List<Ask>();
         public List<Ask> roots = new List<Ask>();
+        public List<string> working = new List<string>(); // the conversations Claude works in now, by their first question
         public string latest;
         public bool awake;
         public bool api; // the cloud (Anthropic's API) can answer when every computer is off

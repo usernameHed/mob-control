@@ -959,7 +959,25 @@ namespace UnityEssentials.Claude
     {
         private static readonly string Folder = ClaudePaths.In("media");
 
-        public static async System.Threading.Tasks.Task<string> Local(string src)
+        // the downloads under way, one per file: a preview, Show in Finder and Copy asked together share it (each starting
+        // its own sent a dozen copies of an 86 MB video at once, none of them ever finishing)
+        private static readonly Dictionary<string, System.Threading.Tasks.Task<string>> _downloading = new Dictionary<string, System.Threading.Tasks.Task<string>>();
+
+        public static System.Threading.Tasks.Task<string> Local(string src)
+        {
+            lock (_downloading)
+            {
+                if (_downloading.TryGetValue(src, out System.Threading.Tasks.Task<string> running) && !running.IsCompleted)
+                {
+                    return (running);
+                }
+                System.Threading.Tasks.Task<string> task = Fetch(src);
+                _downloading[src] = task;
+                return (task);
+            }
+        }
+
+        private static async System.Threading.Tasks.Task<string> Fetch(string src)
         {
             string own = DashboardClient.LocalPath(src);
             if (own != null && File.Exists(own))

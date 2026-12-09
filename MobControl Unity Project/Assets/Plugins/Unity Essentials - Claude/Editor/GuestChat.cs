@@ -212,7 +212,10 @@ namespace UnityEssentials.Claude
                 run.ReadNew();
                 while (ask != null && run.Lines.TryDequeue(out string line))
                 {
-                    Apply(ask, line);
+                    if (Apply(ask, line))
+                    {
+                        GuestClaude.EndInput(run); // the answer ended: Claude Code stops once done with what it read
+                    }
                 }
                 if (ended && run.Lines.IsEmpty)
                 {
@@ -225,11 +228,17 @@ namespace UnityEssentials.Claude
             SaveSoon();
         }
 
-        private static void Apply(Ask ask, string line)
+        /// <summary>One line of Claude Code's into the ask; true on the answer's final result</summary>
+        private static bool Apply(Ask ask, string line)
         {
             if (!line.StartsWith("{"))
             {
-                return; // what the shell's startup files printed
+                return (false); // what the shell's startup files printed
+            }
+            if (line.Contains("\"isReplay\":true"))
+            {
+                Read(ask, line);
+                return (false);
             }
             CliLine cli;
             try
@@ -238,8 +247,9 @@ namespace UnityEssentials.Claude
             }
             catch (Exception)
             {
-                return;
+                return (false);
             }
+            bool final = false;
             GuestConversation conv = ConversationOf(ask.id);
             if (cli.type == "system" && cli.subtype == "init")
             {
@@ -274,13 +284,85 @@ namespace UnityEssentials.Claude
                     ask.blocks.Add(new AskBlock { kind = "text", text = string.IsNullOrEmpty(cli.result) ? "Claude Code reported an error." : cli.result });
                     ask.status = "error";
                 }
-                else
-                {
-                    ask.status = "done";
-                }
+                // done once Claude Code has stopped (Finish): a message sent just before the end is still being answered
+                final = true;
             }
             ask.updatedAt = ClaudeText.NowMs();
             s_dirty = true;
+            return (final);
+        }
+
+        /// <summary>What Claude Code gets before a message sent while it works</summary>
+        private const string ADDED_NOTE = "[Sent while you were working on the request above: answer it now, in a few words, then go on with that work, unless it changes what is wanted.]";
+
+        /// <summary>A message sent while Claude works, as Claude Code gets it: the note, the words, the files sent with it</summary>
+        private static string Told(AskAdded m)
+        {
+            List<string> files = (m.pics ?? new List<string>()).Select(src => (src, path: DashboardClient.LocalPath(src))).Where(f => f.path != null && File.Exists(f.path))
+                .Select(f => $"- {f.path} ({SentFile.Parse(f.src)?.name ?? Path.GetFileName(f.path)})").ToList();
+            return (ADDED_NOTE + "\n\n" + m.text + (files.Count > 0 ? "\n\n[Files sent with it, on this computer: read them]\n" + string.Join("\n", files) : ""));
+        }
+
+        /// <summary>Claude Code said back a message it read: one sent while it worked is marked there in the answer</summary>
+        private static void Read(Ask ask, string line)
+        {
+            string said;
+            try
+            {
+                said = JsonUtility.FromJson<CliReplay>(line)?.message?.content;
+            }
+            catch (Exception)
+            {
+                return;
+            }
+            AskAdded m = string.IsNullOrEmpty(said) ? null : ask.Unread.FirstOrDefault(x => Told(x) == said);
+            if (m != null)
+            {
+                ask.blocks.Add(new AskBlock { kind = "asked", id = m.id, text = m.text });
+                ask.updatedAt = ClaudeText.NowMs();
+                s_dirty = true;
+            }
+        }
+
+        /// <summary>A message for Claude while it works: given to its run at once; false when that run is not going (ended,
+        /// closing), the window then keeps it for when Claude is done</summary>
+        private static bool Add(string id, GuestAddBody body)
+        {
+            Ask ask = FindAsk(id);
+            GuestClaude.Run run = Runs.FirstOrDefault(r => r.AskId == id);
+            if (ask == null || ask.status != "running" || run == null || run.Ended)
+            {
+                return (false);
+            }
+            ask.added = ask.added ?? new List<AskAdded>();
+            if (ask.added.Any(x => x.id == body.id))
+            {
+                return (true); // sent again
+            }
+            AskAdded m = new AskAdded { id = string.IsNullOrEmpty(body.id) ? "add_" + Guid.NewGuid().ToString("N").Substring(0, 16) : body.id, text = body.text ?? "", pics = (body.pics ?? new List<string>()).Select(KeptPicture).ToList(), at = ClaudeText.NowMs() };
+            if (!GuestClaude.Tell(run, Told(m)))
+            {
+                return (false);
+            }
+            ask.added.Add(m);
+            ask.updatedAt = ClaudeText.NowMs();
+            Save();
+            return (true);
+        }
+
+        /// <summary>The messages sent to a run that Claude never read (it ended or was stopped first): kept for when Claude is
+        /// done, so they still go, as the next question</summary>
+        private static void KeepUnread(Ask ask)
+        {
+            GuestConversation conv = ConversationOf(ask.id);
+            if (conv == null)
+            {
+                return;
+            }
+            foreach (AskAdded m in ask.Unread)
+            {
+                conv.next = KeptMessages.Join(conv.next, m.text, m.pics ?? new List<string>());
+            }
         }
 
         private static AskBlock ToBlock(CliBlock block)
@@ -309,7 +391,12 @@ namespace UnityEssentials.Claude
 
         private static void Finish(GuestClaude.Run run, Ask ask)
         {
-            if (ask == null || !ask.IsWorking)
+            if (ask == null)
+            {
+                return;
+            }
+            KeepUnread(ask);
+            if (!ask.IsWorking)
             {
                 return;
             }
@@ -402,6 +489,10 @@ namespace UnityEssentials.Claude
                 }
                 Save();
                 return (JsonUtility.ToJson(taken));
+            }
+            else if (what == "add" && verb == "POST")
+            {
+                return (JsonUtility.ToJson(new AddReply { ok = Add(id, JsonUtility.FromJson<GuestAddBody>(json)) }));
             }
             else if (what == "pins" && verb == "PUT")
             {
@@ -574,6 +665,7 @@ namespace UnityEssentials.Claude
             {
                 ask.status = "cancelled";
                 ask.updatedAt = ClaudeText.NowMs();
+                KeepUnread(ask);
                 s_dirty = true;
             }
         }
@@ -625,6 +717,13 @@ namespace UnityEssentials.Claude
         }
 
         #endregion
+
+        /// <summary>Claude Code's session of a local conversation (for `claude --resume`), or null</summary>
+        public static string SessionOf(string root)
+        {
+            string session = ConversationOf(root)?.session;
+            return (string.IsNullOrEmpty(session) ? null : session);
+        }
 
         private static GuestConversation ConversationOf(string askId)
         {

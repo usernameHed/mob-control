@@ -49,6 +49,35 @@ namespace UnityEssentials.Claude
             RenderThread(scrollToEnd: true);
         }
 
+        /// <summary>A turn Claude still works on, with a message it read while working (answered, the work went on) and one
+        /// it has not read yet, drawn only (never saved): the screenshot hook checks how they look. The real conversation
+        /// comes back at the next read</summary>
+        internal void ShowWhileWorkingForShot()
+        {
+            long now = ClaudeText.NowMs();
+            Ask fake = new Ask
+            {
+                id = "ask_shotworking", prompt = "Build the Android version and upload it", engine = "claude-code", status = "running", createdAt = now, updatedAt = now,
+                blocks = new List<AskBlock>
+                {
+                    new AskBlock { kind = "thinking", text = "Starting the build" },
+                    new AskBlock { kind = "tool", text = "Bash ./build.sh android" },
+                    new AskBlock { kind = "asked", id = "add_shot1", text = "How long does a build take?" },
+                    new AskBlock { kind = "text", text = "About 4 minutes for Android. Going on with the upload." },
+                    new AskBlock { kind = "tool", text = "Bash ./upload.sh" },
+                },
+                added = new List<AskAdded>
+                {
+                    new AskAdded { id = "add_shot1", text = "How long does a build take?", at = now },
+                    new AskAdded { id = "add_shot2", text = "And send me the link once it is up", at = now },
+                },
+            };
+            _thread.Add(fake);
+            _nextRefresh = EditorApplication.timeSinceStartup + 15; // read again then: the real conversation back
+            _nextPoll = EditorApplication.timeSinceStartup + 30;    // never polled meanwhile (the server has no such question)
+            RenderThread(scrollToEnd: true);
+        }
+
         internal void NewConversationForShot()
         {
             NewConversation();

@@ -52,6 +52,12 @@ namespace UnityEssentials.Claude
             Timeout = TimeSpan.FromSeconds(120) // an upload of a big file takes a while
         };
 
+        // files read from the dashboard: no time limit on the whole answer (DownloadTo stops on a stall instead)
+        private static readonly HttpClient Downloads = new HttpClient(new HttpClientHandler { UseCookies = false, AllowAutoRedirect = false })
+        {
+            Timeout = System.Threading.Timeout.InfiniteTimeSpan
+        };
+
         public static bool SignedIn { get { return (!string.IsNullOrEmpty(SessionStore.Cookie) || GuestChat.Active); } }
 #else
         public static bool SignedIn { get { return (GuestChat.Active); } }
@@ -194,6 +200,14 @@ namespace UnityEssentials.Claude
         public static async Task<List<PinInfo>> Pin(string root, string id, string side, bool on)
         {
             return (JsonUtility.FromJson<PinsReply>(await Send(HttpMethod.Put, $"/api/asks/{root}/pins", "{\"id\":" + ClaudeText.Json(id) + ",\"side\":" + ClaudeText.Json(side) + ",\"on\":" + (on ? "true" : "false") + "}")).pins);
+        }
+
+        /// <summary>A message for Claude while it works (POST /api/asks/:id/add): read at its next step, answered, the work goes
+        /// on. False when that run is not going (ended meanwhile, the cloud's answer): keep it for when Claude is done</summary>
+        public static async Task<bool> Add(string id, AskAdded m)
+        {
+            string body = "{\"id\":" + ClaudeText.Json(m.id) + ",\"text\":" + ClaudeText.Json(m.text) + ",\"pics\":[" + string.Join(",", (m.pics ?? new List<string>()).Select(ClaudeText.Json)) + "]}";
+            return (JsonUtility.FromJson<AddReply>(await Send(HttpMethod.Post, $"/api/asks/{id}/add", body))?.ok ?? false);
         }
 
         public static Task Cancel(string id)
@@ -442,7 +456,7 @@ namespace UnityEssentials.Claude
                     try
                     {
                         // only until the answer starts: the file itself may take minutes
-                        sent = await Http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead);
+                        sent = await Downloads.SendAsync(req, HttpCompletionOption.ResponseHeadersRead);
                     }
                     catch (Exception e)
                     {
@@ -452,10 +466,26 @@ namespace UnityEssentials.Claude
                     Check(res);
                     await Task.Run(async () =>
                     {
+                        // no limit on the whole file (a video of a hundred MB takes minutes): only on a stall, no byte for a minute
                         using (System.IO.Stream from = await res.Content.ReadAsStreamAsync())
                         using (System.IO.FileStream to = new System.IO.FileStream(temp, System.IO.FileMode.Create, System.IO.FileAccess.Write, System.IO.FileShare.None, 81920, true))
                         {
-                            await from.CopyToAsync(to, 81920);
+                            byte[] buffer = new byte[81920];
+                            while (true)
+                            {
+                                using System.Threading.CancellationTokenSource stall = new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(60));
+                                Task<int> reading = from.ReadAsync(buffer, 0, buffer.Length, stall.Token);
+                                if (await Task.WhenAny(reading, Task.Delay(TimeSpan.FromSeconds(60))) != reading)
+                                {
+                                    throw new OfflineException("The download stalled", null);
+                                }
+                                int got = await reading;
+                                if (got <= 0)
+                                {
+                                    break;
+                                }
+                                await to.WriteAsync(buffer, 0, got);
+                            }
                         }
                     });
 #else

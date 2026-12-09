@@ -40,6 +40,7 @@ namespace UnityEssentials.Claude
         private VisualElement _pinBar;
         private int _pinAt = -1;             // the pin the bar shows; -1: the newest
         private KeptNext _next;              // the message kept for when Claude is done in this conversation, as on the dashboard
+        private int _keptSaving;             // saves of the kept message still on their way: the server's copy is older
         private double _nextChangedAt;       // changed here: the server's older copy is not taken back for a few seconds
         private double _nextTakeAt;
         private bool _sendNowArmed;
@@ -199,6 +200,7 @@ namespace UnityEssentials.Claude
             root.Add(_signIn = BuildSignIn());
             root.Add(_chat = BuildChat());
             FollowDraft(); // the typed text is back at once, not after the first answer of the dashboard
+            BusyCompanion.Start(); // the small Claude button shown over Unity while it compiles or builds
             ShowPage();
             RenderWaiting();
             if (DashboardClient.SignedIn)
@@ -315,6 +317,7 @@ namespace UnityEssentials.Claude
 
             VisualElement composer = new VisualElement();
             composer.AddToClassList("composer");
+            composer.Add(_replyBar = BuildReplyBar());
             _composerPics = new VisualElement();
             _composerPics.AddToClassList("pics");
             composer.Add(_composerPics);
@@ -405,6 +408,11 @@ namespace UnityEssentials.Claude
                 menu.AddItem(new GUIContent("Open the dashboard"), false, () => Application.OpenURL(DashboardClient.BaseUrl));
             }
 #endif
+            // the open conversation elsewhere, as a tab's right click (Olivier's "Continue in VS Code" is its VS Code line)
+            foreach (OpenTarget target in OpenTarget.For(_root, HistoryText()))
+            {
+                menu.AddItem(new GUIContent("Open in/" + target.label), false, target.Run);
+            }
             menu.AddItem(new GUIContent("Reload"), false, () => _ = Reload(scrollToEnd: true));
             if (ProjectSetup.Offered)
             {
@@ -412,6 +420,11 @@ namespace UnityEssentials.Claude
             }
             menu.AddDisabledItem(new GUIContent($"Project: {_project}"));
             menu.AddItem(new GUIContent("Settings"), false, () => SettingsService.OpenProjectSettings(ClaudePreferences.PATH));
+            menu.AddItem(new GUIContent("Claude button while Unity is busy"), BusyCompanion.On, () =>
+            {
+                BusyCompanion.On = !BusyCompanion.On;
+                BusyCompanion.Start();
+            });
             menu.AddSeparator("");
             menu.AddItem(new GUIContent("Sign out"), false, SignOutHere);
             menu.ShowAsContext();
@@ -450,6 +463,56 @@ namespace UnityEssentials.Claude
                 }
             }
             return (end);
+        }
+
+        /// <summary>A turn cut at the messages sent while Claude worked (shared/ask.ts turnParts): the work before the first,
+        /// then each message with the words Claude wrote right after reading it (`reply`, shown, not folded), then its work
+        /// on; only the last part has an answer. No message sent: one part, the steps then the answer, as before</summary>
+        private sealed class Part
+        {
+            public AskBlock asked;
+            public List<AskBlock> reply = new List<AskBlock>();
+            public List<AskBlock> steps = new List<AskBlock>();
+            public List<AskBlock> answer = new List<AskBlock>();
+        }
+
+        private static List<Part> Cut(List<AskBlock> blocks, bool running)
+        {
+            List<(AskBlock asked, List<AskBlock> blocks)> raw = new List<(AskBlock, List<AskBlock>)> { (null, new List<AskBlock>()) };
+            foreach (AskBlock b in blocks.Where(b => b != null))
+            {
+                if (b.kind == "asked")
+                {
+                    raw.Add((b, new List<AskBlock>()));
+                }
+                else
+                {
+                    raw[raw.Count - 1].blocks.Add(b);
+                }
+            }
+            List<Part> parts = new List<Part>();
+            for (int k = 0; k < raw.Count; k++)
+            {
+                List<AskBlock> all = raw[k].blocks;
+                int r = 0;
+                if (raw[k].asked != null)
+                {
+                    while (r < all.Count && all[r].kind != "tool")
+                    {
+                        r++;
+                    }
+                }
+                List<AskBlock> rest = all.Skip(r).ToList();
+                int end = k == raw.Count - 1 ? StepsEnd(rest, running) : rest.Count;
+                parts.Add(new Part
+                {
+                    asked = raw[k].asked,
+                    reply = all.Take(r).Where(b => b.kind != "thinking").ToList(),
+                    steps = all.Take(r).Where(b => b.kind == "thinking").Concat(rest.Take(end)).ToList(),
+                    answer = rest.Skip(end).ToList(),
+                });
+            }
+            return (parts);
         }
 
         /// <summary>A question typed here and not yet on the server (its updatedAt is still 0)</summary>

@@ -5,7 +5,7 @@ project, edits the scripts, and checks its work in the editor (it recompiles, ru
 game). Editor only: nothing of it goes into your builds.
 
 ## What you need
-- Unity 6 (6000.3 or newer).
+- Unity 6 (6000.0 or newer).
 - Claude Code, Anthropic's command line tool, on this computer.
 - A Claude plan (Pro or Max), or an Anthropic API key (you pay for what you use).
 

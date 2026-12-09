@@ -87,7 +87,7 @@ namespace UnityEssentials.Claude
         /// nothing happens, it should be a button")</summary>
         private static void AddToolsButton(VisualElement bar)
         {
-            if (!ProjectTools.Items().Any(i => i.State == ProjectTools.State.MISSING || i.State == ProjectTools.State.FAILED))
+            if (!ProjectTools.Items().Any(i => i.Id != ProjectTools.WHISPER && (i.State == ProjectTools.State.MISSING || i.State == ProjectTools.State.FAILED)))
             {
                 return;
             }

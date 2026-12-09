@@ -222,6 +222,10 @@ namespace UnityEssentials.Claude
             {
                 window.ShowKeptForShot(); // a message kept for later, drawn only
             }
+            if (parts.Length > 1 && parts[1] == "working")
+            {
+                window.ShowWhileWorkingForShot(); // messages sent while Claude works, one read, one not yet, drawn only
+            }
             if (parts.Length > 1 && parts[1] == "new")
             {
                 window.NewConversationForShot(); // "+": a new, empty conversation

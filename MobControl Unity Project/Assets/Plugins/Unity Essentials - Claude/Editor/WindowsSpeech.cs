@@ -13,7 +13,7 @@ namespace UnityEssentials.Claude
     /// <summary>
     /// Click to talk's words on Windows, as AppleSpeech on a Mac: Windows' own desktop speech recognition (System.Speech,
     /// in every Windows 10 and 11, offline, free, no account), through Windows PowerShell 5.1. Same calls as AppleSpeech
-    /// (Supported, Prepare, Hear a WAV, Heard back), so ClaudeTalk records with Unity's Microphone and treats both alike:
+    /// (Supported, Prepare, Hear a WAV, Heard back), so ClaudeTalk records (WindowsMicrophone) and treats both alike:
     /// a pass every 2 s while talking, the whole recording once more at the stop. One PowerShell is kept running for the
     /// editor's session once the first words are asked (a line in, a line out), so a pass does not wait for it to start.
     /// The language: the one asked, else Windows' display language, else the first recognizer installed; none installed

@@ -17,7 +17,8 @@ namespace UnityEssentials.Claude
     /// Written by Apple's speech recognition on the Mac (AppleSpeech: on the computer, free, for everyone, 2026-12-02) and
     /// by Windows' own (WindowsSpeech, System.Speech, when a recognizer is installed); not offered on Linux. On a Mac the
     /// voice is recorded by a small app of its own (MacMicrophone), which macOS asks for the microphone in its name: Unity
-    /// opened from Unity Hub only ever gets silence from its own Microphone. On Windows, Unity's Microphone.
+    /// opened from Unity Hub only ever gets silence from its own Microphone. On Windows by winmm (WindowsMicrophone): Unity's
+    /// Microphone finds no device in a project with Unity audio off (FMOD games).
     /// It works only while it records (a 60 ms tick, the Mac app's status read every 250 ms), never on a repaint.
     /// </summary>
     internal sealed class ClaudeTalk : Button
@@ -44,8 +45,11 @@ namespace UnityEssentials.Claude
         private int _session;
         private string _device;
         private AudioClip _clip;
-        private MacMicrophone _mac;
+        private IMicrophone _mac;      // the Mac's microphone app or Windows' own input (WindowsMicrophone)
         private bool _starting, _asking;
+        // the microphone really records: the Mac app takes about a second to open, and words said before were lost (the
+        // start of each sentence missing, 2026-12-09), so the button turns red only then
+        private bool _live;
         private double _nextStatus;
         private IVisualElementScheduledItem _tick;
         private double _lastLive;
@@ -97,7 +101,7 @@ namespace UnityEssentials.Claude
         /// the dashboard writes the words</summary>
         private void Refresh()
         {
-            style.display = ByDashboard || AppleSpeech.Supported || WindowsSpeech.Available ? DisplayStyle.Flex : DisplayStyle.None;
+            style.display = ByDashboard || AppleSpeech.Supported || WindowsSpeech.Available || LocalWhisper.Supported ? DisplayStyle.Flex : DisplayStyle.None;
             if (!ByDashboard)
             {
                 AppleSpeech.Prepare(); // the speech tool built ahead of the first click
@@ -147,20 +151,26 @@ namespace UnityEssentials.Claude
         private void Show(Stage stage)
         {
             _stage = stage;
-            EnableInClassList("talk-on", stage != Stage.Off);
+            bool starting = stage == Stage.On && !_live;
+            EnableInClassList("talk-on", stage != Stage.Off && !starting);
+            EnableInClassList("talk-starting", starting);
             _icon.style.display = stage == Stage.Off ? DisplayStyle.Flex : DisplayStyle.None;
-            _dots.style.display = stage == Stage.On ? DisplayStyle.Flex : DisplayStyle.None;
+            _dots.style.display = stage == Stage.On && !starting ? DisplayStyle.Flex : DisplayStyle.None;
             _stop.style.display = stage == Stage.On ? DisplayStyle.Flex : DisplayStyle.None;
-            _writing.style.display = stage == Stage.Writing ? DisplayStyle.Flex : DisplayStyle.None;
-            tooltip = stage == Stage.On ? "Listening: click to stop, the words go in the box" : stage == Stage.Writing ? "Writing it down" : "Click to talk: the words go in the box (click again to stop)";
+            _writing.style.display = stage == Stage.Writing || starting ? DisplayStyle.Flex : DisplayStyle.None;
+            tooltip = starting ? "Starting the microphone: talk when it turns red" : stage == Stage.On ? "Listening: click to stop, the words go in the box" : stage == Stage.Writing ? "Writing it down" : "Click to talk: the words go in the box (click again to stop)";
             SetEnabled(stage != Stage.Writing);
         }
 
         private void Begin()
         {
-            if (MacMicrophone.Supported)
+            if (!ByDashboard && LocalWhisper.Supported && !LocalWhisper.Ready && !OfferWhisper())
             {
-                _ = BeginOnMac();
+                return;
+            }
+            if (MacMicrophone.Supported || WindowsMicrophone.Supported)
+            {
+                _ = BeginOwn();
                 return;
             }
             if (Microphone.devices.Length == 0)
@@ -181,15 +191,16 @@ namespace UnityEssentials.Claude
             Listen();
         }
 
-        /// <summary>On a Mac: the microphone app opened (built first if it is the very first click)</summary>
-        private async Task BeginOnMac()
+        /// <summary>On a Mac: the microphone app opened (built first if it is the very first click); on Windows: its own
+        /// audio input opened</summary>
+        private async Task BeginOwn()
         {
             if (_starting)
             {
                 return;
             }
             _starting = true;
-            (MacMicrophone mac, string error) = await MacMicrophone.Start(MAX_SECONDS);
+            (IMicrophone mac, string error) = WindowsMicrophone.Supported ? await WindowsMicrophone.Start(MAX_SECONDS) : await MacMicrophone.Start(MAX_SECONDS);
             _starting = false;
             if (mac == null)
             {
@@ -226,6 +237,7 @@ namespace UnityEssentials.Claude
 #endif
             _lastLive = EditorApplication.timeSinceStartup;
             Array.Clear(_levels, 0, _levels.Length);
+            _live = _mac == null || _mac.Status == "recording";
             Show(Stage.On);
             _tick = schedule.Execute(Tick).Every(TICK_MS);
         }
@@ -285,6 +297,11 @@ namespace UnityEssentials.Claude
                 _asking = false;
                 HideNotice();
             }
+            if (status == "recording" && !_live)
+            {
+                _live = true;
+                Show(Stage.On);
+            }
             if (status == "denied" || status.StartsWith("no-input"))
             {
                 End();
@@ -302,7 +319,7 @@ namespace UnityEssentials.Claude
         /// <summary>The samples recorded so far</summary>
         private int Position()
         {
-            return (_mac != null ? _mac.Samples : Microphone.GetPosition(_device));
+            return (_mac != null ? _mac.Samples : _clip != null ? Microphone.GetPosition(_device) : 0);
         }
 
         private int Rate
@@ -452,7 +469,7 @@ namespace UnityEssentials.Claude
             Task<Heard> writing;
             if (_mac != null)
             {
-                MacMicrophone mac = _mac;
+                IMicrophone mac = _mac;
                 await mac.Stopped(); // its last samples written
                 if (session != _session)
                 {
@@ -463,9 +480,12 @@ namespace UnityEssentials.Claude
             }
             else
             {
-                int at = Microphone.GetPosition(_device);
+                int at = _clip != null ? Microphone.GetPosition(_device) : 0;
                 writing = at > 0 ? Write(From(), at) : Task.FromResult(new Heard { text = "" });
-                Microphone.End(_device); // the samples are read: the microphone goes at once
+                if (_clip != null)
+                {
+                    Microphone.End(_device);
+                } // the samples are read: the microphone goes at once
             }
             Heard heard = await writing;
             if (session != _session)
@@ -503,8 +523,10 @@ namespace UnityEssentials.Claude
                 _mac.Stop();
                 _mac = null;
             }
-            else if (Microphone.IsRecording(_device))
+            else if (_clip != null && Microphone.IsRecording(_device))
             {
+                // only when Unity's microphone was the one started: with the project's Unity audio off (FMOD games) any
+                // Microphone call logs "Failed to get number of recording devices"
                 Microphone.End(_device);
             }
             if (_asking)
@@ -528,7 +550,7 @@ namespace UnityEssentials.Claude
             from = Mathf.Clamp(from, 0, to);
             if (_mac != null)
             {
-                MacMicrophone mac = _mac;
+                IMicrophone mac = _mac;
                 wav = await Task.Run(() => Tail(mac.Wav(to), from, mac.Rate));
             }
             else
@@ -549,6 +571,10 @@ namespace UnityEssentials.Claude
                 return (await DashboardClient.Transcribe(wav, _lang));
             }
 #endif
+            if (LocalWhisper.Ready)
+            {
+                return (await LocalWhisper.Hear(wav, _lang));
+            }
             return (WindowsSpeech.Supported ? await WindowsSpeech.Hear(wav, _lang) : await AppleSpeech.Hear(wav, _lang));
         }
 
@@ -759,6 +785,61 @@ namespace UnityEssentials.Claude
             {
                 Say(Why(code));
             }
+        }
+
+        // ---- Whisper on this computer (LocalWhisper): offered once per editor session while the built-in dictation works ----
+
+        private const string WHISPER_OFFERED_KEY = "UnityEssentials.Claude.WhisperOffered";
+        private IVisualElementScheduledItem _installing;
+
+        /// <summary>Whisper not there: a card offers it (downloading shows on it). True when the recording goes on with the
+        /// computer's own dictation meanwhile, false when there is none to use (Windows without a recognizer) or it installs</summary>
+        private bool OfferWhisper()
+        {
+            bool builtIn = AppleSpeech.Supported || WindowsSpeech.Available;
+            if (LocalWhisper.Installing)
+            {
+                FollowInstall();
+                return (false);
+            }
+            if (builtIn && SessionState.GetBool(WHISPER_OFFERED_KEY, false))
+            {
+                return (true);
+            }
+            SessionState.SetBool(WHISPER_OFFERED_KEY, true);
+            string pitch = $"Better dictation: Whisper writes what you say, in any language, on this computer, free ({LocalWhisper.SIZE_TEXT} to download once, for every project).";
+            Say(builtIn ? pitch + " Until then, your computer's own dictation is used." : pitch, "Download", StartWhisper);
+            return (builtIn);
+        }
+
+        private void StartWhisper()
+        {
+            _ = LocalWhisper.Install();
+            FollowInstall();
+        }
+
+        /// <summary>The card shows the download going, then that it is ready (or why not, with Try again)</summary>
+        private void FollowInstall()
+        {
+            _installing?.Pause();
+            Say("Whisper: " + LocalWhisper.Progress + "…");
+            _installing = schedule.Execute(() =>
+            {
+                if (LocalWhisper.Installing)
+                {
+                    Say("Whisper: " + LocalWhisper.Progress + "…");
+                    return;
+                }
+                _installing.Pause();
+                if (LocalWhisper.Ready)
+                {
+                    Say("Whisper is ready: click the microphone and talk");
+                }
+                else
+                {
+                    Say("Whisper was not installed: " + (LocalWhisper.Failed ?? "unknown error"), "Try again", StartWhisper);
+                }
+            }).Every(500);
         }
 
         private void Say(string text, string actionLabel = null, Action action = null)

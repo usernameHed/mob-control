@@ -56,6 +56,9 @@ namespace UnityEssentials.Claude
         /// <summary>Raised on release after a drag: the tabs are already in their new order</summary>
         public event Action Dropped;
 
+        /// <summary>The right click's menu (Rename, Open in...); none: the right click renames</summary>
+        public Action Menu;
+
         public ChromeTab(string title, bool open, Action select, Action rename, Action close)
         {
             AddToClassList("ctab");
@@ -78,13 +81,20 @@ namespace UnityEssentials.Claude
                 Add(new Curve(right: false));
                 Add(new Curve(right: true));
             }
-            // right click renames, as the double click does
+            // right click: its menu (Rename, Open in...), else it renames as the double click does
             // on release, not on the press: the field opened under a held button lost its focus again at once
             RegisterCallback<PointerUpEvent>(e =>
             {
                 if (e.button == 1 && ConversationId != null && !(e.target is VisualElement t && t.GetFirstAncestorOfType<TextField>() != null))
                 {
-                    rename();
+                    if (Menu != null)
+                    {
+                        Menu();
+                    }
+                    else
+                    {
+                        rename();
+                    }
                 }
             });
             RegisterCallback<PointerDownEvent>(OnPointerDown);

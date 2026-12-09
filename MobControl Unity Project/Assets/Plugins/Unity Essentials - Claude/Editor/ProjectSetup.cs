@@ -57,6 +57,8 @@ namespace UnityEssentials.Claude
                 + "_Claude/AGENT_CTO.md (how it is built: stack, folders, rules, code style), "
                 + "_Claude/SESSION_LOG.md (newest entry first, five lines at most each, a short \"Where things stand\" block on top).\n"
                 + (missing.Count == 0 ? "All four exist now." : "Missing now: " + string.Join(", ", missing) + ".") + "\n"
+                + "Among CLAUDE.md's hard rules, put this one: what is learnt by trial and error (a test that hung or failed, a wrong guess about the project, a fix the user had to ask for twice) is written down at once, "
+                + "one short line in the _Claude file it belongs to, so the next session does not pay for it again.\n"
                 + "First read the project: its README, folders, Packages/manifest.json, assembly definitions, scripts, scenes and any Claude files already there. "
                 + "Then propose each file. For one that exists, keep what is still true and the owner's own rules, correct what is out of date, add what is missing. "
                 + "Never invent a fact: write \"to confirm\" where you are not sure. Use the language the existing files use, else English. "

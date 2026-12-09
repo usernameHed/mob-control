@@ -157,17 +157,28 @@ namespace UnityEssentials.Claude
             }
         }
 
+        // the questions sent from this window that no read has shown yet, with their conversation: one left for another
+        // tab and opened again comes back with them (its copy and a slow read did not show them yet)
+        private readonly Dictionary<string, (string root, Ask ask)> _sentHere = new Dictionary<string, (string, Ask)>();
+
         private void SetThread(ThreadReply reply)
         {
-            // a question sent here that this reply does not know yet (read before it reached the server) stays at the end:
-            // it vanished for a moment, as if never sent
-            List<Ask> sentHere = _thread.Where(a => a.updatedAt <= 1).ToList();
+            // a question sent here that this reply does not know yet stays at the end, until a read shows it: a read
+            // started before the send (slow on a bad network), a late one given up, or the offline copy drew it out for a
+            // few seconds, as if never sent
+            List<Ask> sentHere = _thread.Where(a => a.updatedAt <= 1 || _sentHere.ContainsKey(a.id))
+                .Concat(_sentHere.Values.Where(s => s.root == _root).Select(s => s.ask)).Distinct().ToList();
             _thread.Clear();
             if (reply.ask != null && !string.IsNullOrEmpty(reply.ask.id))
             {
                 _thread.Add(reply.ask);
             }
             _thread.AddRange(reply.after ?? new List<Ask>());
+            _thread.ForEach(WithAdding);
+            foreach (string id in _sentHere.Keys.Where(id => _thread.Any(a => a.id == id)).ToList())
+            {
+                _sentHere.Remove(id);
+            }
             foreach (Ask mine in sentHere)
             {
                 if (!_thread.Any(a => a.id == mine.id))
@@ -177,7 +188,7 @@ namespace UnityEssentials.Claude
             }
             _pins = reply.pins ?? new List<PinInfo>();
             // what the server keeps, unless changed here a moment ago (the save may still be on its way)
-            if (EditorApplication.timeSinceStartup - _nextChangedAt > 8)
+            if (_keptSaving == 0 && EditorApplication.timeSinceStartup - _nextChangedAt > 8)
             {
                 _next = reply.next != null && !reply.next.IsEmpty ? reply.next : null;
             }
@@ -257,6 +268,7 @@ namespace UnityEssentials.Claude
                     {
                         continue;
                     }
+                    WithAdding(fresh);
                     int i = _thread.FindIndex(a => a.id == fresh.id);
                     if (i >= 0)
                     {

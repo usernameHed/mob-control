@@ -142,7 +142,9 @@ namespace UnityEssentials.Claude
         /// <summary>The conversations Claude is answering in: a working follow-up counts for its conversation's root</summary>
         private HashSet<string> WorkingRoots(bool listOnly = false)
         {
-            HashSet<string> working = new HashSet<string>();
+            // the dashboard's own list first: a working follow-up deep in a long conversation comes without its parents
+            // (only the 10 latest questions), so the walk below could not reach its tab
+            HashSet<string> working = new HashSet<string>(_list?.working ?? new List<string>());
             Dictionary<string, Ask> byId = new Dictionary<string, Ask>();
             List<Ask> known = (_list?.asks ?? new List<Ask>()).Concat(_list?.roots ?? new List<Ask>()).ToList();
             foreach (Ask a in known)
@@ -191,6 +193,7 @@ namespace UnityEssentials.Claude
                     rename: () => tab.EditTitle(title => _ = RenameConversation(id, title)),
                     close: () => _ = HideConversation(id));
                 tab.ConversationId = id;
+                tab.Menu = () => TabMenu(id, () => tab.EditTitle(title => _ = RenameConversation(id, title)));
                 tab.Working = working.Contains(id);
                 tab.Unread = unread.Contains(id) && !working.Contains(id);
                 tab.Dropped += SaveTabOrder;
@@ -262,6 +265,46 @@ namespace UnityEssentials.Claude
             }
             _closing = "new";
             SelectConversation(back);
+        }
+
+        /// <summary>A tab's right click: Rename, and the conversation opened elsewhere (OpenTarget: Claude Code in a terminal,
+        /// resumed when it ran here, else with its last exchanges; each code editor Unity found; the Finder / Explorer)</summary>
+        private void TabMenu(string root, Action rename)
+        {
+            GenericMenu menu = new GenericMenu();
+            menu.AddItem(new GUIContent("Rename"), false, () => rename());
+            menu.AddSeparator("");
+            foreach (OpenTarget target in OpenTarget.For(root, root == _root ? HistoryText() : null))
+            {
+                menu.AddItem(new GUIContent("Open in/" + target.label), false, target.Run);
+            }
+            menu.ShowAsContext();
+        }
+
+        private const int HISTORY_TURNS = 5, HISTORY_CHARS = 1500;
+
+        /// <summary>The open conversation's last exchanges as text, for Claude Code or an editor opened on it ("" when none)</summary>
+        private string HistoryText()
+        {
+            List<Ask> turns = _thread.Where(a => !string.IsNullOrWhiteSpace(a.prompt)).ToList();
+            if (turns.Count == 0)
+            {
+                return ("");
+            }
+            System.Text.StringBuilder text = new System.Text.StringBuilder("# Earlier in this conversation (Unity's Claude chat), last exchanges\n");
+            foreach (Ask ask in turns.Skip(Math.Max(0, turns.Count - HISTORY_TURNS)))
+            {
+                List<AskBlock> blocks = ask.blocks ?? new List<AskBlock>();
+                string answer = string.Join("\n\n", blocks.Skip(StepsEnd(blocks, ask.IsWorking)).Where(b => b.kind == "text").Select(b => b.text));
+                text.Append("\n## You\n").Append(Cut(ask.prompt)).Append("\n\n## Claude\n").Append(answer.Length > 0 ? Cut(answer) : "(no answer yet)").Append('\n');
+            }
+            return (text.ToString());
+        }
+
+        private static string Cut(string s)
+        {
+            s = (s ?? "").Trim();
+            return (s.Length > HISTORY_CHARS ? s.Substring(0, HISTORY_CHARS) + "…" : s);
         }
 
         private async Task RenameConversation(string root, string title)

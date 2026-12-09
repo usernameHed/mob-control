@@ -188,9 +188,13 @@ namespace UnityEssentials.Claude
             }
         }
 
+        // a draft's key is "project|conversation": on Windows '|' (and <>"?*\) cannot be in a file name, and Path.Combine
+        // threw on it, which broke the whole window there (nothing drawn, answers never shown)
+        private static readonly char[] s_unsafe = Path.GetInvalidFileNameChars().Concat(new[] { ':', '/', '\\' }).ToArray();
+
         private static string Safe(string key)
         {
-            return (string.IsNullOrEmpty(key) ? "home" : key.Replace(':', '_').Replace('/', '_'));
+            return (string.IsNullOrEmpty(key) ? "home" : string.Join("_", key.Split(s_unsafe)));
         }
 
         private static void Delete(string name)

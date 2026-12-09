@@ -20,11 +20,77 @@ namespace UnityEssentials.Claude
             return (_pins.Any(p => p.id == id && p.side == side));
         }
 
-        /// <summary>Right-click on a question or an answer: copy it whole, Pin or Unpin, beside the text's own Copy</summary>
+        // ---- Reply to one message (the dashboard's askQuote.ts): its words go before the question as a "> " quote, so Claude
+        // reads what is answered, and the chat draws it as a small quote above the question ----
+
+        private const int QUOTE_MOST = 280;
+        private string _quote;
+        private VisualElement _replyBar;
+        private Label _replyText;
+
+        private VisualElement BuildReplyBar()
+        {
+            VisualElement bar = new VisualElement();
+            bar.AddToClassList("reply-bar");
+            _replyText = new Label { enableRichText = false };
+            _replyText.AddToClassList("reply-text");
+            bar.Add(_replyText);
+            Button close = new Button(() => ReplyTo(null)) { text = "×", tooltip = "Not a reply any more" };
+            close.AddToClassList("reply-close");
+            bar.Add(close);
+            bar.style.display = DisplayStyle.None;
+            return (bar);
+        }
+
+        /// <summary>The next question answers this message (null: answers none)</summary>
+        private void ReplyTo(string words)
+        {
+            string one = Regex.Replace(SplitQuote(words ?? "").rest, @"\s+", " ").Trim(); // a reply to a reply quotes only its own words
+            _quote = one.Length == 0 ? null : one.Length > QUOTE_MOST ? one.Substring(0, QUOTE_MOST).TrimEnd() + "…" : one;
+            _replyText.text = _quote ?? "";
+            _replyBar.style.display = _quote == null ? DisplayStyle.None : DisplayStyle.Flex;
+            if (_quote != null)
+            {
+                _input?.Focus();
+            }
+        }
+
+        /// <summary>The question with the quote before it, the quote then dropped</summary>
+        private string WithQuote(string prompt)
+        {
+            if (_quote == null)
+            {
+                return (prompt);
+            }
+            string quoted = "> " + _quote + "\n\n" + prompt;
+            ReplyTo(null);
+            return (quoted);
+        }
+
+        /// <summary>A question's quote (its first "> " lines) and the rest</summary>
+        internal static (string quote, string rest) SplitQuote(string text)
+        {
+            string[] lines = (text ?? "").Split('\n');
+            int n = 0;
+            while (n < lines.Length && lines[n].StartsWith("> "))
+            {
+                n++;
+            }
+            if (n == 0)
+            {
+                return ("", text);
+            }
+            return (string.Join(" ", lines.Take(n).Select(l => l.Substring(2))), string.Join("\n", lines.Skip(n)).TrimStart('\n'));
+        }
+
+        /// <summary>Right-click on a question or an answer: Reply, copy it whole, Pin or Unpin, beside the text's own Copy</summary>
         private void PinMenu(VisualElement target, Ask ask, string side, string words)
         {
             target.AddManipulator(new ContextualMenuManipulator(e =>
             {
+                // as the dashboard's held message: Reply quotes it before the next question
+                e.menu.AppendAction("Reply", action => ReplyTo(words),
+                    string.IsNullOrWhiteSpace(words) ? DropdownMenuAction.Status.Disabled : DropdownMenuAction.Status.Normal);
                 // each paragraph is its own label and a selection cannot cross labels: the whole message, as written
                 e.menu.AppendAction(side == "q" ? "Copy the whole question" : "Copy the whole answer", action => EditorGUIUtility.systemCopyBuffer = words ?? "",
                     string.IsNullOrWhiteSpace(words) ? DropdownMenuAction.Status.Disabled : DropdownMenuAction.Status.Normal);

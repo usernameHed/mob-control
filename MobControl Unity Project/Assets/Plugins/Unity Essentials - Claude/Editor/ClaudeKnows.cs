@@ -138,6 +138,12 @@ namespace UnityEssentials.Claude
             {
                 box.Add(FileRow("Your own rules", "~/.claude/CLAUDE.md, for every project", own));
             }
+            // this window's notes, learnt by trial and error in Unity: read before testing or filming, added to as it learns
+            string knowledge = GuestClaude.KnowledgeFolder;
+            if (knowledge != null)
+            {
+                box.Add(FileRow("Unity notes", "What Claude learnt testing and filming in Unity: read for those tasks, a line added each time it learns something", Path.Combine(knowledge, "README.md")));
+            }
 
             // ---- skills: the project's, the person's, and those of the plugins installed for here ----
             List<(string name, string about, string path)> skills = Skills(Path.Combine(repo, ".claude", "skills"))

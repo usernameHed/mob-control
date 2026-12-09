@@ -26,6 +26,13 @@ namespace UnityEssentials.Claude
         // the text's layout is kept in one buffer shared by every label: made again for this one before it is asked
         private static readonly PropertyInfo Handle = typeof(TextElement).GetProperty("uitkTextHandle", BindingFlags.Instance | BindingFlags.NonPublic);
         private static readonly MethodInfo Layout = Handle?.PropertyType.GetMethod("ComputeSettingsAndUpdate", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+        // on the Advanced Text Generator a label's layout lasts one frame unless kept, as Unity keeps the focused label's
+        // (its character count reads 0 otherwise, so the span found nothing in it): kept while the span holds it
+        private static readonly MethodInfo Keep = Handle?.PropertyType.GetMethod("AddToPermanentCacheAndGenerateMesh", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+        private static readonly MethodInfo Release = Handle?.PropertyType.GetMethod("RemoveFromPermanentCache", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
+        // a label on the Advanced Text Generator has no textInfo (the highlight above logs and throws there): it draws with this one, as Unity does
+        private static readonly MethodInfo DrawNativeHighlightingMethod = typeof(TextElement).GetMethod("DrawNativeHighlighting", BindingFlags.Instance | BindingFlags.NonPublic);
+        private static readonly PropertyInfo UseAdvancedText = Handle?.PropertyType.GetProperty("useAdvancedText", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
         // set without notice: a notice makes the label the panel's one selected text, which clears the one before
         private static readonly MethodInfo SetCursor = Utilities?.FieldType.GetMethod("SetCursorIndexWithoutNotify", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
         private static readonly MethodInfo SetSelect = Utilities?.FieldType.GetMethod("SetSelectIndexWithoutNotify", BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
@@ -238,6 +245,7 @@ namespace UnityEssentials.Claude
                 if (at < lo || at > hi)
                 {
                     t.selection.SelectNone();
+                    Unkeep(t);
                     t.MarkDirtyRepaint();
                 }
             }
@@ -275,7 +283,19 @@ namespace UnityEssentials.Claude
             // the focused label draws its own highlight
             if (_span.Count > 1 && _span.Contains(t) && t.focusController?.focusedElement != t && t.selection.HasSelection())
             {
-                DrawHighlightingMethod.Invoke(t, new object[] { mgc });
+                MethodInfo draw = IsAdvanced(t) ? DrawNativeHighlightingMethod : DrawHighlightingMethod;
+                if (draw == null)
+                {
+                    return;
+                }
+                try
+                {
+                    draw.Invoke(t, new object[] { mgc });
+                }
+                catch (TargetInvocationException)
+                {
+                    // a label laid out again mid-drag: drawn on the next repaint
+                }
             }
         }
 
@@ -284,9 +304,24 @@ namespace UnityEssentials.Claude
             foreach (TextElement t in _span)
             {
                 t.selection.SelectNone();
+                Unkeep(t);
                 t.MarkDirtyRepaint();
             }
             _span.Clear();
+        }
+
+        // the focused label's layout is Unity's to keep (it lets it go when the label loses focus)
+        private static void Unkeep(TextElement t)
+        {
+            if (Release != null && IsAdvanced(t) && t.focusController?.focusedElement != t)
+            {
+                Release.Invoke(Handle.GetValue(t), null);
+            }
+        }
+
+        private static bool IsAdvanced(TextElement t)
+        {
+            return (UseAdvancedText != null && UseAdvancedText.GetValue(Handle.GetValue(t)) is true);
         }
 
         /// <summary>The label nearest the pointer and the place in it: its start above it, its end below it</summary>
@@ -333,16 +368,25 @@ namespace UnityEssentials.Claude
             return (t.selection.cursorIndex);
         }
 
-        // the end of its last line (SelectAll would do, but it leaves the label's indices out of step after)
+        // the end of its text: Unity clamps an index to the label's characters (a point at the end of its last line found
+        // 0 on the Advanced Text Generator; SelectAll would do, but it leaves the label's indices out of step after)
         private static int End(TextElement t)
         {
-            Rect content = t.contentRect;
-            return (IndexAt(t, new Vector2(content.xMax, content.yMax - 0.5f)));
+            LaidOut(t);
+            object utilities = Utilities.GetValue(Manipulator.GetValue(t));
+            SetCursor.Invoke(utilities, new object[] { int.MaxValue });
+            return (t.selection.cursorIndex);
         }
 
         private static void LaidOut(TextElement t)
         {
-            Layout.Invoke(Handle.GetValue(t), null);
+            object handle = Handle.GetValue(t);
+            if (Keep != null && IsAdvanced(t))
+            {
+                Keep.Invoke(handle, null);
+                return;
+            }
+            Layout.Invoke(handle, null);
         }
 
         private static string Selected(TextElement t)

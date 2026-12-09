@@ -18,7 +18,7 @@ namespace UnityEssentials.Claude
     /// ClaudeTalk reads as it grows, writes its state in a status file, and stops on a stop file, when Unity is gone, or
     /// after a time limit.
     /// </summary>
-    internal sealed class MacMicrophone
+    internal sealed class MacMicrophone : IMicrophone
     {
         private const string SOURCE = @"import AVFoundation
 import Foundation

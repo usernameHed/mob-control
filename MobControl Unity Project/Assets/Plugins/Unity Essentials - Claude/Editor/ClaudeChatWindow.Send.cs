@@ -27,10 +27,19 @@ namespace UnityEssentials.Claude
             {
                 return;
             }
+            prompt = WithQuote(prompt);
             Ask last = _thread.LastOrDefault();
             if (!string.IsNullOrEmpty(_root) && last != null && last.IsWorking && !IsLocal(last))
             {
-                Keep(prompt);
+                // Claude works on a computer: it reads this at its next step, answers and goes on; else kept for when it is done
+                if (last.TakesMessages)
+                {
+                    _ = SendWhileWorking(last, prompt);
+                }
+                else
+                {
+                    Keep(prompt);
+                }
                 return;
             }
             if (!MayStartClaude(asked: true))
@@ -74,6 +83,7 @@ namespace UnityEssentials.Claude
             string prompt = request.prompt;
             Ask local = new Ask { id = request.id, prompt = prompt, status = "queued", images = request.images, model = request.model, parent = request.parent, project = _project, createdAt = ClaudeText.NowMs(), updatedAt = 0 };
             _thread.Add(local);
+            _sentHere[local.id] = (string.IsNullOrEmpty(_root) ? null : _root, local);
             RenderThread(scrollToEnd: true);
             // the question in view at once (it showed a second late, with the server's answer): the end
             // is reached again once this redraw is laid out, and the window repaints now rather than at the editor's next
@@ -114,18 +124,23 @@ namespace UnityEssentials.Claude
                     ChatCache.Sent(request.id); // refused by the server (too big, bad picture): sending it again would fail the same way
                     Debug.LogWarning($"Claude chat: the question was refused: {Reason(e)}");
                     _thread.RemoveAll(a => a.id == request.id);
+                    _sentHere.Remove(request.id);
                     _input.value = request.prompt;
                     RenderThread(scrollToEnd: false);
                     return;
                 }
                 ChatCache.Sent(request.id);
                 _offline = false;
+                if (_sentHere.TryGetValue(request.id, out (string root, Ask ask) sent) && sent.root == null)
+                {
+                    _sentHere[request.id] = (reply.id, sent.ask); // a new conversation's first question: its id is the conversation's
+                }
                 if (string.IsNullOrEmpty(_root))
                 {
                     _root = reply.id;
                     _startingNew = false;
                 }
-                Ask mine = _thread.FirstOrDefault(a => a.id == request.id);
+                Ask mine = _thread.FirstOrDefault(a => a.id == request.id) ?? sent.ask; // its tab may be closed now
                 if (mine != null)
                 {
                     mine.updatedAt = 1; // on the server now: polled until Claude finishes
@@ -147,6 +162,79 @@ namespace UnityEssentials.Claude
             }
         }
 
+        // ---- A message written while Claude works: read by Claude at its next step (dashboard src/lib/ask.ts sendWhileWorking) ----
+
+        // the messages sent while Claude works, until the server has them: a read of the conversation meanwhile keeps them
+        private readonly Dictionary<string, (string ask, AskAdded m)> _adding = new Dictionary<string, (string, AskAdded)>();
+
+        // the ones the server took, kept on screen until a read shows them (a read started before, slow on a bad
+        // network, drew them out for a few seconds); a minute at most
+        private readonly Dictionary<string, double> _addedSent = new Dictionary<string, double>();
+
+        /// <summary>Shown at once under Claude's work, sent to its run; refused (the run ended meanwhile) or not sent
+        /// (offline): kept for when Claude is done instead</summary>
+        private async Task SendWhileWorking(Ask run, string prompt)
+        {
+            AskAdded m = new AskAdded { id = "add_" + RandomId(16), text = prompt, pics = new List<string>(_pics), at = ClaudeText.NowMs() };
+            _input.value = "";
+            _pics.Clear();
+            RenderComposerPics();
+            _adding[m.id] = (run.id, m);
+            WithAdding(run);
+            RenderTurn(run);
+            _body.schedule.Execute(GoToEnd);
+            bool ok = false;
+            try
+            {
+                ok = await DashboardClient.Add(run.id, m);
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning($"Claude chat: the message did not reach Claude while it works ({Reason(e)}); it goes once Claude is done");
+            }
+            if (ok)
+            {
+                _addedSent[m.id] = EditorApplication.timeSinceStartup + 60;
+                return;
+            }
+            _adding.Remove(m.id);
+            _thread.FirstOrDefault(a => a.id == run.id)?.added?.RemoveAll(x => x.id == m.id);
+            _next = KeptMessages.Join(_next, m.text, m.pics);
+            _ = SaveKept();
+            RenderThread(scrollToEnd: true);
+        }
+
+        /// <summary>The messages sent here to this run that the server's copy does not show yet, added back</summary>
+        private void WithAdding(Ask ask)
+        {
+            foreach ((string id, AskAdded m) in _adding.Values.ToList())
+            {
+                ask.added = ask.added ?? new List<AskAdded>();
+                if (id != ask.id)
+                {
+                    continue;
+                }
+                bool sent = _addedSent.TryGetValue(m.id, out double until);
+                if (ask.added.Any(x => x.id == m.id))
+                {
+                    if (sent)
+                    {
+                        _adding.Remove(m.id); // the server's copy shows it: nothing to keep any more
+                        _addedSent.Remove(m.id);
+                    }
+                }
+                else if (sent && EditorApplication.timeSinceStartup > until)
+                {
+                    _adding.Remove(m.id);
+                    _addedSent.Remove(m.id);
+                }
+                else
+                {
+                    ask.added.Add(m);
+                }
+            }
+        }
+
         // ---- A message written while Claude answers: kept, joined, sent when it is done (dashboard src/lib/ask.ts queue) ----
 
         private void Keep(string prompt)
@@ -162,7 +250,14 @@ namespace UnityEssentials.Claude
         private async Task SaveKept()
         {
             _nextChangedAt = EditorApplication.timeSinceStartup;
+            _keptSaving++;
             string root = _root;
+            ThreadReply copy = string.IsNullOrEmpty(root) ? null : ChatCache.LoadThread(root);
+            if (copy != null)
+            {
+                copy.next = _next; // its tab opened again before the dashboard answers shows it too
+                ChatCache.SaveThread(root, copy);
+            }
             try
             {
                 await DashboardClient.KeepNext(root, _next ?? new KeptNext());
@@ -170,6 +265,11 @@ namespace UnityEssentials.Claude
             catch (Exception e)
             {
                 Debug.LogWarning($"Claude chat: the message kept for later was not saved: {Reason(e)}");
+            }
+            finally
+            {
+                _keptSaving--;
+                _nextChangedAt = Math.Max(_nextChangedAt, EditorApplication.timeSinceStartup); // a read started before the save landed is still old
             }
         }
 

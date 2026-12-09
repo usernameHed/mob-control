@@ -98,6 +98,9 @@ public static class UeClipRecorder
     [DllImport(""user32.dll"")] private static extern bool GetIconInfo(IntPtr icon, out ICONINFO info);
     [DllImport(""user32.dll"")] private static extern bool DrawIconEx(IntPtr hdc, int x, int y, IntPtr icon, int w, int h, int step, IntPtr brush, int flags);
     [DllImport(""gdi32.dll"")] private static extern bool DeleteObject(IntPtr obj);
+    [DllImport(""gdi32.dll"")] private static extern bool BitBlt(IntPtr dest, int x, int y, int w, int h, IntPtr src, int sx, int sy, int rop);
+    [DllImport(""user32.dll"")] private static extern IntPtr GetDC(IntPtr hWnd);
+    [DllImport(""user32.dll"")] private static extern int ReleaseDC(IntPtr hWnd, IntPtr dc);
     [DllImport(""user32.dll"")] private static extern bool SetWindowDisplayAffinity(IntPtr hWnd, int affinity);
 
     private static IntPtr s_cursor = IntPtr.Zero;
@@ -176,6 +179,7 @@ public static class UeClipRecorder
         int step = Math.Max(20, 1000 / Math.Max(1, fps));
         StringBuilder times = new StringBuilder();
         int count = 0;
+        string failed = null; // the first frame's error, told when no frame at all was taken
         Overlay overlay = Overlay.Open(area, stopFile);
         Ink ink = new Ink(area, drawFile);
         Stopwatch clock = Stopwatch.StartNew();
@@ -196,7 +200,18 @@ public static class UeClipRecorder
                         using (Graphics g = Graphics.FromImage(shot))
                         {
                             // CaptureBlt: layered windows too (the live drawing's strokes); the outline, label and bar stay out (affinity)
-                            g.CopyFromScreen(area.X, area.Y, 0, 0, area.Size, CopyPixelOperation.SourceCopy | CopyPixelOperation.CaptureBlt);
+                            // BitBlt itself: .NET Framework's CopyFromScreen refuses SourceCopy | CaptureBlt (not a valid enum value)
+                            IntPtr screen = GetDC(IntPtr.Zero);
+                            IntPtr into = g.GetHdc();
+                            try
+                            {
+                                BitBlt(into, 0, 0, area.Width, area.Height, screen, area.X, area.Y, 0x00CC0020 | 0x40000000);
+                            }
+                            finally
+                            {
+                                g.ReleaseHdc(into);
+                                ReleaseDC(IntPtr.Zero, screen);
+                            }
                             DrawCursor(g, area);
                         }
                         Bitmap frame = shot;
@@ -217,9 +232,13 @@ public static class UeClipRecorder
                         times.Append(count).Append(' ').Append(at).Append('\n');
                         count++;
                     }
-                    catch (Exception)
+                    catch (Exception e)
                     {
                         // the secure desktop (UAC, lock screen) cannot be copied: that frame is skipped
+                        if (failed == null)
+                        {
+                            failed = e.Message;
+                        }
                     }
                     if (overlay != null)
                     {
@@ -246,7 +265,7 @@ public static class UeClipRecorder
             }
         }
         File.WriteAllText(Path.Combine(dir, ""frames.txt""), times.ToString());
-        return (count == 0 ? ""nothing was recorded"" : null);
+        return (count == 0 ? (failed != null ? ""no frame could be taken: "" + failed : ""nothing was recorded"") : null);
     }
 
     /// <summary>Real pixels everywhere (per monitor on Windows 10 1703+, else the system's scale)</summary>
@@ -1600,7 +1619,7 @@ public static class UeClipRecorder
                     + Set("mode", area == RecordArea.FullScreen ? "screen" : area == RecordArea.Selection ? "select" : area == RecordArea.EditorPane ? "pane" : "window")
                     + Set("panes", clip + ".panes")
                     + Set("choose", chooseSeconds) + Set("draw", draw) + SCRIPT;
-                ProcessStartInfo info = new ProcessStartInfo("powershell.exe", "-NoProfile -NonInteractive -Sta " + WindowsShell.PowerShellArgs(script))
+                ProcessStartInfo info = new ProcessStartInfo(WindowsShell.PowerShell, "-NoProfile -NonInteractive -Sta " + WindowsShell.PowerShellArgs(script))
                 {
                     UseShellExecute = false, CreateNoWindow = true, RedirectStandardError = true,
                 };
@@ -1635,6 +1654,12 @@ public static class UeClipRecorder
                     if (lines[0].Trim() != "0")
                     {
                         string why = lines.Length > 1 ? lines[1].Trim() : "";
+                        if (why == "nothing was recorded" && wait.ElapsedMilliseconds > 4000)
+                        {
+                            // stopped a while after the click and still no frame: said, not dropped without a word (the
+                            // first recording compiles the recorder, and an antivirus may scan it: a few more seconds)
+                            return ($"the recorder had not started after {wait.ElapsedMilliseconds / 1000} s (the first time it is built: wait for the timer to run, then stop)");
+                        }
                         return (why.Length > 0 ? why : "the clip was not recorded");
                     }
                 }

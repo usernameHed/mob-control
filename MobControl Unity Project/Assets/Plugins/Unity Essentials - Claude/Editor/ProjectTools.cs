@@ -65,6 +65,7 @@ exit 0
         }
 
         private const string CLI = "unity-cli", PIPELINE = "pipeline", MCP = "mcp", SKILLS = "skills";
+        public const string WHISPER = "whisper"; // installed by its own button only: never by Apply (a big download)
 
         // found on the main thread when the scripts load: the background checks never touch Application
         private static string s_root, s_project, s_folder;
@@ -160,6 +161,10 @@ exit 0
             s_itemsAt = now;
             s_items = new List<Item> { CliItem(), PipelineItem(), null, SkillsItem() };
             s_items[2] = McpItem(s_items[0]);
+            if (LocalWhisper.Supported)
+            {
+                s_items.Add(WhisperItem());
+            }
             return (s_items);
         }
 
@@ -242,6 +247,32 @@ exit 0
                 return (item);
             }
             return (FromJob(item, SKILLS, "Unity's plugin for Claude Code, in this project: UI, 2D, shaders, in-app purchases..."));
+        }
+
+        private static Item WhisperItem()
+        {
+            Item item = new Item { Id = WHISPER, Title = "Better speech (Whisper)" };
+            if (LocalWhisper.Ready)
+            {
+                item.State = LocalWhisper.InstalledNow ? State.DONE : State.PRESENT;
+                item.Note = "click to talk written by Whisper on this computer, any language";
+            }
+            else if (LocalWhisper.Installing)
+            {
+                item.State = State.WORKING;
+                item.Note = LocalWhisper.Progress + "...";
+            }
+            else if (LocalWhisper.Failed != null)
+            {
+                item.State = State.FAILED;
+                item.Note = "did not work: " + LocalWhisper.Failed;
+            }
+            else
+            {
+                item.State = State.MISSING;
+                item.Note = "click to talk written by Whisper on this computer, any language (" + LocalWhisper.SIZE_TEXT + ", once for every project)";
+            }
+            return (item);
         }
 
         private static Item Skip(Item item, string why)
@@ -347,23 +378,33 @@ exit 0
 
         /// <summary>
         /// Adds what is missing: the CLI and the skills in processes of their own, the package through the Package Manager
-        /// (it answers later), the MCP server once the CLI is there. Returns at once.
+        /// (it answers later), the MCP server once the CLI is there. Returns at once. <paramref name="only"/>: just that tool
+        /// (its "Install" button on the card), with the CLI too for the MCP server, which needs it.
         /// </summary>
-        public static void Apply()
+        public static void Apply(string only = null)
         {
+            if (only == WHISPER)
+            {
+                _ = LocalWhisper.Install();
+                s_items = null;
+                EditorApplication.update -= Follow;
+                EditorApplication.update += Follow;
+                return;
+            }
+            Func<string, bool> wanted = id => only == null || only == id || (only == MCP && id == CLI);
             try
             {
                 SessionState.SetBool(APPLIED_KEY, true);
                 Directory.CreateDirectory(s_folder);
                 s_items = null;
                 List<Item> items = Items();
-                if (items[0].State == State.MISSING || items[0].State == State.FAILED)
+                if (wanted(CLI) && (items[0].State == State.MISSING || items[0].State == State.FAILED))
                 {
                     StartJob(CLI, WindowsShell.IsWindows
                         ? WindowsShell.Arg(WindowsShell.PowerShell) + " -NoProfile -NonInteractive " + WindowsShell.PowerShellArgs(INSTALL_PS1)
                         : INSTALL_SH);
                 }
-                if (items[3].State == State.MISSING || items[3].State == State.FAILED)
+                if (wanted(SKILLS) && (items[3].State == State.MISSING || items[3].State == State.FAILED))
                 {
                     // the marketplace is Claude Code's official one (often there already: its "already" error is ignored)
                     if (WindowsShell.IsWindows)
@@ -378,7 +419,7 @@ exit 0
                         StartJob(SKILLS, "claude plugin marketplace add " + MARKETPLACE + " >/dev/null 2>&1; claude plugin install " + PLUGIN + " --scope project", withApiKey: true);
                     }
                 }
-                if (items[1].State == State.MISSING || items[1].State == State.FAILED)
+                if (wanted(PIPELINE) && (items[1].State == State.MISSING || items[1].State == State.FAILED))
                 {
                     AddPipeline();
                 }
@@ -696,11 +737,37 @@ exit 0
                 Label title = new Label(item.Title);
                 title.AddToClassList("setup-tool-title");
                 head.Add(title);
-                Label state = new Label(StateText(item.State));
-                state.AddToClassList("setup-tool-state");
-                state.EnableInClassList("step-done", item.State == State.PRESENT || item.State == State.DONE);
-                state.EnableInClassList("setup-tool-off", item.State == State.FAILED || item.State == State.SKIPPED);
-                head.Add(state);
+                if (item.State == State.MISSING || item.State == State.FAILED)
+                {
+                    // installs this one now, without waiting for Apply ("make the + and 'on Apply' a button")
+                    string id = item.Id;
+                    Action now = () =>
+                    {
+                        Apply(id);
+                        s_items = null;
+                        list.userData = null;
+                        Fill(list);
+                    };
+                    Button install = new Button(now) { text = item.State == State.FAILED ? "Try again" : "Install" };
+                    install.AddToClassList("setup-tool-install");
+                    install.tooltip = "Install " + item.Title + " now";
+                    install.RegisterCallback<ClickEvent>(e => e.StopPropagation()); // not the row's own click (Unity's page)
+                    head.Add(install);
+                    mark.RegisterCallback<ClickEvent>(e =>
+                    {
+                        e.StopPropagation();
+                        now();
+                    });
+                    mark.tooltip = install.tooltip;
+                }
+                else
+                {
+                    Label state = new Label(StateText(item.State));
+                    state.AddToClassList("setup-tool-state");
+                    state.EnableInClassList("step-done", item.State == State.PRESENT || item.State == State.DONE);
+                    state.EnableInClassList("setup-tool-off", item.State == State.SKIPPED);
+                    head.Add(state);
+                }
                 text.Add(head);
                 Label note = new Label(item.Note);
                 note.AddToClassList("setup-tool-note");

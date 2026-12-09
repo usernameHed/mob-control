@@ -27,9 +27,12 @@ namespace UnityEssentials.Claude
             {
                 // ten steps a second, not sixty: each step repaints the window, and a whole editor window redrawn at 60 Hz
                 // while Claude answers made the Scene view lag; at ten it still reads as turning
+                // the angle comes from the clock and is set at once: a mark made again on each read (the tabs) showed 0
+                // until its first step, so when reads came faster than 100 ms it never turned
                 if (value && _spin == null)
                 {
-                    _spin = schedule.Execute(() => style.rotate = new Rotate(new Angle(Mathf.Floor(Time.realtimeSinceStartup * 10f) * 15f % 360f))).Every(100);
+                    Turn();
+                    _spin = schedule.Execute(Turn).Every(100);
                 }
                 if (!value && _spin != null)
                 {
@@ -38,6 +41,11 @@ namespace UnityEssentials.Claude
                     style.rotate = new Rotate(0);
                 }
             }
+        }
+
+        private void Turn()
+        {
+            style.rotate = new Rotate(new Angle(Mathf.Floor(Time.realtimeSinceStartup * 10f) * 15f % 360f));
         }
 
         private static void Draw(MeshGenerationContext ctx)

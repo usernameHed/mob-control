@@ -48,6 +48,30 @@ namespace UnityEssentials.Claude
         public CliMessage message;
     }
 
+    /// <summary>A message Claude Code read, said back (--replay-user-messages): a question or a message sent while it
+    /// worked. Read only from the lines marked "isReplay" (a tool's result has a list there, not words)</summary>
+    [Serializable]
+    public class CliReplay
+    {
+        public string type;
+        public CliReplayMessage message;
+    }
+
+    [Serializable]
+    public class CliReplayMessage
+    {
+        public string content;
+    }
+
+    /// <summary>POST /api/asks/:id/add body: a message for Claude while it works</summary>
+    [Serializable]
+    public class GuestAddBody
+    {
+        public string id;
+        public string text;
+        public List<string> pics = new List<string>();
+    }
+
     /// <summary>An assistant message: its blocks, in order</summary>
     [Serializable]
     public class CliMessage

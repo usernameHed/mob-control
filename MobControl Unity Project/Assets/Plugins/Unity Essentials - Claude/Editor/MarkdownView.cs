@@ -80,10 +80,12 @@ namespace UnityEssentials.Claude
                 if ((m = Picture.Match(line.Trim())).Success)
                 {
                     Flush();
-                    // a video the dashboard keeps (an answer's video sent from the Mac): its chip, played in the viewer, not
+                    // a video the dashboard keeps (an answer's video sent from the Mac): its card with a still, played in the viewer, not
                     // read as a picture (which failed and showed "Not available offline")
                     string src = m.Groups[2].Value;
-                    root.Add(SentFile.Parse(src) is SentFile sent && !sent.IsPicture ? ClaudeChatWindow.FileChip(src, sent) : Pictures.Element(src, 640, fit: true));
+                    root.Add(SentFile.Parse(src) is SentFile sent && !sent.IsPicture
+                        ? (sent.IsVideo ? ClaudeChatWindow.PreviewCard(src, sent.name, true) : ClaudeChatWindow.FileChip(src, sent))
+                        : Pictures.Element(src, 640, fit: true));
                     continue;
                 }
                 if ((m = ListItem.Match(line)).Success)
@@ -160,6 +162,12 @@ namespace UnityEssentials.Claude
             }
             string path = Regex.Replace(text.Trim(), @":\d+(-\d+)?$", "");
             string found = null;
+            // a piece like `a|b` or `<T>` is no path: on Windows Path.Combine throws on it (and broke the answer's drawing)
+            if (path.IndexOfAny(System.IO.Path.GetInvalidPathChars()) >= 0 || path.IndexOfAny(new[] { '<', '>', '|', '"', '*', '?' }) >= 0)
+            {
+                Found[text] = (null, now);
+                return (null);
+            }
             string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
             foreach (string candidate in new[]
             {
