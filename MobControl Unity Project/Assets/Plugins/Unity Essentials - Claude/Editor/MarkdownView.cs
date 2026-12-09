@@ -345,7 +345,8 @@ namespace UnityEssentials.Claude
                 }
                 else if (m.Groups[2].Success)
                 {
-                    sb.Append("<b>").Append(Escape(t.Substring(2, t.Length - 4))).Append("</b>");
+                    // the inside parsed again: "**[name](url)**" is a bold link, not the brackets as typed
+                    sb.Append("<b>").Append(InlineRich(t.Substring(2, t.Length - 4))).Append("</b>");
                 }
                 else if (m.Groups[3].Success)
                 {
@@ -360,7 +361,7 @@ namespace UnityEssentials.Claude
                 }
                 else
                 {
-                    sb.Append("<i>").Append(Escape(t.Substring(1, t.Length - 2))).Append("</i>");
+                    sb.Append("<i>").Append(InlineRich(t.Substring(1, t.Length - 2))).Append("</i>");
                 }
                 at = m.Index + m.Length;
             }
