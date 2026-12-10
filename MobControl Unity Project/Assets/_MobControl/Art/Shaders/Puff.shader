@@ -255,7 +255,7 @@ Shader "MobControl/Puff"
                     half jag = saturate((reach - d) * 10.0);
                     // a ball lit from above: lighter top, darker bottom, a small highlight
                     half ball = saturate((0.95 - d) * 8.0);
-                    half3 ballTint = lerp(0.68, 1.12, saturate(input.corner.y * 0.6 + 0.6)) + 0.35 * saturate(1.0 - length(input.corner - half2(-0.3, 0.4)) * 4.0);
+                    half3 ballTint = lerp(0.9, 1.08, saturate(input.corner.y * 0.6 + 0.6)) + 0.35 * saturate(1.0 - length(input.corner - half2(-0.3, 0.4)) * 4.0);
                     // a gold coin: dark orange rim, gold face, a pale inner ring, a white glint
                     half3 coinRgb = d > 0.74 ? half3(0.71, 0.13, 0.003) : abs(d - 0.48) < 0.07 ? half3(1.0, 0.79, 0.17) : half3(1.0, 0.48, 0.01);
                     coinRgb += 0.5 * saturate(1.0 - length(input.corner - half2(-0.35, 0.35)) * 5.0);

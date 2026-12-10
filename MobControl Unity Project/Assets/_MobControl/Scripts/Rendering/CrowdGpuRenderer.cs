@@ -122,7 +122,7 @@ namespace MobControl.Rendering
             // audit 2026-12-10: the game's blue shades to #0a3492 (#012360 at its darkest), its red to a pure deep red #7d0d11, its lemon to #c79a12
             float turn = yellow ? -0.03f : cool ? 0.035f : 0f;
             // deeper than the first measure (Ugo, 2026-12-10: lights lighter, darks darker, as the game's)
-            float value = yellow ? 0.78f : cool ? 0.36f : 0.4f;
+            float value = yellow ? 0.78f : cool ? 0.26f : 0.3f;
             return (Color.HSVToRGB(Mathf.Repeat(h + turn, 1f), Mathf.Clamp01(s + 0.15f), v * value));
         }
 

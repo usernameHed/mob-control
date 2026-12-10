@@ -290,12 +290,13 @@ namespace MobControl.EditorTools
             // the toy look with baked occlusion (its texture and colour keep their names: _BaseMap, _BaseColor)
             cannonMaterial.shader = Shader.Find("MobControl/Toy");
             cannonMaterial.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(ROOT + "/Art/Textures/Cannon_Diffuse.png"));
-            cannonMaterial.SetColor("_BaseColor", Color.white);
+            // a deeper blue than the texture alone, with a strong shine and a navy shaded side, as the game's cannon
+            cannonMaterial.SetColor("_BaseColor", new Color(0.72f, 0.8f, 1f));
             // the game's glossy plastic: a broad highlight, a hard white shine, a light rim, a clear blue shaded side
             cannonMaterial.SetFloat("_Gloss", 0.6f);
-            cannonMaterial.SetFloat("_Shine", 0.7f);
+            cannonMaterial.SetFloat("_Shine", 0.95f);
             cannonMaterial.SetFloat("_Fresnel", 0.3f);
-            cannonMaterial.SetColor("_ShadeColor", new Color(0.78f, 0.86f, 1.2f));
+            cannonMaterial.SetColor("_ShadeColor", new Color(0.38f, 0.48f, 0.95f));
             cannonMaterial.SetFloat("_Contact", 0.25f);
             EditorUtility.SetDirty(cannonMaterial);
             List<Renderer> body = new List<Renderer>();
@@ -447,7 +448,7 @@ namespace MobControl.EditorTools
         private const float MOUTH_SHRINK = 0.56f;
         private const float TUBE_LENGTH = 0.9f;
         private const float BAND_LENGTH = 0.6f;
-        private const float BARREL_TILT = 30f;
+        private const float BARREL_TILT = 20f;
 
         /// <summary>
         /// One wheel mesh per corner, in the cannon's own space, centred on its hub and turned a quarter round the
@@ -526,7 +527,8 @@ namespace MobControl.EditorTools
         // the wheels against the game's (audit 3): diameter, tyre width (along the axle), metres pulled toward the middle
         private const float WHEEL_GROW = 1.22f;
         private const float WHEEL_WIDEN = 1.45f;
-        private const float WHEEL_PULL_IN = 0.12f;
+        // negative: pushed apart front to back, as the game's wheels sit at the corners (Ugo, 2026-12-10)
+        private const float WHEEL_PULL_IN = -0.12f;
 
         // the new models' sizes on the lane, matched against the game's frame
         // the camera's pitch (ReferenceLayout): billboards face it with this
@@ -590,16 +592,23 @@ namespace MobControl.EditorTools
             wood.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(ROOT + "/Art/Textures/Stone.png"));
             wood.SetFloat("_WorldUv", 1f);
             wood.mainTextureScale = new Vector2(0.45f, 0.45f);
+            // the game's beams: a soft shine along their lit top edge, darker near the sand (a fake occlusion)
+            wood.SetFloat("_Gloss", 0.45f);
+            wood.SetFloat("_Shine", 0.3f);
+            wood.SetFloat("_Contact", 0.75f);
+            wood.SetFloat("_ContactHeight", 0.45f);
+            EditorUtility.SetDirty(wood);
             Material pipe = PipeMaterial(lit);
             Material pipeEnd = PipeHoleMaterial();
             GameObject root = new GameObject("Walls");
             List<Obstacle> obstacles = new List<Obstacle>();
 
-            obstacles.Add(Beam(root.transform, wood, new Vector3(2.25f, 0f, 10.1f), 1.05f, 7.4f, 0f));
-            obstacles.Add(Beam(root.transform, wood, new Vector3(4.95f, 0f, 10.3f), 1.1f, 7f, 0f));
-            obstacles.Add(Beam(root.transform, wood, new Vector3(-2.8f, 0f, 10.25f), 1.05f, 7.3f, 0f));
+            // every beam one width, as the game's (Ugo, 2026-12-10: ours varied)
+            obstacles.Add(Beam(root.transform, wood, new Vector3(2.25f, 0f, 10.1f), BEAM_WIDTH, 7.4f, 0f));
+            obstacles.Add(Beam(root.transform, wood, new Vector3(4.95f, 0f, 10.3f), BEAM_WIDTH, 7f, 0f));
+            obstacles.Add(Beam(root.transform, wood, new Vector3(-2.8f, 0f, 10.25f), BEAM_WIDTH, 7.3f, 0f));
             // the short beam across the top of the left one is turned: its footprint is a row of boxes along it
-            Obstacle turned = Beam(root.transform, wood, new Vector3(-3.85f, 0f, 15.1f), 2.9f, 0.9f, 24f);
+            Obstacle turned = Beam(root.transform, wood, new Vector3(-3.85f, 0f, 15.1f), 2.9f, BEAM_WIDTH, 24f);
             Object.DestroyImmediate(turned);
             AlongBeam(root.transform, obstacles, new Vector3(-3.85f, 0f, 15.1f), 2.9f, 24f);
             // the slanted beam: one renderer, five boxes under it for the crowd
@@ -608,8 +617,8 @@ namespace MobControl.EditorTools
             Vector3 middle = (from + to) * 0.5f;
             float length = Vector3.Distance(from, to);
             float angle = -Mathf.Atan2(to.z - from.z, to.x - from.x) * Mathf.Rad2Deg;
-            GameObject slanted = Flat("Beam slanted", PrimitiveType.Cube, wood, middle + new Vector3(0f, 0.3f, 0f), new Vector3(length, 0.6f, 0.9f));
-            Bevel(slanted, 0.6f, length, 0.9f);
+            GameObject slanted = Flat("Beam slanted", PrimitiveType.Cube, wood, middle + new Vector3(0f, 0.3f, 0f), new Vector3(length, 0.6f, BEAM_WIDTH));
+            Bevel(slanted, 0.6f, length, BEAM_WIDTH);
             slanted.transform.rotation = Quaternion.Euler(0f, angle, 0f);
             slanted.transform.SetParent(root.transform, true);
             SceneryBuilder.Decal(root.transform, "Beam shade", "SoftRect.png", new Color(0.62f, 0.34f, 0.12f, 0.5f), middle + new Vector3(-0.22f, 0f, 0.06f), length + 0.9f, 1.7f, angle);
@@ -637,7 +646,7 @@ namespace MobControl.EditorTools
                 GameObject lip = Flat("Pipe lip", PrimitiveType.Cylinder, pipe, new Vector3(3.6f, 0.72f, 10.2f + end * 3.55f), new Vector3(1.42f, 0.16f, 1.42f));
                 lip.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
                 lip.transform.SetParent(root.transform, true);
-                GameObject ring = Flat("Pipe end", PrimitiveType.Cylinder, pipeEnd, new Vector3(3.6f, 0.72f, 10.2f + end * 3.72f), new Vector3(0.95f, 0.02f, 0.95f));
+                GameObject ring = Flat("Pipe end", PrimitiveType.Cylinder, pipeEnd, new Vector3(3.6f, 0.72f, 10.2f + end * 3.72f), new Vector3(1.1f, 0.02f, 1.1f));
                 ring.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
                 ring.transform.SetParent(root.transform, true);
                 if (end < 0)
@@ -744,22 +753,25 @@ namespace MobControl.EditorTools
         }
 
         /// <summary>
-        /// Level 2, NEXT_LEVEL_Z ahead: an x3 then x2 on the left, a green pipe doing a full loop in the air on the right
-        /// between two beams, a tower like the first one. Nothing plays there: the cannon arrives, the hand shows how to
-        /// play it and a tap opens the store.
+        /// Level 2, NEXT_LEVEL_Z ahead, laid out as the game's own second level. Nothing plays there: the cannon arrives,
+        /// the hand shows how to play it and a tap opens the store.
         /// </summary>
         private static Gate[] BuildNextLevel(Tower firstTower)
         {
-            // the level starts 3 m past the cannon's rail: room between the cannon and the first gate (Ugo, 2026-12-10)
-            float z0 = NEXT_LEVEL_Z + 3f;
+            // the game's second level (Ugo's recording, 79 s), measured through our camera (the game's): two x2 stacked on
+            // the left, an x3 low on the right, an x12 behind a red "50" block, a beam along each edge, a green pipe
+            // rising from the middle, looping right and back up to the tower
+            float z0 = NEXT_LEVEL_Z;
             GameObject root = new GameObject("Next Level");
             Shader lit = Shader.Find("MobControl/Toy");
             Material top = Material("PadTop", lit, PAD_TOP);
             Material rim = Material("PadRim", lit, PAD_RIM);
             Gate[] gates =
             {
-                Pad("Next Gate x3", new Vector3(-1.1f, 0f, z0 + 3.8f), 3, 1.6f, top, rim),
-                Pad("Next Gate x2", new Vector3(-1.05f, 0f, z0 + 7.4f), 2, 1.5f, top, rim),
+                Pad("Next Gate x3", new Vector3(2.5f, 0f, z0 + 3.9f), 3, 1.7f, top, rim),
+                Pad("Next Gate x2 low", new Vector3(-2.6f, 0f, z0 + 6.5f), 2, 1.6f, top, rim),
+                Pad("Next Gate x2 high", new Vector3(-2.6f, 0f, z0 + 8.5f), 2, 1.6f, top, rim),
+                Pad("Next Gate x12", new Vector3(2.4f, 0f, z0 + 9.4f), 12, 1.6f, top, rim),
             };
             foreach (Gate gate in gates)
             {
@@ -767,64 +779,82 @@ namespace MobControl.EditorTools
             }
 
             Material wood = AssetDatabase.LoadAssetAtPath<Material>(MATERIALS + "Beam.mat");
-            Beam(root.transform, wood, new Vector3(0.85f, 0f, z0 + 9.0f), 0.9f, 8.0f, 0f);
-            Beam(root.transform, wood, new Vector3(-3.4f, 0f, z0 + 11.5f), 0.9f, 4.4f, -18f);
+            Beam(root.transform, wood, new Vector3(-4.4f, 0f, z0 + 11.5f), BEAM_WIDTH, 12.2f, 0f);
+            Beam(root.transform, wood, new Vector3(4.4f, 0f, z0 + 11.5f), BEAM_WIDTH, 12.2f, 0f);
 
-            // the loop: one turn of a corkscrew standing in the plane the camera faces (its view is pitched 53 degrees),
-            // so it reads as a full ring on screen, in along the lane at the bottom, out further on; the joins are
-            // rounded by smoothing the path
+            // the red block guarding the x12: a red crate with its hit points on its face
+            Material red = Material("NextBlock", lit, new Color(0.93f, 0.2f, 0.27f));
+            GameObject block = Flat("Next Block", PrimitiveType.Cube, red, new Vector3(2.4f, 0.8f, z0 + 7.2f), new Vector3(3.0f, 1.6f, 1.1f));
+            Bevel(block, 1.6f, 3.0f, 1.1f);
+            block.transform.SetParent(root.transform, true);
+            Texture2D fifty = AssetDatabase.LoadAssetAtPath<Texture2D>(ROOT + "/UI/BlockLabel_50.png");
+            if (fifty != null)
+            {
+                GameObject label = new GameObject("Block number");
+                label.transform.SetParent(root.transform, false);
+                label.transform.position = new Vector3(2.4f, 0.85f, z0 + 6.6f);
+                // on the block's front face
+                label.transform.rotation = Quaternion.identity;
+                // taller than its picture: the camera sees the upright face foreshortened
+                label.transform.localScale = new Vector3(2.0f, 1.5f, 1f);
+                label.AddComponent<MeshFilter>().sharedMesh = SceneryMeshes.Save(SceneryMeshes.Sheet());
+                MeshRenderer labelRenderer = label.AddComponent<MeshRenderer>();
+                Material labelMaterial = Material("BlockNumber_50", Shader.Find("MobControl/Overlay"), Color.white);
+                labelMaterial.SetTexture("_MainTex", fifty);
+                labelMaterial.renderQueue = 3010;
+                labelRenderer.sharedMaterial = labelMaterial;
+                labelRenderer.shadowCastingMode = ShadowCastingMode.Off;
+            }
+
+            // the pipe: up the middle from its mouth, over to the right in a hairpin, back up across itself to the tower
             Material pipe = PipeMaterial(lit);
             Material pipeEnd = PipeHoleMaterial();
             const float RADIUS = 0.6f;
-            const float LOOP = 1.9f;
-            Vector3 up = Quaternion.Euler(CAMERA_PITCH, 0f, 0f) * Vector3.up;
-            Vector3 bottom = new Vector3(3.2f, 0.72f, z0 + 7.2f);
-            Vector3 centre = bottom + up * LOOP;
+            Vector3[] knots =
+            {
+                new Vector3(0f, 0.72f, z0 + 6.4f), new Vector3(0f, 0.72f, z0 + 10.5f), new Vector3(0f, 0.9f, z0 + 14.6f),
+                new Vector3(0.8f, 1.2f, z0 + 16.6f), new Vector3(2.6f, 1.3f, z0 + 16.8f), new Vector3(3.7f, 1.1f, z0 + 14.8f),
+                new Vector3(3.6f, 0.95f, z0 + 12.4f), new Vector3(2.7f, 1.4f, z0 + 12.0f), new Vector3(1.8f, 2.1f, z0 + 14.4f),
+                new Vector3(1.0f, 1.8f, z0 + 17.8f), new Vector3(0.6f, 0.72f, z0 + 19.6f),
+            };
             List<Vector3> path = new List<Vector3>();
-            for (int k = 0; k <= 10; k++)
+            for (int k = 0; k < knots.Length - 1; k++)
             {
-                path.Add(new Vector3(bottom.x, 0.72f, z0 + 3.6f + (bottom.z - z0 - 3.6f) * k / 10f));
+                for (int step = 0; step < 8; step++)
+                {
+                    path.Add(Vector3.Lerp(knots[k], knots[k + 1], step / 8f));
+                }
             }
-            const float ADVANCE = 2.6f;
-            for (int k = 1; k <= 72; k++)
-            {
-                float a = -Mathf.PI * 0.5f + k / 72f * Mathf.PI * 2f;
-                path.Add(centre + Vector3.right * (Mathf.Cos(a) * LOOP) + up * (Mathf.Sin(a) * LOOP) + Vector3.forward * (ADVANCE * k / 72f));
-            }
-            Vector3 last = path[path.Count - 1];
-            for (int k = 1; k <= 10; k++)
-            {
-                path.Add(new Vector3(last.x, 0.72f, last.z + 3.4f * k / 10f));
-            }
-            for (int pass = 0; pass < 6; pass++)
+            path.Add(knots[knots.Length - 1]);
+            for (int pass = 0; pass < 8; pass++)
             {
                 for (int k = 1; k < path.Count - 1; k++)
                 {
                     path[k] = path[k] * 0.5f + (path[k - 1] + path[k + 1]) * 0.25f;
                 }
             }
-            float centreZ = centre.z;
-            GameObject loop = new GameObject("Loop pipe");
+            GameObject loop = new GameObject("Level 2 pipe");
             loop.transform.SetParent(root.transform, false);
             loop.AddComponent<MeshFilter>().sharedMesh = SceneryMeshes.Save(SweptTube("LoopPipe", path, RADIUS, 16));
             loop.AddComponent<MeshRenderer>().sharedMaterial = pipe;
             Vector3[] mouths = { path[0], path[path.Count - 1] };
-            foreach (Vector3 mouth in mouths)
+            for (int m = 0; m < mouths.Length; m++)
             {
+                Vector3 mouth = mouths[m];
                 GameObject lip = Flat("Pipe lip", PrimitiveType.Cylinder, pipe, mouth, new Vector3(1.42f, 0.16f, 1.42f));
                 lip.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
                 lip.transform.SetParent(root.transform, true);
-                GameObject hole = Flat("Pipe end", PrimitiveType.Cylinder, pipeEnd, mouth + new Vector3(0f, 0f, mouth.z < centreZ ? -0.17f : 0.17f), new Vector3(0.95f, 0.02f, 0.95f));
+                GameObject hole = Flat("Pipe end", PrimitiveType.Cylinder, pipeEnd, mouth + new Vector3(0f, 0f, m == 0 ? -0.17f : 0.17f), new Vector3(1.1f, 0.02f, 1.1f));
                 hole.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
                 hole.transform.SetParent(root.transform, true);
             }
-            SceneryBuilder.Decal(root.transform, "Loop shade", "SoftRect.png", new Color(0.62f, 0.34f, 0.12f, 0.5f), new Vector3(3.2f, 0f, centreZ), 4.6f, 10.4f, 0f);
+            SceneryBuilder.Decal(root.transform, "Pipe shade", "SoftRect.png", new Color(0.62f, 0.34f, 0.12f, 0.5f), new Vector3(1.4f, 0f, z0 + 13f), 4.4f, 13.5f, 0f);
 
             // the next tower: the first one's look, nothing more (no hit points, nothing fires)
             GameObject tower = Object.Instantiate(firstTower.gameObject);
             tower.name = "Next Tower";
             Object.DestroyImmediate(tower.GetComponent<Tower>());
-            tower.transform.position = firstTower.transform.position + new Vector3(0f, 0f, z0);
+            tower.transform.position = firstTower.transform.position + new Vector3(-1.5f, 0f, z0 + 0.8f);
             tower.transform.SetParent(root.transform, true);
             SetStatic(loop);
             return (gates);
@@ -936,7 +966,7 @@ namespace MobControl.EditorTools
                 GameObject number = new GameObject("Number");
                 number.transform.SetParent(root.transform, false);
                 // the game's numbers are small on the panel: about 30% of the gate's width for an x2 or x3
-                float numberWidth = width * 0.5f;
+                float numberWidth = width * 0.56f;
                 number.transform.position = at + facing * new Vector3(0f, height * 0.47f, -0.18f);
                 // lying back on the panel, as the game's print: foreshortened, not a sign facing the camera
                 number.transform.rotation = facing * Quaternion.Euler(22f, 0f, 0f);
@@ -1076,10 +1106,11 @@ namespace MobControl.EditorTools
         private static Material PipeMaterial(Shader lit)
         {
             Material pipe = Material("Pipe", lit, PIPE);
-            pipe.SetFloat("_Gloss", 0.55f);
-            pipe.SetFloat("_Shine", 0.45f);
-            pipe.SetFloat("_Fresnel", 0.12f);
-            pipe.SetColor("_ShadeColor", new Color(0.5f, 0.7f, 0.55f));
+            // strong contrast across it, as the game's: a bright shine down its lit side, a deep green on the other
+            pipe.SetFloat("_Gloss", 0.8f);
+            pipe.SetFloat("_Shine", 0.75f);
+            pipe.SetFloat("_Fresnel", 0.2f);
+            pipe.SetColor("_ShadeColor", new Color(0.18f, 0.36f, 0.22f));
             EditorUtility.SetDirty(pipe);
             return (pipe);
         }
@@ -1485,6 +1516,8 @@ namespace MobControl.EditorTools
         #endregion
 
         /// <summary>Gives a scaled cube the chamfered stone beam's mesh: a 0.12 m bevel whatever the beam's size.</summary>
+        private const float BEAM_WIDTH = 0.95f;
+
         private static void Bevel(GameObject cube, float height, float width, float depth)
         {
             const float BEVEL = 0.12f;

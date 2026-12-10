@@ -57,7 +57,8 @@ Shader "MobControl/Foliage"
                 half3 n = normalize(input.normal);
                 // both faces: a leaf seen from below is lit through
                 // a soft wrap: the game's fronds read smooth, not as lit and dark facets
-                half light = abs(dot(n, sun.direction)) * 0.22 + 0.8;
+                // cartoon: two flat tones with a soft step, as the game's foliage
+                half light = lerp(0.8, 1.0, smoothstep(0.25, 0.45, abs(dot(n, sun.direction))));
                 half shadow = lerp(0.62, 1.0, sun.shadowAttenuation);
                 half3 colour = _BaseColor.rgb * input.colour.rgb * light * shadow;
                 return half4(colour, 1.0);

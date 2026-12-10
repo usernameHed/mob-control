@@ -531,7 +531,8 @@ namespace MobControl.Gameplay
             // fast along the rail: clouds from the wheels, behind its way
             if (Mathf.Abs(_cannon.Speed) > 1.6f && _time >= _smokeAt)
             {
-                _smokeAt = _time + 0.11f;
+                // the faster it rolls, the thicker the dust (Ugo, 2026-12-10)
+                _smokeAt = _time + Mathf.Clamp(0.3f / Mathf.Abs(_cannon.Speed), 0.025f, 0.11f);
                 float back = _cannon.Speed > 0f ? -0.75f : 0.75f;
                 _puffs.Burst(_cannon.X + back * 0.6f, -0.3f + (Random.value - 0.5f) * 0.3f, PuffRenderer.DUST, _time);
             }

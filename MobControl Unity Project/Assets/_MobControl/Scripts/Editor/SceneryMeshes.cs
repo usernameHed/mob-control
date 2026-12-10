@@ -208,7 +208,9 @@ namespace MobControl.EditorTools
                         }
                         else
                         {
-                            tint = Color.Lerp(new Color(0.24f, 0.48f, 0.16f), new Color(0.42f, 0.66f, 0.22f), t);
+                            // the underside matches the top: a darker back face read as a second, clashing green
+                            float under = Mathf.Clamp01(t * 0.8f + 0.3f) * Mathf.Lerp(0.75f, 1f, bulge);
+                            tint = Color.Lerp(deep, lime, under * 0.85f);
                         }
                         // vertex colours are not gamma corrected in a linear project: convert, so the greens show as measured
                         colours.Add(tint.linear);

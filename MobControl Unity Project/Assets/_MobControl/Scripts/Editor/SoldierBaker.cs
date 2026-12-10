@@ -327,15 +327,18 @@ namespace MobControl.EditorTools
             // the game's head is a cat's: wider than tall, two pointed ears on its top corners leaning out; small enough
             // that a packed crowd shows gaps, ears and limbs between heads (a full-size ball read as a carpet of circles)
             // the game's head is a wide dome (about 1.3x the body) with two short blunt ears
-            builder.Ellipsoid(head, new Vector3(HEAD_RADIUS * 1.0f, HEAD_RADIUS * 0.76f, HEAD_RADIUS * 0.88f), 14, 9);
+            builder.Ellipsoid(head, new Vector3(HEAD_RADIUS * 0.84f, HEAD_RADIUS * 0.66f, HEAD_RADIUS * 0.8f), 14, 9);
             for (int side = -1; side <= 1; side += 2)
             {
                 // the game's ears are the head's own top corners drawn up: wide, rooted inside the head, a soft round
                 // tip (small cones on top read as devil horns, Ugo 2026-12-10)
-                Vector3 earBase = head + new Vector3(side * HEAD_RADIUS * 0.52f, HEAD_RADIUS * 0.3f, 0f);
-                Vector3 earTip = head + new Vector3(side * HEAD_RADIUS * 1.0f, HEAD_RADIUS * 1.38f, -HEAD_RADIUS * 0.05f);
-                builder.Cone(earBase, earTip, HEAD_RADIUS * 0.8f, 8);
-                builder.Sphere(earTip + (earBase - earTip) * 0.16f, HEAD_RADIUS * 0.17f, 6, 4);
+                // big triangles rising from the top, not knobs on the corners: the game's cat silhouette
+                // leaning forward too: the camera looks down at 53 degrees, an upright cone shows as a point
+                // the ears' bases span the head's top corners, so head and ears read as one cat silhouette
+                Vector3 earBase = head + new Vector3(side * HEAD_RADIUS * 0.48f, HEAD_RADIUS * 0.3f, HEAD_RADIUS * 0.1f);
+                Vector3 earTip = head + new Vector3(side * HEAD_RADIUS * 0.8f, HEAD_RADIUS * 1.3f, HEAD_RADIUS * 0.35f);
+                builder.Cone(earBase, earTip, HEAD_RADIUS * 0.5f, 8);
+                builder.Sphere(earTip + (earBase - earTip) * 0.12f, HEAD_RADIUS * 0.15f, 6, 4);
             }
             builder.Tag(0f, Vector3.zero);
             // Each arm swings with the opposite leg, as in a run. The game's arms are stubby and held out from the body,
