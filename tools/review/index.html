@@ -41,10 +41,40 @@
 </header>
 <main>
   <nav>
-    <a href="#audit">Audit</a><a href="#tests">Phone tests</a><a href="#compare">Ours vs game</a><a href="#turret">Turret</a><a href="#tower">Tower</a><a href="#pipe">Pipe</a>
+    <a href="#audit3">Audit 3</a><a href="#audit">Audit</a><a href="#tests">Phone tests</a><a href="#compare">Ours vs game</a><a href="#turret">Turret</a><a href="#tower">Tower</a><a href="#pipe">Pipe</a>
     <a href="#soldiers">Soldiers</a><a href="#pads">x2 x3</a><a href="#beach">Beach</a><a href="#plants">Plants</a>
     <a href="#rocks">Rocks</a><a href="#walls">Walls</a>
   </nav>
+
+  <section id="audit3">
+    <span class="tag">Audit 3</span>
+    <h2>Graphics audit from Ugo's full 107 s recording, and what changed (2026-12-10)</h2>
+    <p>An audit agent split the look into elements (game on the left, ours before on the right), then one agent per element changed it, keeping a change only when a before/after next to the game showed it closer. Pictures marked "game | before | after" are theirs; the others show today's later changes. Camera and sizes already matched within 5%: the gaps were colours, models and effects.</p>
+    <figure class="wide"><img src="ref/audit3/n_beforeafter.jpg" alt="" loading="lazy" decoding="async"><figcaption><b>The whole lane, before and after</b>, at 8 s, 22 s and 34 s of the same bot round.</figcaption></figure>
+    <figure class="wide"><img src="ref/audit3/a04.jpg" alt="" loading="lazy" decoding="async"><figcaption><b>Tower (gap 5/5), the audit.</b> Ours rendered dusty mauve (#945061) where the game is red (#e13245). Cause: Luna ships a texture without alpha as a JPEG, and the 8x1 colour palette blended its cells.</figcaption></figure>
+    <figure class="wide"><img src="ref/audit3/f_tower.jpg" alt="" loading="lazy" decoding="async"><figcaption><b>Tower: game | before | after.</b> Palette kept lossless; rebuilt to the game's layout: glowing door, emblem plate, black HP sign, binocular eyes, drum, dome. Its top is now a turret that turns and fires at blue soldiers near the door (below).</figcaption></figure>
+    <figure class="wide"><img src="ref/audit3/a04f.jpg" alt="" loading="lazy" decoding="async"><figcaption><b>Tower fall, the audit.</b> The game: a flash, an explosion with debris and smoke, a burst of gold coins. Ours: pastel rings and confetti.</figcaption></figure>
+    <figure class="wide"><img src="ref/audit3/f_explode.jpg" alt="" loading="lazy" decoding="async"><figcaption><b>Tower fall: game | before | after.</b> A white to orange fireball, black and red debris, dark smoke, a second blast, then 21 spinning gold coins flying up.</figcaption></figure>
+    <figure class="wide"><img src="ref/audit3/a02.jpg" alt="" loading="lazy" decoding="async"><figcaption><b>Champion (gap 4/5), the audit.</b> The game's is a boxy brute with big fists, blue cuffs and belt, lemon #fffb3a.</figcaption></figure>
+    <figure class="wide"><img src="ref/audit3/f_champion.jpg" alt="" loading="lazy" decoding="async"><figcaption><b>Champion: game | before | after.</b> Rebuilt from rounded boxes: torso, thick legs, blue cuffs and belt, forearms forward with cube fists. Later today: 5x damage on the tower and an anime strobe hit (white on, off, on, a hard squash, a shake).</figcaption></figure>
+    <figure class="wide"><img src="ref/audit3/a01.jpg" alt="" loading="lazy" decoding="async"><figcaption><b>Soldiers (gap 3/5), the audit.</b> Ours too dark and grey (#0d8bc9 vs #07a3fe), no white on the head.</figcaption></figure>
+    <figure class="wide"><img src="ref/audit3/f_soldiers.jpg" alt="" loading="lazy" decoding="async"><figcaption><b>Soldiers: game | before | after.</b> A shader bug treated every surface as outline and dulled it 60%: fixed. Wider head, short ears, arms out with a bigger swing.</figcaption></figure>
+    <figure class="wide"><img src="ref/audit3/a09.jpg" alt="" loading="lazy" decoding="async"><figcaption><b>Effects (gap 4/5), the audit.</b> The game's fight stars are big and white with coloured ones, its dust is a slate grey line.</figcaption></figure>
+    <figure class="wide"><img src="ref/audit3/f_fight.jpg" alt="" loading="lazy" decoding="async"><figcaption><b>Fights: game | before | after.</b> A big jagged white star, a red or cyan one beside it, droplets of both colours.</figcaption></figure>
+    <figure class="wide"><img src="ref/audit3/f_dust.jpg" alt="" loading="lazy" decoding="async"><figcaption><b>Drive dust: game | before | after.</b> Two lines of slate-grey balls behind the wheels instead of pale clouds.</figcaption></figure>
+    <figure class="wide"><img src="ref/audit3/a03.jpg" alt="" loading="lazy" decoding="async"><figcaption><b>Cannon (gap 3/5), the audit.</b> A fix agent straightened the barrel and fattened the wheels; Ugo preferred Voodoo's own model, so it is back. Kept: the gold state's white band and the effects. The hull (chassis and wheels) now turns as one to drive.</figcaption></figure>
+    <figure class="wide"><img src="ref/audit3/a07.jpg" alt="" loading="lazy" decoding="async"><figcaption><b>Ground (gap 3/5), the audit.</b> Our shore wavered and the water was teal; the game has a straight raised edge and pale mint water.</figcaption></figure>
+    <figure class="wide"><img src="ref/audit3/f_scenery.jpg" alt="" loading="lazy" decoding="async"><figcaption><b>Ground and props: game | before | after.</b> A straight raised shore with foam and mint shallows, mint water, rounded two-green palms with curved trunks, purple rocks with moss, corals instead of clay pots, coloured petals instead of grey pebbles.</figcaption></figure>
+    <figure class="wide"><img src="ref/audit3/f_corners.jpg" alt="" loading="lazy" decoding="async"><figcaption><b>Corners: game | before | after.</b></figcaption></figure>
+    <figure class="wide"><img src="ref/audit3/a10.jpg" alt="" loading="lazy" decoding="async"><figcaption><b>UI (gap 4/5), the audit.</b> "VICTORY!" had no outline in Luna (it drops UGUI outlines) and could not be read on the sand.</figcaption></figure>
+    <figure class="wide"><img src="ref/audit3/f_victory.jpg" alt="" loading="lazy" decoding="async"><figcaption><b>Victory: after.</b> The game's cyan ribbon (red for a loss) with a baked title and a thick navy outline; the end button like the game's lime NEXT; "RELEASE!" baked gold over the cannon (the Dr. Normie bubble was tried, then removed at Ugo's request).</figcaption></figure>
+    <figure class="wide"><img src="ref/audit3/a05.jpg" alt="" loading="lazy" decoding="async"><figcaption><b>Gates (gap 2/5), the audit.</b> The game's x2/x3 measure about 13% wider than ours; we kept Ugo's smaller size, the x10 was made bigger.</figcaption></figure>
+    <figure class="wide"><img src="ref/audit3/n_gatecmp.jpg" alt="" loading="lazy" decoding="async"><figcaption><b>Numbers: the game.</b> The crowd passes in front of the "x2" (right two frames): the number is printed on the gate.</figcaption></figure>
+    <figure class="wide"><img src="ref/audit3/n_numbers.jpg" alt="" loading="lazy" decoding="async"><figcaption><b>Numbers: ours now.</b> Printed on the gate in 3D: soldiers walking past cover it, as in the game (it was a HUD label drawn over them).</figcaption></figure>
+    <figure class="wide"><img src="ref/audit3/n_turret.jpg" alt="" loading="lazy" decoding="async"><figcaption><b>Tower turret and the drive.</b> Left three: the tower blinks under fire and its turret fires an orange bolt at the blues near its door. Right three: the drive to level 2.</figcaption></figure>
+    <figure class="wide"><img src="ref/audit3/a11.jpg" alt="" loading="lazy" decoding="async"><figcaption><b>Level transition, the audit.</b> Close already: the cannon drives ahead of the camera with dust and settles on its rail.</figcaption></figure>
+    <figure class="wide"><img src="ref/audit3/n_round.jpg" alt="" loading="lazy" decoding="async"><figcaption><b>A full bot round now</b> (1 frame every 2.5 s): intro drive, hand, play, champion hits, victory ribbon, the level pops away, drive, level 2 with the logo and the hand. FPS in Chrome: a steady 60 with the CPU slowed 6x (the phone test is still to do).</figcaption></figure>
+  </section>
 
   <section id="audit">
     <span class="tag">Audit</span>

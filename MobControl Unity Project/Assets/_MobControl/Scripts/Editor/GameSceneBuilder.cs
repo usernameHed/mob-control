@@ -1114,7 +1114,7 @@ namespace MobControl.EditorTools
             handImage.transform.SetAsLastSibling();
             serialized.FindProperty("_tutorial").objectReferenceValue = tutorialGroup;
             // the last screen after a win: the game's logo over the next level, the tutorial hand under it
-            Image nextLogo = Panel(canvasRect, "Next level logo", logo, Color.white, new Vector2(0f, 430f), new Vector2(700f, 375f));
+            Image nextLogo = Panel(canvasRect, "Next level logo", logo, Color.white, new Vector2(0f, 640f), new Vector2(700f, 375f));
             nextLogo.preserveAspect = true;
             nextLogo.raycastTarget = false;
             nextLogo.gameObject.SetActive(false);
@@ -1199,6 +1199,7 @@ namespace MobControl.EditorTools
             brand.preserveAspect = true;
             brand.rectTransform.anchorMin = new Vector2(0f, 1f);
             brand.rectTransform.anchorMax = new Vector2(0f, 1f);
+            serialized.FindProperty("_brand").objectReferenceValue = brand.gameObject;
 
             // the speaker, top right: sound off and on (browsers start playables with sound, phones in public want it off)
             Sprite soundOn = AssetDatabase.LoadAssetAtPath<Sprite>(ROOT + "/UI/SoundOn.png");

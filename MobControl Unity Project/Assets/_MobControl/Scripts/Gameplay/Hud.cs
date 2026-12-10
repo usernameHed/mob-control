@@ -28,6 +28,8 @@ namespace MobControl.Gameplay
         [SerializeField] private CanvasGroup _tutorial = null;
         // the next level's call to play: the game's logo over the tutorial hand (the ad's last screen after a win)
         [SerializeField] private RectTransform _nextLogo = null;
+        // the small logo top left: gone on the last screen, where the big one takes its place
+        [SerializeField] private GameObject _brand = null;
         private float _nextTime = -1f;
         [SerializeField] private RectTransform _meter = null;
         [SerializeField] private RectTransform _meterFill = null;
@@ -219,6 +221,10 @@ namespace MobControl.Gameplay
             _release.alpha = 0f;
             HideReleaseBubble();
             ShowTutorial();
+            if (_brand != null)
+            {
+                _brand.SetActive(false);
+            }
             if (_nextLogo != null)
             {
                 _nextLogo.gameObject.SetActive(true);
