@@ -1,17 +1,28 @@
 #!/bin/bash
 # Puts the review page online at https://dashboard.belfiore.me/mobcontrol/ (the dashboard's private "mobcontrol" area):
-# this page (tools/review), the audit pairs of the original game and ours (_Claude/brief/reference/audit5/web, from
-# Voodoo's footage, never in git) and the last Luna Build Develop (LunaTemp/stage4/develop: the game page iframe.html and its engine and assets,
-# not the Playground shell around it). Run it again after a Build Develop to update the Play button's game.
+# this page (tools/review), the element gallery (_Claude/brief/reference/gallery: one pair per element of the game,
+# the original on the left and ours on the right, made from Voodoo's footage, never in git) and the last Luna Build
+# Develop (LunaTemp/stage4/develop: the game page iframe.html and its engine and assets, not the Playground shell
+# around it). Run it again after a Build Develop or a new gallery to update the page.
 #   tools/publish-review.sh            (add --local to try it in the dashboard's `npm run preview`)
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 BUILD="$ROOT/MobControl Unity Project/LunaTemp/stage4/develop"
+GALLERY="$ROOT/_Claude/brief/reference/gallery"
 STAGE="$(mktemp -d)"
 trap 'rm -rf "$STAGE"' EXIT
-cp "$ROOT/tools/review/index.html" "$STAGE/"
-mkdir -p "$STAGE/ref/audit" "$STAGE/play"
-cp "$ROOT/_Claude/brief/reference/audit5/web/"*.jpg "$STAGE/ref/audit/"
+mkdir -p "$STAGE/ref/gallery" "$STAGE/play"
+# the page carries a copy of gallery.json between its <script id="gallery"> tags: refresh it from the gallery folder
+python3 - "$ROOT/tools/review/index.html" "$GALLERY/gallery.json" "$STAGE/index.html" <<'EOF'
+import re, sys
+page, data, out = sys.argv[1:4]
+html = open(page).read()
+json = open(data).read().strip()
+html = re.sub(r'(<script id="gallery" type="application/json">\n).*?(\n</script>)', lambda m: m.group(1) + json + m.group(2), html, count=1, flags=re.S)
+open(out, 'w').write(html)
+open(page, 'w').write(html)
+EOF
+cp "$GALLERY"/*.jpg "$GALLERY"/*.gif "$STAGE/ref/gallery/"
 cp "$BUILD/iframe.html" "$BUILD/luna.json" "$STAGE/play/"
 # iOS shows its text-selection loupe on a long press unless the page refuses selection and callouts (Luna's page does not)
 sed -i '' 's|</head>|<style>html,body,canvas{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none;-webkit-tap-highlight-color:transparent}</style></head>|' "$STAGE/play/iframe.html"

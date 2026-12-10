@@ -14,24 +14,53 @@
   .play { display: inline-flex; align-items: center; gap: 8px; padding: 10px 20px; border-radius: 999px; background: var(--gold); color: #1b1300;
           font-weight: 800; text-decoration: none; box-shadow: 0 4px 14px rgba(255, 194, 31, .35); }
   .play:active { transform: scale(.96); }
-  main { max-width: 1100px; margin: 0 auto; padding: 16px; }
-  nav { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 20px; }
-  nav a { padding: 4px 12px; border: 1px solid var(--line); border-radius: 999px; color: var(--dim); text-decoration: none; font-size: 14px; }
-  section { margin: 0 0 28px; padding: 16px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; scroll-margin-top: 70px; }
-  h2 { margin: 0 0 4px; font-size: 20px; }
-  p { margin: 0 0 12px; color: var(--dim); }
-  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
-  figure { margin: 0; }
-  figure.wide { margin: 0 0 16px; }
-  .tests { margin: 0; padding-left: 18px; }
-  .tests li { margin: 6px 0; }
-  .tests a { color: var(--gold); font-weight: 700; }
-  figure img { display: block; width: 100%; height: auto; border-radius: 10px; background: #000; cursor: zoom-in; }
-  figcaption { margin-top: 4px; font-size: 13px; color: var(--dim); }
-  .tag { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--blue); }
-  dialog { padding: 0; border: 0; background: transparent; max-width: 100vw; max-height: 100vh; }
-  dialog::backdrop { background: rgba(0, 0, 0, .9); }
-  dialog img { display: block; max-width: 96vw; max-height: 94vh; border-radius: 8px; }
+  main { max-width: 1240px; margin: 0 auto; padding: 16px; }
+  p.intro { margin: 0 0 14px; color: var(--dim); font-size: 14px; }
+  /* the filter bar: one button per group, the count of cards shown */
+  .filters { position: sticky; top: calc(58px + env(safe-area-inset-top)); z-index: 1; display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 0 10px;
+             margin: 0 0 8px; background: var(--bg); }
+  .filters button { padding: 5px 12px; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--dim);
+                    font: inherit; font-size: 14px; cursor: pointer; }
+  .filters button[aria-pressed="true"] { background: var(--blue); border-color: var(--blue); color: #fff; }
+  .filters .count { align-self: center; margin-left: auto; font-size: 13px; color: var(--dim); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 12px; }
+  .card { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 10px; background: var(--card); border: 1px solid var(--line);
+          border-radius: 14px; color: inherit; font: inherit; text-align: left; cursor: zoom-in; }
+  .card:hover, .card:focus-visible { border-color: var(--blue); outline: none; }
+  .card[hidden] { display: none; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+  .pair figure { margin: 0; }
+  .pair img { display: block; width: 100%; aspect-ratio: 1; object-fit: contain; border-radius: 8px; background: #0b0a12; }
+  .card figcaption, .big figcaption { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--dim); margin-top: 3px; }
+  .card .row { display: flex; align-items: center; gap: 8px; }
+  .card h2 { flex: 1; margin: 0; font-size: 15px; }
+  .gap { flex: none; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 800; color: #1b1300; }
+  .gap[data-gap="1"] { background: #7ddb7a; } .gap[data-gap="2"] { background: #c9e36a; } .gap[data-gap="3"] { background: var(--gold); }
+  .gap[data-gap="4"] { background: #ff9a3c; } .gap[data-gap="5"] { background: #ff5e5e; }
+  .moves { flex: none; font-size: 11px; color: var(--blue); font-weight: 700; letter-spacing: .04em; }
+  /* the lightbox: the pair big, side by side, the notes under it */
+  dialog { width: min(100vw, 1240px); max-width: 100vw; max-height: 100vh; margin: auto; padding: 0; border: 0; background: var(--bg); color: var(--text);
+           border-radius: 16px; overscroll-behavior: contain; }
+  dialog::backdrop { background: rgba(0, 0, 0, .9); overflow: hidden; overscroll-behavior: contain; }
+  dialog .top { display: flex; align-items: center; gap: 10px; padding: 12px 14px 6px; }
+  dialog h1 { flex: 1; margin: 0; font-size: 18px; }
+  dialog button { padding: 8px 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: var(--text); font: inherit; cursor: pointer; }
+  dialog button:hover { border-color: var(--blue); }
+  .big { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 0 14px; }
+  .big figure { margin: 0; min-width: 0; }
+  .big img { display: block; width: 100%; max-height: 62vh; object-fit: contain; border-radius: 10px; background: #0b0a12; }
+  .notes { padding: 8px 14px 16px; font-size: 14px; color: var(--dim); }
+  .notes b { color: var(--text); }
+  .notes p { margin: 4px 0; }
+  .notes .src { font-size: 12px; }
+  @media (max-width: 480px) {
+    header h1 { font-size: 16px; }
+    .filters { top: calc(54px + env(safe-area-inset-top)); }
+    .grid { grid-template-columns: 1fr 1fr; gap: 8px; }
+    .card { padding: 6px; gap: 5px; }
+    .card h2 { font-size: 13px; }
+    .big img { max-height: 48vh; }
+  }
 </style>
 </head>
 <body>
@@ -40,52 +69,631 @@
   <a class="play" href="play/iframe.html" target="_top">▶ Play</a>
 </header>
 <main>
-  <p>The original game on the left of each pair (Ugo's 107 s recording, its level 2), our Luna build of today on the right, same crop and scale. Ours is a 390 px capture upscaled 2.9x (soft: compare shapes, colours, timing); pairs marked "sharp" use a full-size editor frame of the same build instead. Top gaps now: muzzle, crowd packing and fights, tower turret and HP sign, dust on the drive, gate number size.</p>
-
-  <section id="audit">
-    <h2>The original game and ours today (2026-12-10, current build)</h2>
-    <figure class="wide"><img src="ref/audit/00_overview.jpg" loading="lazy" decoding="async" alt=""><figcaption><b>The whole lane (gap 3/5).</b> Layout, camera, lane width, walls of one width and colours match; the crowd still walks in clumps where the game packs one column. Ours upscaled 2.9x.</figcaption></figure>
-    <figure class="wide"><img src="ref/audit/10_muzzle.jpg" loading="lazy" decoding="async" alt=""><figcaption><b>Muzzle (gap 4/5).</b> Matches: the darker shiny barrel, the band. Differs: the game's soldier leaves the barrel glowing orange-gold under a yellow flame star; in ours, at the same moments, nothing shows at the muzzle: the shot still reads weak. Ours upscaled 2.9x.</figcaption></figure>
-    <figure class="wide"><img src="ref/audit/05_tower.jpg" loading="lazy" decoding="async" alt=""><figcaption><b>Tower and turret (gap 3/5).</b> Matches: body, red dome, eyes, door, size. Differs: the game's head is a grey gun pod that turns and fires red fireballs; ours has none visible. The game's HP is a flat black sign on the chest, ours a floating pill over the eyes. Ours upscaled 2.9x.</figcaption></figure>
-    <figure class="wide"><img src="ref/audit/05_tower_hit.jpg" loading="lazy" decoding="async" alt=""><figcaption><b>Tower hits (gap 2/5).</b> Matches: the tower keeps its colours, a white ring and small cubes on each hit. Differs: the game adds blue cubes thrown wide, white bursts and the eyes' outline flashing. Ours upscaled 2.9x.</figcaption></figure>
-    <figure class="wide"><img src="ref/audit/06_gates.jpg" loading="lazy" decoding="async" alt=""><figcaption><b>Gates and numbers (gap 2/5).</b> Matches: panel without dark corners, navy frame, cyan hooks, glow, positions; numbers now italic and thicker. Differs: the game's "x2" is still bigger (~0.49 of the panel, ours ~0.35) with a heavier navy outline. Ours upscaled 2.9x.</figcaption></figure>
-    <figure class="wide"><img src="ref/audit/06_gates_sharp.jpg" loading="lazy" decoding="async" alt=""><figcaption><b>Gates, sharp.</b> Editor frame of the same build at the game's scale (no upscale): italic numbers and clean panels read well.</figcaption></figure>
-    <figure class="wide"><img src="ref/audit/01_soldiers.jpg" loading="lazy" decoding="async" alt=""><figcaption><b>Soldiers (gap 3/5).</b> Matches: size, cat ears, darker shade, blue and red. Differs: the game's stream is one packed column, ours clumps of 5 to 15 with sand between. Ours upscaled 2.9x.</figcaption></figure>
-    <figure class="wide"><img src="ref/audit/01_soldiers_sharp.jpg" loading="lazy" decoding="async" alt=""><figcaption><b>Soldiers, sharp.</b> Editor frame, no upscale: the new ears and the darker shade read; the gaps between clumps too.</figcaption></figure>
-    <figure class="wide"><img src="ref/audit/10_fights.jpg" loading="lazy" decoding="async" alt=""><figcaption><b>Fights (gap 3/5).</b> Matches: blues and reds grapple into a front, a few white stars and droplets. Differs: the game's front is covered in big white and pink stars and the front units flash pink-white; ours shows few. Ours upscaled 2.9x.</figcaption></figure>
-    <figure class="wide"><img src="ref/audit/10_dust_tracks.jpg" loading="lazy" decoding="async" alt=""><figcaption><b>Dust and tyre tracks (gap 3/5).</b> Matches: slate-grey dust; on the rail ours now leaves a dense grey row, close to the game; the stronger chevron tread shows. Differs: on the drive the game's dust is two dense continuous lines, ours a few pairs of puffs. Ours upscaled 2.9x.</figcaption></figure>
-    <figure class="wide"><img src="ref/audit/04_cannon.jpg" loading="lazy" decoding="async" alt=""><figcaption><b>Cannon and gold charge (gap 2/5, shape kept by choice).</b> Matches: the darker blue with shine, wheels at the corners, gold state with its white band. Differs: Voodoo's kit bell muzzle (Ugo's pick) vs the game's straight pill with an antenna; the game adds a yellow glow disc and streaks when charged. Ours upscaled 2.9x.</figcaption></figure>
-    <figure class="wide"><img src="ref/audit/04_cannon_sharp.jpg" loading="lazy" decoding="async" alt=""><figcaption><b>Cannon, sharp.</b> Editor frame of the same build, no upscale: darker blue, hard highlight, wheels at the corners.</figcaption></figure>
-    <figure class="wide"><img src="ref/audit/02_champion.jpg" loading="lazy" decoding="async" alt=""><figcaption><b>Champion (gap 2/5).</b> Matches: boxy brute, blue cuffs and belt, lemon yellow, fists forward. Differs: pink dots on top where the game has blue-purple helmets; ours a bit smaller. Ours upscaled 2.9x.</figcaption></figure>
-    <figure class="wide"><img src="ref/audit/02_champion_sharp.jpg" loading="lazy" decoding="async" alt=""><figcaption><b>Champion, sharp.</b> Editor frame, no upscale.</figcaption></figure>
-    <figure class="wide"><img src="ref/audit/03_red_giant.jpg" loading="lazy" decoding="async" alt=""><figcaption><b>Red giant (gap 2/5, no reference).</b> The recording has no red brute (its red waves are soldiers, a few orange). Ours is the brute body in red at the champion's scale: readable, nothing to match. Ours upscaled 2.9x.</figcaption></figure>
-    <figure class="wide"><img src="ref/audit/03_red_giant_sharp.jpg" loading="lazy" decoding="async" alt=""><figcaption><b>Reds, sharp.</b> Editor frame: a red wave at the tower; the game's reds march in a looser column with orange ones mixed in.</figcaption></figure>
-    <figure class="wide"><img src="ref/audit/05_tower_fall.jpg" loading="lazy" decoding="async" alt=""><figcaption><b>Tower fall (gap 2/5).</b> Matches: fireball, black and red debris, a pile of gold coins. Differs: ours turns white first; no "+300" pill, no blue-white clouds after, coins do not fly to a counter. Ours upscaled 2.9x.</figcaption></figure>
-    <figure class="wide"><img src="ref/audit/07_walls_pipe.jpg" loading="lazy" decoding="async" alt=""><figcaption><b>Walls and pipe (gap 2/5).</b> Matches: beams now one width with shine and base shading, pipe lime, beams along the pipe. Differs: our top-left beam is still a separate short piece; the game's joins the upright in an L. Ours upscaled 2.9x.</figcaption></figure>
-    <figure class="wide"><img src="ref/audit/07_pipe_mouth.jpg" loading="lazy" decoding="async" alt=""><figcaption><b>Pipe opening (gap 2/5).</b> Matches: bigger opening, a brown inside with a lit floor. Differs: the game's lip is a thick bright lime ring; ours thinner and darker. Ours upscaled 2.9x.</figcaption></figure>
-    <figure class="wide"><img src="ref/audit/08_ground.jpg" loading="lazy" decoding="async" alt=""><figcaption><b>Ground (gap 1/5).</b> Sand colour, dunes and palm shadows match. Ours upscaled 2.9x.</figcaption></figure>
-    <figure class="wide"><img src="ref/audit/08_shore.jpg" loading="lazy" decoding="async" alt=""><figcaption><b>Shore (gap 2/5).</b> Left: our bank is a stronger orange band, the game's a soft raised edge. Right: the pipe side. Ours upscaled 2.9x.</figcaption></figure>
-    <figure class="wide"><img src="ref/audit/09_props.jpg" loading="lazy" decoding="async" alt=""><figcaption><b>Props and palms (gap 2/5).</b> The cartoon palms are in the build now: broad fronds, one green both faces, two-tone light. Still different: the game shows brown curved trunks, purple cliffs with corals in the top corners. Ours upscaled 2.9x.</figcaption></figure>
-    <figure class="wide"><img src="ref/audit/09_palms_sharp.jpg" loading="lazy" decoding="async" alt=""><figcaption><b>Palms, sharp (gap 2/5).</b> Editor frame of the same build: close in shape and colour; the game's trunks curve and show more.</figcaption></figure>
-    <figure class="wide"><img src="ref/audit/11_hand.jpg" loading="lazy" decoding="async" alt=""><figcaption><b>Hand tutorial (gap 2/5).</b> The game's frames come from Ugo's first clip (scale matched by eye). Matches: glove, band, "Hold to Shoot" font. Differs: ours bigger and lower, over the text; the game's presses on the rail with a lime ring. Ours upscaled 2.9x.</figcaption></figure>
-    <figure class="wide"><img src="ref/audit/11_release.jpg" loading="lazy" decoding="async" alt=""><figcaption><b>RELEASE! (gap 2/5).</b> The game uses Dr. Normie's bubble (removed at Ugo's request); ours a gold word over the gold cannon. Ours upscaled 2.9x.</figcaption></figure>
-    <figure class="wide"><img src="ref/audit/11_victory.jpg" loading="lazy" decoding="async" alt=""><figcaption><b>Victory (gap 2/5).</b> The game shows a thin "BATTLE SUCCESSFUL" ribbon at the end; ours a big VICTORY! ribbon during the tower's fall. Ours upscaled 2.9x.</figcaption></figure>
-    <figure class="wide"><img src="ref/audit/11_end_screen.jpg" loading="lazy" decoding="async" alt=""><figcaption><b>End screen (gap 3/5, ad choice).</b> The game's purple loot screen with NEXT; ours the logo and the hand over level 2, a tap goes to the store. Ours upscaled 2.9x.</figcaption></figure>
-    <figure class="wide"><img src="ref/audit/12_transition.jpg" loading="lazy" decoding="async" alt=""><figcaption><b>Level transition (gap 2/5).</b> Matches: the level clears, the cannon drives ahead of the camera, tread marks, the next level (gates, red 50 block) arrives. Differs: our dust on the drive is sparse. Ours upscaled 2.9x.</figcaption></figure>
-    <figure class="wide"><img src="ref/audit/13_level2.jpg" loading="lazy" decoding="async" alt=""><figcaption><b>Level 2 (gap 2/5, new).</b> Original at 79 and 81 s vs ours as the cannon arrives and under the end logo. Matches: the game's layout: x2 x2 on the left, x12 over the red 50 block, x3 below, edge beams, the hairpin pipe. Differs: the game's pipe is a tall upside-down U standing behind; ours twists toward the camera and crosses itself; our gates sit a little lower. Ours upscaled 2.9x.</figcaption></figure>
-    <figure class="wide"><img src="ref/audit/13_level2_sharp.jpg" loading="lazy" decoding="async" alt=""><figcaption><b>Level 2, sharp.</b> Editor frame of the same build at the game's scale (no upscale).</figcaption></figure>
-  </section>
+  <p class="intro">Every element of the game, one card each: the original on the left (Ugo's recording of 2026-12-10), our build of today on the right, same crop
+  and scale. Tap a card to see the pair big; moving things play as GIFs. Ours comes from a 390 px capture upscaled 2.9x unless the card says "editor frame"
+  (sharp, no UI). The gap badge is 1 (same) to 5 (nothing alike).</p>
+  <nav class="filters" id="filters" aria-label="Groups"></nav>
+  <section class="grid" id="grid" aria-live="polite"></section>
 </main>
-<dialog id="zoom"><img alt=""></dialog>
+<dialog id="box" closedby="any" aria-labelledby="box-title">
+  <div class="top">
+    <h1 id="box-title"></h1>
+    <span class="gap" id="box-gap"></span>
+    <button type="button" id="prev" aria-label="Previous">&#8592;</button>
+    <button type="button" id="next" aria-label="Next">&#8594;</button>
+    <form method="dialog"><button type="submit" aria-label="Close">&#10005;</button></form>
+  </div>
+  <div class="big">
+    <figure><img id="box-game" alt="The original game"><figcaption>Original</figcaption></figure>
+    <figure><img id="box-ours" alt="Our build"><figcaption>Ours today</figcaption></figure>
+  </div>
+  <div class="notes">
+    <p><b>Matches:</b> <span id="box-match"></span></p>
+    <p><b>Differs:</b> <span id="box-differ"></span></p>
+    <p class="src"><span id="box-src"></span></p>
+  </div>
+</dialog>
+<script id="gallery" type="application/json">
+[
+ {
+  "slug": "soldiers_blue",
+  "title": "Blue soldiers",
+  "group": "Characters",
+  "type": "jpg",
+  "gap": 3,
+  "match": "Size, cat ears, blue with a darker shade, white top light.",
+  "differ": "The game packs one column shoulder to shoulder; ours runs in clumps with sand between. Arms do not read from above.",
+  "game_src": "game recording 54.0 s",
+  "ours_src": "our build, editor frame 8 s (sharp, no UI)",
+  "upscaled": false
+ },
+ {
+  "slug": "soldiers_red",
+  "title": "Red soldiers",
+  "group": "Characters",
+  "type": "jpg",
+  "gap": 2,
+  "match": "Same body as the blues, red with a pink light, same size.",
+  "differ": "The game mixes orange ones in and its column is looser; ours is pinker in the light.",
+  "game_src": "game recording 70.5 s",
+  "ours_src": "our build, editor frame 36 s (sharp, no UI)",
+  "upscaled": false
+ },
+ {
+  "slug": "champion",
+  "title": "Champion (yellow brute)",
+  "group": "Characters",
+  "type": "gif",
+  "gap": 2,
+  "match": "Boxy brute, lemon yellow, fists forward, blue cuffs and belt, ploughs through reds.",
+  "differ": "The game has blue-purple helmets on top where ours shows pink dots; ours a little smaller; the game sways heavier.",
+  "game_src": "game recording 62.0 s",
+  "ours_src": "our build, bot run 19.4 s (390 px capture, upscaled)",
+  "upscaled": true
+ },
+ {
+  "slug": "red_giant",
+  "title": "Red giant",
+  "group": "Characters",
+  "type": "jpg",
+  "gap": 2,
+  "match": "No red brute in the game recording: its waves are soldiers (left shows a red column). Ours is the brute body in red at the champion scale.",
+  "differ": "Nothing to match; kept readable and red.",
+  "game_src": "game recording 55.0 s",
+  "ours_src": "our build, scripted run 20.0 s (390 px capture, upscaled)",
+  "upscaled": true
+ },
+ {
+  "slug": "cannon_idle",
+  "title": "Cannon, idle",
+  "group": "Cannon",
+  "type": "jpg",
+  "gap": 2,
+  "match": "Low barrel, short fat tube, egg breech, dark blue with the light and shade split, fat wheels at the corners.",
+  "differ": "The game shows a light band round the barrel and a small fuse lever; our wheels sit a little further apart.",
+  "game_src": "game recording 54.0 s",
+  "ours_src": "our build, editor frame 4 s (sharp, no UI)",
+  "upscaled": false
+ },
+ {
+  "slug": "cannon_moving",
+  "title": "Cannon moving (dust, tread)",
+  "group": "Cannon",
+  "type": "gif",
+  "gap": 2,
+  "match": "The cannon slides along the rail, wheels roll, grey dust behind the wheels.",
+  "differ": "The game leaves a denser grey dust row on the rail; ours a thinner one.",
+  "game_src": "game recording 53.0 s",
+  "ours_src": "our build, scripted run 4.8 s (390 px capture, upscaled)",
+  "upscaled": true
+ },
+ {
+  "slug": "cannon_shooting",
+  "title": "Cannon shooting (muzzle)",
+  "group": "Cannon",
+  "type": "gif",
+  "gap": 3,
+  "match": "Soldiers leave the barrel one by one, recoil, a flash at the mouth.",
+  "differ": "The game leaves the barrel glowing orange-gold under a yellow flame star; our flash is smaller and shorter.",
+  "game_src": "game, first clip 1.6 s",
+  "ours_src": "our build, bot run 4.9 s (390 px capture, upscaled)",
+  "upscaled": true
+ },
+ {
+  "slug": "cannon_charged",
+  "title": "Cannon charged (gold)",
+  "group": "Cannon",
+  "type": "gif",
+  "gap": 2,
+  "match": "Gold barrel with a white band, tyres stay black, pulsing glow.",
+  "differ": "The game adds a yellow glow disc on the sand and white radial streaks; ours has the glow only.",
+  "game_src": "game, first clip 6.0 s",
+  "ours_src": "our build, scripted run 12.5 s (390 px capture, upscaled)",
+  "upscaled": true
+ },
+ {
+  "slug": "champion_release",
+  "title": "Champion release",
+  "group": "Cannon",
+  "type": "gif",
+  "gap": 2,
+  "match": "The gold cannon fires the brute, white pop, the meter empties.",
+  "differ": "The game throws the brute in a longer arc with a trail; ours pops it closer to the barrel.",
+  "game_src": "game recording 58.7 s",
+  "ours_src": "our build, bot run 15.6 s (390 px capture, upscaled)",
+  "upscaled": true
+ },
+ {
+  "slug": "tower_idle",
+  "title": "Tower, idle",
+  "group": "Tower",
+  "type": "jpg",
+  "gap": 2,
+  "match": "Red dome on a grey drum, binocular eyes, collar, HP on a black sign on the chest, gun pod head.",
+  "differ": "The game shows a red emblem and a lit door below the sign; ours is plainer at the base; the game casts a longer shadow.",
+  "game_src": "game recording 54.0 s",
+  "ours_src": "our build, bot run 8.0 s (390 px capture, upscaled)",
+  "upscaled": true
+ },
+ {
+  "slug": "tower_turret_shot",
+  "title": "Tower turret shot (bolt)",
+  "group": "Tower",
+  "type": "gif",
+  "gap": 3,
+  "match": "The pod turns and fires a red fireball down the lane.",
+  "differ": "The game fireball is big with a white core and a flame tail; ours is a small orange bolt, easy to miss.",
+  "game_src": "game, first clip 5.0 s",
+  "ours_src": "our build, scripted run 4.6 s (390 px capture, upscaled)",
+  "upscaled": true
+ },
+ {
+  "slug": "tower_hit",
+  "title": "Tower hit by soldiers",
+  "group": "Tower",
+  "type": "gif",
+  "gap": 2,
+  "match": "White ring on the face, small cubes thrown, the tower shakes, keeps its colours.",
+  "differ": "The game throws blue cubes wider and flashes the eyes outline; ours whitens more.",
+  "game_src": "game recording 73.0 s",
+  "ours_src": "our build, bot run 13.0 s (390 px capture, upscaled)",
+  "upscaled": true
+ },
+ {
+  "slug": "tower_hit_champion",
+  "title": "Tower hit by the champion",
+  "group": "Tower",
+  "type": "gif",
+  "gap": 2,
+  "match": "The brute reaches the tower and pounds it, white bursts, the HP drops fast.",
+  "differ": "The game brute stays visible for seconds at the base; ours is done faster.",
+  "game_src": "game recording 61.3 s",
+  "ours_src": "our build, bot run 21.0 s (390 px capture, upscaled)",
+  "upscaled": true
+ },
+ {
+  "slug": "tower_fall",
+  "title": "Tower fall (explosion, coins)",
+  "group": "Tower",
+  "type": "gif",
+  "gap": 2,
+  "match": "Orange fireball, black and red debris cubes, a pile of gold coins.",
+  "differ": "Ours turns white first; no \"+300\" pill, no blue-white clouds after, coins do not fly to a counter.",
+  "game_src": "game recording 75.3 s",
+  "ours_src": "our build, bot run 41.6 s (390 px capture, upscaled)",
+  "upscaled": true
+ },
+ {
+  "slug": "gate_x2x3",
+  "title": "Gates x2 / x3",
+  "group": "Gates",
+  "type": "jpg",
+  "gap": 1,
+  "match": "Navy frame, even blue glass, white foot line, cyan hooks, positions and sizes.",
+  "differ": "The game panel is a touch wider; its glass shows a white glint line on top.",
+  "game_src": "game recording 54.0 s",
+  "ours_src": "our build, editor frame 4 s (sharp, no UI)",
+  "upscaled": false
+ },
+ {
+  "slug": "gate_x10",
+  "title": "Gate x10",
+  "group": "Gates",
+  "type": "jpg",
+  "gap": 1,
+  "match": "Same gate at the pipe exit, same width.",
+  "differ": "Ours sits a little lower on the screen.",
+  "game_src": "game recording 54.0 s",
+  "ours_src": "our build, editor frame 4 s (sharp, no UI)",
+  "upscaled": false
+ },
+ {
+  "slug": "gate_pass",
+  "title": "Gate pass (sparkle)",
+  "group": "Gates",
+  "type": "gif",
+  "gap": 2,
+  "match": "Soldiers through the glass multiply, electric sparks on the posts, a soft sound.",
+  "differ": "The game zigzag sparks run up both posts; ours are small sparkles on the panel.",
+  "game_src": "game recording 53.3 s",
+  "ours_src": "our build, scripted run 9.5 s (390 px capture, upscaled)",
+  "upscaled": true
+ },
+ {
+  "slug": "gate_numbers",
+  "title": "Gate numbers",
+  "group": "Gates",
+  "type": "jpg",
+  "gap": 2,
+  "match": "Italic bold white digits with a navy outline, the x smaller than the digits.",
+  "differ": "The game digits fill ~70% of the panel height, ours ~60%, with a heavier outline.",
+  "game_src": "game recording 52.0 s",
+  "ours_src": "our build, editor frame 4 s (sharp, no UI)",
+  "upscaled": false
+ },
+ {
+  "slug": "beams_walls",
+  "title": "Beams and walls",
+  "group": "Walls and pipe",
+  "type": "jpg",
+  "gap": 2,
+  "match": "Tan stone beams of one width with rounded tops, L shapes on the left, beams along the pipe, foot shading.",
+  "differ": "The game beams read softer and more pillowy with a pale end cap; ours a bit sharper.",
+  "game_src": "game recording 52.0 s",
+  "ours_src": "our build, editor frame 8 s (sharp, no UI)",
+  "upscaled": false
+ },
+ {
+  "slug": "pipe_tube",
+  "title": "Pipe (tube)",
+  "group": "Walls and pipe",
+  "type": "jpg",
+  "gap": 1,
+  "match": "Lime tube, dark green shaded side, bright edge, diameter.",
+  "differ": "The game highlight is a little stronger on the right edge.",
+  "game_src": "game recording 52.0 s",
+  "ours_src": "our build, editor frame 8 s (sharp, no UI)",
+  "upscaled": false
+ },
+ {
+  "slug": "pipe_mouth",
+  "title": "Pipe mouth",
+  "group": "Walls and pipe",
+  "type": "jpg",
+  "gap": 1,
+  "match": "Rounded collar, thick lime lip, deep shaded bore with a lit floor.",
+  "differ": "The game lip is a touch brighter.",
+  "game_src": "game recording 52.0 s",
+  "ours_src": "our build, editor frame 8 s (sharp, no UI)",
+  "upscaled": false
+ },
+ {
+  "slug": "pipe_gulp",
+  "title": "Pipe gulp (soldiers in)",
+  "group": "Walls and pipe",
+  "type": "gif",
+  "gap": 2,
+  "match": "The column runs into the mouth and vanishes inside.",
+  "differ": "The game pipe bulges as they pass; ours only swallows them.",
+  "game_src": "game recording 54.3 s",
+  "ours_src": "our build, scripted run 8.0 s (390 px capture, upscaled)",
+  "upscaled": true
+ },
+ {
+  "slug": "pipe_exit",
+  "title": "Pipe exit (soldiers out)",
+  "group": "Walls and pipe",
+  "type": "gif",
+  "gap": 2,
+  "match": "The column comes out the far end straight into the x10.",
+  "differ": "The game spits them out faster and tighter.",
+  "game_src": "game recording 55.2 s",
+  "ours_src": "our build, scripted run 9.0 s (390 px capture, upscaled)",
+  "upscaled": true
+ },
+ {
+  "slug": "sand",
+  "title": "Sand",
+  "group": "Ground",
+  "type": "jpg",
+  "gap": 1,
+  "match": "Sand colour, dunes, big soft palm shadows, orange lane edges.",
+  "differ": "Nothing worth a change.",
+  "game_src": "game recording 52.0 s",
+  "ours_src": "our build, editor frame 8 s (sharp, no UI)",
+  "upscaled": false
+ },
+ {
+  "slug": "shore_water",
+  "title": "Shore, water, foam",
+  "group": "Ground",
+  "type": "jpg",
+  "gap": 2,
+  "match": "Raised orange sand bank, white foam line, pale mint water.",
+  "differ": "Our bank is a stronger orange band; the game edge is a soft raised lip.",
+  "game_src": "game recording 52.0 s",
+  "ours_src": "our build, editor frame 8 s (sharp, no UI)",
+  "upscaled": false
+ },
+ {
+  "slug": "sand_petals",
+  "title": "Sand petals and pebbles",
+  "group": "Ground",
+  "type": "jpg",
+  "gap": 2,
+  "match": "Orange petals and dark pebbles scattered on the sand near the rail.",
+  "differ": "The game petals are bigger and fewer; ours smaller and more, and fewer in this corner.",
+  "game_src": "game recording 52.0 s",
+  "ours_src": "our build, editor frame 8 s (sharp, no UI)",
+  "upscaled": false
+ },
+ {
+  "slug": "cliffs_banks",
+  "title": "Cliffs and banks",
+  "group": "Ground",
+  "type": "jpg",
+  "gap": 2,
+  "match": "Tan bank along the right side, shore beyond.",
+  "differ": "The game bank is a crisp raised embankment; ours a flatter band.",
+  "game_src": "game recording 52.0 s",
+  "ours_src": "our build, editor frame 8 s (sharp, no UI)",
+  "upscaled": false
+ },
+ {
+  "slug": "palms",
+  "title": "Palms",
+  "group": "Props",
+  "type": "jpg",
+  "gap": 2,
+  "match": "Cartoon palms with broad fronds in two greens on both sides.",
+  "differ": "The game shows brown curved trunks and purple cliffs with corals in the corners; ours shows mostly fronds.",
+  "game_src": "game recording 52.0 s",
+  "ours_src": "our build, editor frame 8 s (sharp, no UI)",
+  "upscaled": false
+ },
+ {
+  "slug": "rocks_corals",
+  "title": "Rocks and corals",
+  "group": "Props",
+  "type": "jpg",
+  "gap": 2,
+  "match": "Purple rocks with green tops in the top-left corner.",
+  "differ": "The game adds orange and lilac corals; ours only rocks.",
+  "game_src": "game recording 52.0 s",
+  "ours_src": "our build, editor frame 8 s (sharp, no UI)",
+  "upscaled": false
+ },
+ {
+  "slug": "shadows_ao",
+  "title": "Shadows and contact darkening",
+  "group": "Props",
+  "type": "jpg",
+  "gap": 1,
+  "match": "Soft shadow under the gates and beams, darker band at their feet.",
+  "differ": "The game shadows are a bit longer toward the left.",
+  "game_src": "game recording 52.0 s",
+  "ours_src": "our build, editor frame 4 s (sharp, no UI)",
+  "upscaled": false
+ },
+ {
+  "slug": "fights",
+  "title": "Fights (blue meets red)",
+  "group": "Effects",
+  "type": "gif",
+  "gap": 3,
+  "match": "The two fronts grapple and hold, white stars and droplets at the contact.",
+  "differ": "The game front is covered in big white and pink stars and the front units flash pink-white; ours shows few.",
+  "game_src": "game, first clip 2.0 s",
+  "ours_src": "our build, scripted run 8.6 s (390 px capture, upscaled)",
+  "upscaled": true
+ },
+ {
+  "slug": "drive_dust",
+  "title": "Drive dust",
+  "group": "Effects",
+  "type": "gif",
+  "gap": 3,
+  "match": "Two lines of grey dust behind the wheels on the drive.",
+  "differ": "The game lines are dense and continuous; ours pairs of puffs with gaps.",
+  "game_src": "game recording 78.0 s",
+  "ours_src": "our build, bot run 45.3 s (390 px capture, upscaled)",
+  "upscaled": true
+ },
+ {
+  "slug": "hand_tutorial",
+  "title": "Hand tutorial, Hold to Shoot",
+  "group": "UI",
+  "type": "jpg",
+  "gap": 2,
+  "match": "The glove presses on the rail and sweeps, \"Hold to Shoot\" under it.",
+  "differ": "Ours is bigger and lower, over the text; the game presses with a lime ring.",
+  "game_src": "game, tutorial clip of 2026-12-04",
+  "ours_src": "our build, bot run 3.0 s (390 px capture, upscaled)",
+  "upscaled": true
+ },
+ {
+  "slug": "release_text",
+  "title": "RELEASE!",
+  "group": "UI",
+  "type": "jpg",
+  "gap": 2,
+  "match": "Gold word with a dark outline over the charged cannon.",
+  "differ": "The game word is bigger and bolder, in orange; ours paler.",
+  "game_src": "game recording 87.5 s",
+  "ours_src": "our build, scripted run 13.0 s (390 px capture, upscaled)",
+  "upscaled": true
+ },
+ {
+  "slug": "hp_sign",
+  "title": "HP sign",
+  "group": "UI",
+  "type": "jpg",
+  "gap": 1,
+  "match": "Black rectangular sign on the chest, white bold number.",
+  "differ": "The game shows \"15.0K\", ours a plain number.",
+  "game_src": "game recording 54.0 s",
+  "ours_src": "our build, scripted run 3.0 s (390 px capture, upscaled)",
+  "upscaled": true
+ },
+ {
+  "slug": "victory_ribbon",
+  "title": "Victory ribbon",
+  "group": "UI",
+  "type": "gif",
+  "gap": 2,
+  "match": "A blue ribbon across the screen with a white word.",
+  "differ": "The game dims the level and shows a thin \"BATTLE SUCCESSFUL\" at the end; ours a big VICTORY! during the fall.",
+  "game_src": "game recording 100.2 s",
+  "ours_src": "our build, bot run 42.2 s (390 px capture, upscaled)",
+  "upscaled": true
+ },
+ {
+  "slug": "logo_end",
+  "title": "Logo and end screen",
+  "group": "UI",
+  "type": "jpg",
+  "gap": 3,
+  "match": "Ad choice: the game shows its purple loot screen with NEXT; ours the Mob Control logo and the hand over level 2.",
+  "differ": "A tap on ours goes to the store.",
+  "game_src": "game recording 104.0 s",
+  "ours_src": "our build, bot run 50.0 s (390 px capture, upscaled)",
+  "upscaled": true
+ },
+ {
+  "slug": "intro_drive",
+  "title": "Intro drive",
+  "group": "Flow",
+  "type": "gif",
+  "gap": 2,
+  "match": "The cannon drives in ahead of the camera on a tread track, the level arrives.",
+  "differ": "The game camera is further back during the drive.",
+  "game_src": "game recording 18.0 s",
+  "ours_src": "our build, bot run 0.8 s (390 px capture, upscaled)",
+  "upscaled": true
+ },
+ {
+  "slug": "level_pops",
+  "title": "Level pops away",
+  "group": "Flow",
+  "type": "gif",
+  "gap": 2,
+  "match": "Gates, walls and pipe shrink away after the win, the sand stays.",
+  "differ": "The game pops with blue-white clouds; ours plain.",
+  "game_src": "game recording 76.8 s",
+  "ours_src": "our build, bot run 44.0 s (390 px capture, upscaled)",
+  "upscaled": true
+ },
+ {
+  "slug": "drive_level2",
+  "title": "Drive to level 2",
+  "group": "Flow",
+  "type": "gif",
+  "gap": 2,
+  "match": "The cannon races ahead on its track, the next level slides in.",
+  "differ": "The game camera pulls far back; ours stays close.",
+  "game_src": "game recording 77.9 s",
+  "ours_src": "our build, bot run 45.0 s (390 px capture, upscaled)",
+  "upscaled": true
+ },
+ {
+  "slug": "level2_layout",
+  "title": "Level 2 layout",
+  "group": "Flow",
+  "type": "jpg",
+  "gap": 2,
+  "match": "x2 x2 on the left, x12 over the red 50 block, x3 below, edge beams, the hairpin pipe.",
+  "differ": "The game pipe stands as a tall upside-down U; ours differs in the bend.",
+  "game_src": "game recording 81.0 s",
+  "ours_src": "our build, editor frame 50 s (sharp, no UI)",
+  "upscaled": false
+ },
+ {
+  "slug": "level2_gates",
+  "title": "Level 2 gates",
+  "group": "Flow",
+  "type": "jpg",
+  "gap": 1,
+  "match": "Two x2 stacked on the left, x3 below.",
+  "differ": "Spacing differs a little.",
+  "game_src": "game recording 81.0 s",
+  "ours_src": "our build, editor frame 50 s (sharp, no UI)",
+  "upscaled": false
+ },
+ {
+  "slug": "level2_pipe",
+  "title": "Level 2 pipe",
+  "group": "Flow",
+  "type": "jpg",
+  "gap": 2,
+  "match": "Lime hairpin pipe standing over the lane, mouth down toward the cannon.",
+  "differ": "The game bend is a tall narrow U; ours wider.",
+  "game_src": "game recording 81.0 s",
+  "ours_src": "our build, editor frame 50 s (sharp, no UI)",
+  "upscaled": false
+ },
+ {
+  "slug": "red50_block",
+  "title": "Red 50 block",
+  "group": "Flow",
+  "type": "jpg",
+  "gap": 1,
+  "match": "Red block with a white 50 under the x12.",
+  "differ": "The game digits are bolder.",
+  "game_src": "game recording 81.0 s",
+  "ours_src": "our build, editor frame 50 s (sharp, no UI)",
+  "upscaled": false
+ }
+]
+</script>
 <script>
-  // a tap on a picture shows it big; a tap anywhere closes it
-  const zoom = document.getElementById('zoom');
-  const big = zoom.querySelector('img');
-  document.addEventListener('click', (e) => {
-    const img = e.target.closest('figure img');
-    if (img) { big.src = img.src; big.alt = img.alt; zoom.showModal(); return; }
-    if (zoom.open) zoom.close();
+  // the cards come from the JSON above (a copy of ref/gallery/gallery.json, refreshed by tools/publish-review.sh)
+  const items = JSON.parse(document.getElementById('gallery').textContent);
+  const GROUPS = ['Characters', 'Cannon', 'Tower', 'Gates', 'Walls and pipe', 'Ground', 'Props', 'Effects', 'UI', 'Flow'];
+  const media = (it, side, thumb) => `ref/gallery/${it.slug}_${side}${thumb ? '_t.jpg' : '.' + it.type}`;
+  const grid = document.getElementById('grid');
+  const cards = items.map((it, i) => {
+    const el = document.createElement('button');
+    el.type = 'button'; el.className = 'card'; el.dataset.group = it.group; el.dataset.index = i;
+    el.innerHTML = `<div class="pair">
+        <figure><img src="${media(it, 'game', true)}" loading="${i < 6 ? 'eager' : 'lazy'}" decoding="async" alt=""><figcaption>Original</figcaption></figure>
+        <figure><img src="${media(it, 'ours', true)}" loading="${i < 6 ? 'eager' : 'lazy'}" decoding="async" alt=""><figcaption>Ours</figcaption></figure>
+      </div>
+      <div class="row"><h2></h2>${it.type === 'gif' ? '<span class="moves">GIF</span>' : ''}<span class="gap" data-gap="${it.gap}">gap ${it.gap}</span></div>`;
+    el.querySelector('h2').textContent = it.title;
+    grid.append(el);
+    return el;
   });
+
+  // filter by group
+  const filters = document.getElementById('filters');
+  let current = 'All';
+  function applyFilter(group) {
+    current = group;
+    let shown = 0;
+    cards.forEach((c, i) => { const on = group === 'All' || items[i].group === group; c.hidden = !on; if (on) shown++; });
+    filters.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.group === group)));
+    filters.querySelector('.count').textContent = `${shown} of ${items.length}`;
+  }
+  ['All', ...GROUPS].forEach((g) => {
+    const b = document.createElement('button'); b.type = 'button'; b.dataset.group = g; b.textContent = g; b.setAttribute('aria-pressed', 'false');
+    b.addEventListener('click', () => applyFilter(g)); filters.append(b);
+  });
+  const count = document.createElement('span'); count.className = 'count'; filters.append(count);
+  applyFilter('All');
+
+  // the lightbox: the pair big; prev/next move inside the shown group; Esc and a tap outside close it (native dialog)
+  const box = document.getElementById('box');
+  const gameImg = document.getElementById('box-game'), oursImg = document.getElementById('box-ours');
+  let open = -1;
+  function visibleIndices() { return cards.map((c, i) => (c.hidden ? -1 : i)).filter((i) => i >= 0); }
+  function show(i) {
+    const it = items[i]; open = i;
+    document.getElementById('box-title').textContent = it.title;
+    const gap = document.getElementById('box-gap'); gap.dataset.gap = it.gap; gap.textContent = `gap ${it.gap}/5`;
+    gameImg.src = media(it, 'game'); oursImg.src = media(it, 'ours');
+    document.getElementById('box-match').textContent = it.match;
+    document.getElementById('box-differ').textContent = it.differ;
+    document.getElementById('box-src').textContent = `Left: ${it.game_src}. Right: ${it.ours_src}.`;
+    if (!box.open) box.showModal();
+    box.scrollTop = 0;
+  }
+  function step(d) { const v = visibleIndices(); const k = v.indexOf(open); if (k < 0) return; show(v[(k + d + v.length) % v.length]); }
+  cards.forEach((c) => c.addEventListener('click', () => show(+c.dataset.index)));
+  document.getElementById('prev').addEventListener('click', () => step(-1));
+  document.getElementById('next').addEventListener('click', () => step(1));
+  box.addEventListener('keydown', (e) => { if (e.key === 'ArrowLeft') step(-1); else if (e.key === 'ArrowRight') step(1); });
+  box.addEventListener('close', () => { gameImg.removeAttribute('src'); oursImg.removeAttribute('src'); open = -1; });
+  // light dismiss where the browser has no closedby yet (Safari): press and release outside the pictures and the notes
+  if (!('closedBy' in HTMLDialogElement.prototype)) {
+    const outside = (e) => { const r = box.getBoundingClientRect(); return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom; };
+    let pressedOutside = false;
+    box.addEventListener('pointerdown', (e) => { pressedOutside = outside(e); });
+    box.addEventListener('pointerup', (e) => { if (pressedOutside && outside(e)) box.close(); });
+  }
+  // swipe left or right in the lightbox for next or previous
+  let touchX = null;
+  box.addEventListener('touchstart', (e) => { touchX = e.touches[0].clientX; }, { passive: true });
+  box.addEventListener('touchend', (e) => { if (touchX == null) return; const dx = e.changedTouches[0].clientX - touchX; touchX = null; if (Math.abs(dx) > 60) step(dx < 0 ? 1 : -1); }, { passive: true });
 </script>
 </body>
 </html>
