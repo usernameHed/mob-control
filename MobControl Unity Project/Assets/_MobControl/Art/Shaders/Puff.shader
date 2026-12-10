@@ -149,7 +149,8 @@ Shader "MobControl/Puff"
                 rise = explode > 0.5 ? (debris > 0.5 ? 1.6 + 5.0 * eased - 6.0 * t * t : soot > 0.5 ? 1.2 + 1.2 * eased : 1.7) : rise;
                 // gold coins: seven per burst pop out of the blast, hang, then stream up to the coin counter (top left)
                 float spread = 1.0 - (1.0 - saturate(t * 4.0)) * (1.0 - saturate(t * 4.0));
-                float away = saturate((t - 0.35) / 0.65);
+                // each coin leaves a beat after the one before, so they stream in rather than slide off as one
+                float away = saturate((t - 0.3 - 0.03 * petal) / 0.45);
                 away = away * away;
                 size = coin > 0.5 ? 0.55 * saturate(t * 12.0) : size;
                 // each coin its own distance: a clump, not a ring
@@ -176,7 +177,15 @@ Shader "MobControl/Puff"
                 float3 centre = float3(puff.x, rise, puff.y) + (right * cos(angle) + up * sin(angle)) * fly;
                 // the door's sparks fan out on the ground toward the player, not round the screen
                 centre = door > 0.5 ? float3(puff.x + cos(angle) * fly * 0.6, rise, puff.y - abs(sin(angle)) * fly - 0.2 * fly) : centre;
-                centre += coin * (right * -7.0 + up * 9.0) * away;
+                // they all fly to one point near the top left of the screen (Ugo, 2026-12-10): built from the camera, 14 m
+                // in front of it, so it stays put on screen whatever the camera does (abs: a render texture flips the projection)
+                float3 forward = -float3(UNITY_MATRIX_V[2].x, UNITY_MATRIX_V[2].y, UNITY_MATRIX_V[2].z);
+                const float COIN_DEPTH = 14.0;
+                float3 coinTarget = _WorldSpaceCameraPos + forward * COIN_DEPTH
+                    + right * (-0.72 * COIN_DEPTH / abs(UNITY_MATRIX_P[0][0])) + up * (0.84 * COIN_DEPTH / abs(UNITY_MATRIX_P[1][1]));
+                centre = coin > 0.5 ? lerp(centre, coinTarget, away) : centre;
+                // nearer the camera a coin would grow: it shrinks on the way, and is gone once there
+                size = coin > 0.5 ? size * (1.0 - 0.6 * away) * step(away, 0.97) : size;
                 float jitter = frac(sin(input.which.x * 12.9898 + petal * 78.233) * 43758.5453);
                 // on the rail it rolls sideways: one line behind its front wheels, one behind its back wheels, along the rail
                 centre = dust > 0.5 ? float3(puff.x + (row - 1.0) * 0.22 + (jitter - 0.5) * 0.16, rise, puff.y + side * _WheelHalf.y + (jitter - 0.5) * 0.08) : centre;
