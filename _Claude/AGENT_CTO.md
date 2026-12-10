@@ -57,6 +57,8 @@ compute). What carries over is the thinking, which matters more:
 - **Shadows**: the game has soft round shadows under units. A blob quad per unit in the same combined mesh (one
   extra transparent draw, no shadow pass) for the crowd; one realtime directional shadow (WebGL2, 1 cascade) for the
   cannon, tower and gates only. Measure realtime shadows on the crowd once; drop if > 2 ms on the phone.
+  2026-12-10: the sun's hard shadow is on for every prop (76 m, 1 cascade, sun Euler(34, -76, 0) measured on the game);
+  the gate sheets cast too (`Fence.shader` ShadowCaster pass). The `Sun shadows` Playground switch still turns it off.
 - **Look**: URP unlit or simple-lit materials with baked colour ramps, fog for depth, a gradient sky (no skybox
   texture), no post-processing (not supported). Camera behind and above the cannon, 45-60 degrees.
 - **Input**: `Input.GetMouseButton` / touches: hold = fire, horizontal drag = cannon x (1:1 in world units at the

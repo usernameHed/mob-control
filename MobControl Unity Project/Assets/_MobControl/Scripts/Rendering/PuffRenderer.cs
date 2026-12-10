@@ -31,8 +31,12 @@ namespace MobControl.Rendering
         // the tower's end: a fireball with debris and dark smoke (EXPLODE), seven gold coins flying to the counter (COIN)
         public const int EXPLODE = 11;
         public const int COIN = 12;
-        // the drive's dust: two lines of slate-grey balls behind the wheels, from one burst
+        // the rail's dust: two rows of lumpy grey balls behind the wheels, one burst per RAIL_DUST_STEP of rail; DUST
+        // rolling right, DUST_LEFT rolling left (the balls trail the other way)
         public const int DUST = 13;
+        public const int DUST_LEFT = 17;
+        // metres of rail one DUST burst covers (two balls a row, spaced to touch the next burst's)
+        public const float RAIL_DUST_STEP = 1.2f;
         // the tower turret's shot at a blue soldier near it: flies from BoltFrom to its target
         public const int BOLT = 14;
         // the drive's dust, as the game's: two unbroken lines of grey balls, one burst per stretch of road (not per
@@ -40,6 +44,9 @@ namespace MobControl.Rendering
         public const int DRIVE_DUST = 15;
         // the tower's doorway spitting soldiers: a red flash in the door, sparks scattering down the lane
         public const int DOOR = 16;
+        // a gate's electric sprigs (the game's): zigzags blinking up a post while soldiers pass, one kind per side
+        public const int ARC_LEFT = 18;
+        public const int ARC_RIGHT = 19;
         // metres of road one DRIVE_DUST burst covers (three balls a side, the shader spaces them to fill it)
         public const float DRIVE_DUST_STEP = 1.2f;
         private const int QUADS = 7;

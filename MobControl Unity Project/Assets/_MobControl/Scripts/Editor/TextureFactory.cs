@@ -32,6 +32,7 @@ namespace MobControl.EditorTools
             SoftRect();
             BeachShade();
             Stone();
+            ChargeRing();
             AssetDatabase.Refresh();
             Import(FOLDER + "Sand.png", TextureWrapMode.Repeat, true);
             Import(FOLDER + "Water.png", TextureWrapMode.Repeat, true);
@@ -48,6 +49,7 @@ namespace MobControl.EditorTools
             Import(FOLDER + "SoftRect.png", TextureWrapMode.Clamp, false);
             Import(FOLDER + "BeachShade.png", TextureWrapMode.Clamp, false);
             Import(FOLDER + "Stone.png", TextureWrapMode.Repeat, true);
+            Import(FOLDER + "ChargeRing.png", TextureWrapMode.Clamp, false);
             TextureImporter gold = AssetImporter.GetAtPath(FOLDER + "Cannon_Gold.png") as TextureImporter;
             if (gold != null)
             {
@@ -161,6 +163,31 @@ namespace MobControl.EditorTools
                 }
             }
             Save(size, pixels, FOLDER + "SoftShadow.png");
+        }
+
+        /// <summary>The ring on the sand under the charged cannon, as the game's: a thin saturated gold ring with a soft
+        /// paler fill inside it, fading to nothing at the centre (the cannon's own shadow sits there).</summary>
+        private static void ChargeRing()
+        {
+            int size = 128;
+            Color ring = new Color(1f, 0.76f, 0.05f);
+            Color fill = new Color(1f, 0.95f, 0.6f);
+            Color[] pixels = new Color[size * size];
+            for (int y = 0; y < size; y++)
+            {
+                for (int x = 0; x < size; x++)
+                {
+                    float dx = (x + 0.5f) / size - 0.5f;
+                    float dy = (y + 0.5f) / size - 0.5f;
+                    float r = Mathf.Sqrt(dx * dx + dy * dy) * 2f;
+                    float onRing = 1f - Smooth(0.025f, 0.075f, Mathf.Abs(r - 0.84f));
+                    float inside = (1f - Smooth(0.55f, 0.84f, r)) * 0.55f;
+                    Color colour = Color.Lerp(fill, ring, onRing);
+                    colour.a = Mathf.Max(inside, onRing);
+                    pixels[y * size + x] = colour;
+                }
+            }
+            Save(size, pixels, FOLDER + "ChargeRing.png");
         }
 
         /// <summary>

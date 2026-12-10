@@ -20,19 +20,23 @@ namespace MobControl.EditorTools
         // the leaves' greens are in their vertices (SceneryMeshes.Leaf)
         private static readonly Color LEAF = Color.white;
         private static readonly Color CROWN = new Color(0.45f, 0.30f, 0.18f);
-        // the game's rocks: purple-lavender (#6f5a8f to #a88cc4) under a cap of green moss
-        private static readonly Color ROCK_PURPLE = new Color(0.64f, 0.50f, 0.84f);
-        private static readonly Color MOSS = new Color(0.50f, 0.78f, 0.22f);
-        // the game's tube corals in the corners: orange (#e07a3a) and lilac, their mouths dark
-        private static readonly Color CORAL_ORANGE = new Color(0.95f, 0.50f, 0.24f);
-        private static readonly Color CORAL_LILAC = new Color(0.66f, 0.62f, 0.95f);
-        private static readonly Color CORAL_MOUTH = new Color(0.36f, 0.18f, 0.14f);
+        // the game's rocks: craggy dusky purple boulders (measured #6c546c lit, #543c54 shaded) under lumps of green moss
+        // (#b4e454 lit, #9cb43c shaded)
+        private static readonly Color ROCK_PURPLE = new Color(0.52f, 0.40f, 0.60f);
+        private static readonly Color MOSS = new Color(0.60f, 0.84f, 0.28f);
+        // the game's tube corals in the corners: fat fingers of orange (#cc6c3c lit), lilac (#a8aae3) and pink
+        // (#e36a86), each with a dark hole in its top
+        private static readonly Color CORAL_ORANGE = new Color(0.94f, 0.50f, 0.26f);
+        private static readonly Color CORAL_LILAC = new Color(0.70f, 0.70f, 0.94f);
+        private static readonly Color CORAL_PINK = new Color(0.92f, 0.42f, 0.54f);
+        private static readonly Color CORAL_MOUTH = new Color(0.30f, 0.13f, 0.17f);
         private const float BANK_HEIGHT = 1.0f;
         // the sea sits below the sand: the beach's edge is a raised bank sloping down to it, as the game's
         private const float WATER_Y = -0.32f;
         private static readonly Color RAIL = new Color(0.78f, 0.88f, 0.96f);
-        // deeper than before: the game's fake shadows under props read clearly (Ugo, 2026-12-10)
-        private static readonly Color SHADOW = new Color(0.3f, 0.17f, 0.06f, 0.78f);
+        // the soft patch under a prop's foot: the sun's realtime shadow draws the cast part, this is the game's ambient
+        // darkening right under it (deeper discs hid the cast shadows, 2026-12-10)
+        private static readonly Color SHADOW = new Color(0.3f, 0.17f, 0.06f, 0.6f);
         // the game's scatter: little petals of red, yellow, purple and pink on the sand
         private static readonly Color[] PEBBLES =
         {
@@ -53,6 +57,9 @@ namespace MobControl.EditorTools
         private static Mesh s_quad;
         private static Mesh s_leaf;
         private static Mesh[] s_rocks;
+        private static Mesh[] s_boulders;
+        private static Mesh[] s_corals;
+        private static Mesh s_coralMouth;
         private static Mesh s_pebble;
 
         public static void Build(float laneHalfWidth, float towerZ, Transform cannon)
@@ -64,6 +71,10 @@ namespace MobControl.EditorTools
             s_leaf = SceneryMeshes.Save(SceneryMeshes.Leaf(2.4f, 1.9f));
             s_rocks = new[] { SceneryMeshes.Save(SceneryMeshes.Rock(1, 2)), SceneryMeshes.Save(SceneryMeshes.Rock(2, 2)), SceneryMeshes.Save(SceneryMeshes.Rock(3, 2)) };
             s_pebble = SceneryMeshes.Save(SceneryMeshes.Rock(9, 1));
+            // the game's boulders are angular: one subdivision and deeper bumps, so each facet reads
+            s_boulders = new[] { SceneryMeshes.Save(SceneryMeshes.Rock(11, 1, 0.34f)), SceneryMeshes.Save(SceneryMeshes.Rock(12, 1, 0.34f)), SceneryMeshes.Save(SceneryMeshes.Rock(13, 1, 0.34f)) };
+            s_corals = new[] { SceneryMeshes.Save(SceneryMeshes.CoralTube(8, 1)), SceneryMeshes.Save(SceneryMeshes.CoralTube(8, 2)), SceneryMeshes.Save(SceneryMeshes.CoralTube(8, 3)) };
+            s_coralMouth = SceneryMeshes.Save(SceneryMeshes.CoralMouth(8));
 
             Shader lit = Shader.Find("Universal Render Pipeline/Simple Lit");
             Shader overlay = Shader.Find("MobControl/Overlay");
@@ -77,8 +88,8 @@ namespace MobControl.EditorTools
             Rocks();
             Corals();
             Pebbles(laneHalfWidth);
-            // the tower's own soft shadow, a little toward the camera as the sun is behind it
-            Shadow(new Vector3(-0.6f, 0f, towerZ + 0.5f), 5.2f, 4.2f);
+            // the darkening under the tower's foot: its long cast shadow to the left is the sun's
+            Shadow(new Vector3(-0.3f, 0f, towerZ + 0.5f), 3.4f, 2.9f);
 
             if (cannon != null)
             {
@@ -86,7 +97,8 @@ namespace MobControl.EditorTools
                 GameObject under = new GameObject("Soft Shadow");
                 under.transform.SetParent(cannon, false);
                 under.transform.localPosition = new Vector3(0f, 0.02f, 0f);
-                under.transform.localScale = new Vector3(3.2f, 1f, 3.2f);
+                // the game's cannon sits on a soft square patch ~1.3x its footprint; its cast shadow is the sun's
+                under.transform.localScale = new Vector3(2.6f, 1f, 2.6f);
                 under.AddComponent<MeshFilter>().sharedMesh = s_quad;
                 MeshRenderer underRenderer = under.AddComponent<MeshRenderer>();
                 underRenderer.sharedMaterial = OverlayMaterial("Shadow", overlay, "SoftShadow.png", SHADOW);
@@ -205,18 +217,18 @@ namespace MobControl.EditorTools
             // (side, z, metres past the shore line, lean toward the lane, size): the near ones frame the cannon, the far ones the tower
             float[,] spots =
             {
-                { -1f, -4.6f, -0.2f, 0.35f, 0.8f }, { 1f, -5.2f, -0.2f, 0.30f, 0.8f }, { -1f, 5.5f, 0.1f, 0.3f, 0.72f }, { 1f, 21f, -0.8f, 0.25f, 1.0f },
+                { -1f, -4.6f, -0.2f, 0.35f, 0.8f }, { 1f, -5.2f, -0.2f, 0.30f, 0.8f }, { -1f, 5.5f, 0.1f, 0.3f, 0.72f }, { 1f, 24.8f, 2.0f, 0.25f, 1.0f },
                 { -1f, 28.7f, 0.3f, 0.2f, 1.1f }, { 1f, 29.5f, 0.2f, 0.2f, 1.05f }, { -1f, 38f, 0.8f, 0.15f, 1.2f }, { 1f, 40f, 0.6f, 0.15f, 1.15f },
-                { 1f, 1.5f, 0.3f, 0.3f, 0.7f }, { -1f, 19f, 0.6f, 0.2f, 0.8f },
+                { 1f, 1.5f, 0.3f, 0.3f, 0.7f }, { -1f, 11f, 0.6f, 0.2f, 0.8f },
                 // the drive in from behind, and the next level (GameSceneBuilder.NEXT_LEVEL_Z ahead)
                 { -1f, -14f, -0.2f, 0.3f, 0.85f }, { 1f, -11f, -0.1f, 0.3f, 0.8f }, { -1f, 35.6f, -0.2f, 0.35f, 0.8f },
-                { 1f, 35f, -0.2f, 0.3f, 0.8f }, { -1f, 45.5f, 0.1f, 0.3f, 0.72f }, { 1f, 61f, -0.8f, 0.25f, 1.0f },
-                { -1f, 59f, 0.6f, 0.2f, 0.8f }, { 1f, 41.5f, 0.3f, 0.3f, 0.7f },
+                { 1f, 35f, -0.2f, 0.3f, 0.8f }, { -1f, 45.5f, 0.1f, 0.3f, 0.72f }, { 1f, 64.8f, 2.0f, 0.25f, 1.0f },
+                { -1f, 51f, 0.6f, 0.2f, 0.8f }, { 1f, 41.5f, 0.3f, 0.3f, 0.7f },
                 { -1f, 68.7f, 0.3f, 0.2f, 1.1f }, { 1f, 69.5f, 0.2f, 0.2f, 1.05f },
                 { -1f, -24f, 0.2f, 0.3f, 0.9f }, { 1f, -21f, 0.1f, 0.3f, 0.85f }, { -1f, -33f, 0.1f, 0.3f, 0.85f }, { 1f, -31f, 0.3f, 0.3f, 0.9f },
-                // on the banks in the top corners, as the game's packed corners (level 1, then level 2)
-                { -1f, 23.5f, 1.4f, 0.25f, 0.85f }, { 1f, 25.5f, 1.6f, 0.25f, 0.9f },
-                { -1f, 63.5f, 1.4f, 0.25f, 0.85f }, { 1f, 65.5f, 1.6f, 0.25f, 0.9f }
+                // on the banks in the top corners, behind the rocks and corals, as the game's packed corners (level 1, then level 2)
+                { -1f, 31.5f, 1.4f, 0.25f, 0.85f }, { 1f, 25.5f, 1.6f, 0.25f, 0.9f },
+                { -1f, 71.5f, 1.4f, 0.25f, 0.85f }, { 1f, 65.5f, 1.6f, 0.25f, 0.9f }
             };
             for (int i = 0; i < spots.GetLength(0); i++)
             {
@@ -285,18 +297,23 @@ namespace MobControl.EditorTools
             }
         }
 
+        /// <summary>
+        /// The game's boulders: craggy dusky-purple blocks with big lumps of moss on top, in the top corners and
+        /// one pile beside the cannon's line (the recording's lower right).
+        /// </summary>
         private static void Rocks()
         {
             Material purple = PlainMaterial("RockPurple", ROCK_PURPLE);
             Material moss = PlainMaterial("Moss", MOSS);
-            // (x, z, size); the ones on the banks repeat on level 2
+            // (x, z, size, moss 0..1); the first `banked` repeat on level 2
             float[,] spots =
             {
-                { -6.4f, 22.6f, 1.1f }, { -7.4f, 24.2f, 0.8f }, { -7.0f, 26.6f, 1.2f }, { 7.0f, 24f, 0.8f }, { 7.8f, 25.3f, 0.6f },
-                { 6.8f, 20.5f, 0.9f }, { 7.6f, 27.6f, 0.6f }, { -6.2f, 29.5f, 0.6f }, { 6.6f, 30.5f, 0.7f },
-                { -7.5f, 33f, 1.4f }, { 7.6f, 33f, 1.2f }, { -8f, 42f, 1.6f }, { 8.2f, 45f, 1.5f }
+                { -7.4f, 21.6f, 1.8f, 1f }, { -5.9f, 28.4f, 1.0f, 0.6f }, { 6.3f, 22.9f, 2.0f, 1f }, { 7.8f, 27.6f, 1.1f, 0f },
+                { 8.0f, 21.4f, 1.1f, 0.5f }, { -8.0f, 24.8f, 1.0f, 0f }, { -6.4f, 30.2f, 0.8f, 0.4f }, { 6.8f, 30.6f, 0.9f, 0.4f },
+                { 5.9f, -0.6f, 1.6f, 0.7f }, { 7.0f, 1.4f, 1.3f, 0f }, { 6.7f, -2.6f, 1.3f, 0f },
+                { -7.5f, 33f, 1.3f, 0.6f }, { 7.6f, 33.5f, 1.1f, 0.4f }, { -8f, 42f, 1.6f, 1f }, { 8.2f, 45f, 1.5f, 0.6f }
             };
-            const int banked = 9;
+            const int banked = 11;
             for (int level = 0; level < 2; level++)
             {
                 int count = level == 0 ? spots.GetLength(0) : banked;
@@ -305,11 +322,24 @@ namespace MobControl.EditorTools
                     Vector3 at = new Vector3(spots[i, 0], 0f, spots[i, 1] + level * GameSceneBuilder.NEXT_LEVEL_Z);
                     at.y = GroundY(at);
                     float size = spots[i, 2];
-                    Quaternion turn = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f);
-                    Add("RockPurple", purple, s_rocks[i % s_rocks.Length], Matrix4x4.TRS(at + Vector3.up * (size * 0.22f), turn, new Vector3(size, size * 0.8f, size * 0.9f)));
-                    // a cap of moss over its top, as the game's green-topped rocks
-                    Quaternion capTurn = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f);
-                    Add("Moss", moss, s_rocks[(i + 1) % s_rocks.Length], Matrix4x4.TRS(at + Vector3.up * (size * 0.22f + size * 0.66f), capTurn, new Vector3(size * 0.86f, size * 0.24f, size * 0.8f)));
+                    Quaternion turn = Quaternion.Euler(Random.Range(-8f, 8f), Random.Range(0f, 360f), Random.Range(-8f, 8f));
+                    // the boulder's flat bottom (its y -0.25) sits just under the ground
+                    Add("RockPurple", purple, s_boulders[i % s_boulders.Length], Matrix4x4.TRS(at + Vector3.up * (size * 0.2f), turn, new Vector3(size, size * 0.85f, size * 0.9f)));
+                    // moss: a few rounded lumps over the top, as the game's green-capped rocks, spilling over one side
+                    float mossy = spots[i, 3];
+                    if (mossy > 0f)
+                    {
+                        int lumps = mossy > 0.8f ? 3 : 2;
+                        float spill = Random.Range(0f, 360f);
+                        for (int l = 0; l < lumps; l++)
+                        {
+                            Vector3 side = Quaternion.Euler(0f, spill + l * 110f, 0f) * Vector3.forward * (size * (l == 0 ? 0.05f : 0.3f));
+                            float lump = size * (l == 0 ? 0.78f : 0.5f) * mossy;
+                            Quaternion lumpTurn = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f);
+                            float top = size * 0.2f + size * 0.85f * (l == 0 ? 0.72f : 0.55f);
+                            Add("Moss", moss, s_rocks[(i + l) % s_rocks.Length], Matrix4x4.TRS(at + side + Vector3.up * top, lumpTurn, new Vector3(lump, lump * 0.55f, lump * 0.9f)));
+                        }
+                    }
                     Shadow(at + new Vector3(-0.25f * size, 0f, 0.08f * size), size * 2.4f, size * 2.1f);
                 }
             }
@@ -329,15 +359,24 @@ namespace MobControl.EditorTools
             return (Mathf.Abs(at.x) > SceneryMeshes.Shore(z, side) + 0.5f ? WATER_Y : 0f);
         }
 
-        /// <summary>Clumps of tube corals on the banks, orange and lilac, each tube with a dark mouth, as the game's corners.</summary>
+        /// <summary>
+        /// The game's tube corals: clusters of three to five fat fingers splayed out from one foot, orange, lilac or
+        /// pink, each with a dark hole in its top, on the lane side of the corner banks.
+        /// </summary>
         private static void Corals()
         {
-            Material orange = PlainMaterial("CoralOrange", CORAL_ORANGE);
-            Material lilac = PlainMaterial("CoralLilac", CORAL_LILAC);
-            Material mouth = PlainMaterial("Crown", CROWN);
-            mouth.SetColor("_BaseColor", CROWN);
-            // (x, z, size, 0 orange / 1 lilac)
-            float[,] spots = { { -6.9f, 21.6f, 1f, 0f }, { -6.0f, 23.3f, 0.8f, 1f }, { 6.6f, 22.8f, 0.9f, 1f }, { 7.2f, 27.0f, 1f, 1f }, { -6.9f, 27.8f, 0.8f, 0f }, { 6.3f, 25.6f, 0.7f, 0f } };
+            Material[] tints = { PlainMaterial("CoralOrange", CORAL_ORANGE), PlainMaterial("CoralLilac", CORAL_LILAC), PlainMaterial("CoralPink", CORAL_PINK) };
+            string[] names = { "CoralOrange", "CoralLilac", "CoralPink" };
+            Material mouth = PlainMaterial("CoralMouth", CORAL_MOUTH);
+            // a hole does not shine
+            mouth.SetFloat("_Gloss", 0f);
+            // (x, z, size, tint 0 orange / 1 lilac / 2 pink, fingers): measured on the game's level (its lower-left
+            // orange pile at the front block's lane corner, lilac further up, lilac and pink on the right)
+            float[,] spots =
+            {
+                { -6.6f, 19.6f, 1.8f, 0f, 5f }, { -5.7f, 22.6f, 1.6f, 1f, 4f },
+                { 6.0f, 20.4f, 1.6f, 1f, 4f }, { 6.5f, 19.0f, 1.4f, 2f, 4f }, { 7.2f, 29.4f, 1.1f, 1f, 3f }
+            };
             for (int level = 0; level < 2; level++)
             {
                 for (int i = 0; i < spots.GetLength(0); i++)
@@ -345,22 +384,24 @@ namespace MobControl.EditorTools
                     Vector3 centre = new Vector3(spots[i, 0], 0f, spots[i, 1] + level * GameSceneBuilder.NEXT_LEVEL_Z);
                     centre.y = GroundY(centre);
                     float size = spots[i, 2];
-                    bool isOrange = spots[i, 3] < 0.5f;
-                    int tubes = 4;
-                    for (int t = 0; t < tubes; t++)
+                    int tint = (int)spots[i, 3];
+                    int fingers = (int)spots[i, 4];
+                    float first = Random.Range(0f, 360f);
+                    for (int t = 0; t < fingers; t++)
                     {
-                        float angle = t * 90f + Random.Range(-25f, 25f);
+                        // one tall finger in the middle, the others round it, leaning away
+                        bool middle = t == 0;
+                        float angle = first + (t - 1) * 360f / Mathf.Max(1, fingers - 1) + Random.Range(-20f, 20f);
                         Vector3 out_ = Quaternion.Euler(0f, angle, 0f) * Vector3.forward;
-                        Vector3 foot = centre + out_ * (t == 0 ? 0f : 0.22f * size);
-                        float height = size * (t == 0 ? 0.95f : Random.Range(0.45f, 0.75f));
-                        float r = size * Random.Range(0.11f, 0.14f);
-                        // tubes splay out from the clump's middle
-                        Quaternion tilt = Quaternion.AngleAxis(t == 0 ? 6f : Random.Range(14f, 26f), Vector3.Cross(Vector3.up, out_));
-                        Vector3 up = tilt * Vector3.up;
-                        Add(isOrange ? "CoralOrange" : "CoralLilac", isOrange ? orange : lilac, s_cylinder, Matrix4x4.TRS(foot + up * height * 0.5f, tilt, new Vector3(r * 2f, height * 0.5f, r * 2f)));
-                        Add("Crown", mouth, s_cylinder, Matrix4x4.TRS(foot + up * (height + 0.005f), tilt, new Vector3(r * 1.35f, 0.012f, r * 1.35f)));
+                        float height = size * (middle ? Random.Range(0.8f, 0.9f) : Random.Range(0.5f, 0.75f));
+                        float r = height * 0.27f;
+                        Vector3 foot = centre + out_ * (middle ? 0f : size * 0.26f) - Vector3.up * 0.06f;
+                        Quaternion tilt = Quaternion.AngleAxis(middle ? Random.Range(-8f, 8f) : Random.Range(20f, 36f), Vector3.Cross(Vector3.up, out_));
+                        Add(names[tint], tints[tint], s_corals[(i + t) % s_corals.Length], Matrix4x4.TRS(foot, tilt, new Vector3(r, height, r)));
+                        // the hole: a dark disc a touch above the lip so it never flickers through it
+                        Add("CoralMouth", mouth, s_coralMouth, Matrix4x4.TRS(foot + tilt * Vector3.up * (height + 0.012f), tilt, new Vector3(r * 0.56f, 1f, r * 0.56f)));
                     }
-                    Shadow(centre + new Vector3(-0.2f * size, 0f, 0.05f * size), size * 1.6f, size * 1.4f);
+                    Shadow(centre + new Vector3(-0.2f * size, 0f, 0.05f * size), size * 1.7f, size * 1.5f);
                 }
             }
         }
@@ -422,8 +463,10 @@ namespace MobControl.EditorTools
         /// </summary>
         public static void ContactShade(Transform parent, string name, Vector3 at, float width, float depth, float turn)
         {
-            Decal(parent, name, "SoftRect.png", new Color(0.5f, 0.27f, 0.09f, 0.5f), at, width + 0.9f, depth + 0.9f, turn);
-            Decal(parent, name + " contact", "SoftRect.png", new Color(0.34f, 0.17f, 0.05f, 0.85f), at, width + 0.22f, depth + 0.22f, turn);
+            // kept light and narrow: the sun's realtime shadow lies next to these, and a wide deep decal over it hid it
+            // (2026-12-10: the beams' and pads' cast shadows were invisible under 0.9 m decals at alpha 0.5 and 0.85)
+            Decal(parent, name, "SoftRect.png", new Color(0.5f, 0.27f, 0.09f, 0.3f), at, width + 0.5f, depth + 0.5f, turn);
+            Decal(parent, name + " contact", "SoftRect.png", new Color(0.34f, 0.17f, 0.05f, 0.6f), at, width + 0.14f, depth + 0.14f, turn);
         }
 
         public static GameObject Decal(Transform parent, string name, string texture, Color colour, Vector3 at, float width, float depth, float turn)

@@ -13,7 +13,7 @@ namespace MobControl.Rendering
     {
         [SerializeField] private Cannon _cannon = null;
         [SerializeField] private float _width = 0.6f;
-        [SerializeField] private float _life = 1.3f;
+        [SerializeField] private float _life = 0.8f;
         // tread repeats every this many metres
         [SerializeField] private float _tread = 0.9f;
 

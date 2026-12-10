@@ -15,6 +15,8 @@ namespace MobControl.Gameplay
         [SerializeField] private Color _bodyColor = Color.white;
         [SerializeField] private Texture _goldTexture = null;
         [SerializeField] private Renderer _glow = null;
+        // the gold streaks shooting out round the charged cannon
+        [SerializeField] private MobControl.Rendering.ChargeSparks _sparks = null;
         // spun round their axle (local z) as the cannon rolls along the rail
         [SerializeField] private Transform[] _wheels = new Transform[0];
         // the chassis and wheels together: HullYaw turns this, the barrel keeps facing up the lane
@@ -95,13 +97,19 @@ namespace MobControl.Gameplay
                 _body[i].sharedMaterial = _material;
             }
             _baseScale = transform.localScale;
-            // the wheels' spread, measured once on the hull's own axes (it may start turned for the intro drive)
+            // the wheels' spread, measured once on the hull's own axes (it may start turned for the intro drive): half
+            // the distance between the axles, not the farthest wheel (the hubs sit off the pivot: the dust rows and the
+            // tyre tracks must follow the wheels, not the pivot)
+            Vector3 low = Vector3.positiveInfinity;
+            Vector3 high = Vector3.negativeInfinity;
             for (int i = 0; i < _wheels.Length; i++)
             {
                 Vector3 p = Vector3.Scale(_wheels[i].localPosition, _baseScale);
-                WheelHalf = new Vector2(Mathf.Max(WheelHalf.x, Mathf.Abs(p.x)), Mathf.Max(WheelHalf.y, Mathf.Abs(p.z)));
+                low = Vector3.Min(low, p);
+                high = Vector3.Max(high, p);
                 _wheelMid += p / _wheels.Length;
             }
+            WheelHalf = new Vector2((high.x - low.x) * 0.5f, (high.z - low.z) * 0.5f);
             if (_hull != null)
             {
                 _wheelMid += Vector3.Scale(_hull.localPosition, _baseScale);
@@ -118,6 +126,10 @@ namespace MobControl.Gameplay
                 _glow.sharedMaterial = _glowMaterial;
                 _glowColor = _glowMaterial.GetColor(_baseColorId);
                 _glow.gameObject.SetActive(false);
+            }
+            if (_sparks != null)
+            {
+                _sparks.gameObject.SetActive(false);
             }
         }
 
@@ -275,6 +287,11 @@ namespace MobControl.Gameplay
                 {
                     _glow.gameObject.SetActive(_isGold);
                 }
+                if (_sparks != null)
+                {
+                    _sparks.gameObject.SetActive(_isGold);
+                    _sparks.Show(_isGold ? 1f : 0f);
+                }
             }
             if (_flash > 0f || _isGold)
             {
@@ -286,10 +303,11 @@ namespace MobControl.Gameplay
             }
             if (_isGold && _glow != null)
             {
-                float pulse = 0.5f + 0.5f * Mathf.Sin(Time.time * 8f);
-                float scale = 3.4f + 0.5f * pulse;
+                // the game's ring breathes gently; the streaks flicker on their own in the shader
+                float pulse = 0.5f + 0.5f * Mathf.Sin(Time.time * 5f);
+                float scale = 3.0f + 0.15f * pulse;
                 _glow.transform.localScale = new Vector3(scale, 1f, scale);
-                _glowMaterial.SetColor(_baseColorId, new Color(_glowColor.r, _glowColor.g, _glowColor.b, _glowColor.a * (0.55f + 0.45f * pulse)));
+                _glowMaterial.SetColor(_baseColorId, new Color(_glowColor.r, _glowColor.g, _glowColor.b, _glowColor.a * (0.8f + 0.2f * pulse)));
             }
         }
     }

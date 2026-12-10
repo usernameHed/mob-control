@@ -79,5 +79,61 @@ Shader "MobControl/Fence"
             }
             ENDHLSL
         }
+
+        // the gate's shadow on the sand: the game's sheet casts one; cut to the picture's shape so the sand around the
+        // frame stays lit
+        Pass
+        {
+            Name "ShadowCaster"
+            Tags { "LightMode" = "ShadowCaster" }
+            ZWrite On
+            ColorMask 0
+            Cull Off
+
+            HLSLPROGRAM
+            #pragma vertex Vert
+            #pragma fragment Frag
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+
+            sampler2D _MainTex;
+            float3 _LightDirection;
+
+            struct Attributes
+            {
+                float3 position : POSITION;
+                float3 normal : NORMAL;
+                float2 uv : TEXCOORD0;
+            };
+
+            struct Varyings
+            {
+                float4 position : SV_POSITION;
+                float2 uv : TEXCOORD0;
+            };
+
+            Varyings Vert(Attributes input)
+            {
+                Varyings output;
+                float3 world = TransformObjectToWorld(input.position);
+                float3 normal = TransformObjectToWorldNormal(input.normal);
+                float4 clip = TransformWorldToHClip(ApplyShadowBias(world, normal, _LightDirection));
+                #if UNITY_REVERSED_Z
+                    clip.z = min(clip.z, UNITY_NEAR_CLIP_VALUE);
+                #else
+                    clip.z = max(clip.z, UNITY_NEAR_CLIP_VALUE);
+                #endif
+                output.position = clip;
+                output.uv = input.uv;
+                return output;
+            }
+
+            half4 Frag(Varyings input) : SV_Target
+            {
+                clip(tex2D(_MainTex, input.uv).a - 0.5);
+                return 0;
+            }
+            ENDHLSL
+        }
     }
 }

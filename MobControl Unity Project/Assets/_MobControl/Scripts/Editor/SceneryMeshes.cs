@@ -328,6 +328,104 @@ namespace MobControl.EditorTools
         /// <summary>A lumpy boulder: a subdivided octahedron pushed in and out, flat shaded.</summary>
         public static Mesh Rock(int seed, int passes)
         {
+            return (Rock(seed, passes, 0.22f));
+        }
+
+        /// <summary>
+        /// A tube coral as the game's: a finger widening from its foot to a rounded lip, smooth shaded. Radius 1
+        /// under the lip, 1 tall, the mouth is CoralMouth laid on its top.
+        /// </summary>
+        public static Mesh CoralTube(int sides, int seed)
+        {
+            Random.State saved = Random.state;
+            Random.InitState(seed);
+            // the profile up the tube, a thimble as the game's: narrow at the foot, widest just under the lip
+            float[] heights = { 0f, 0.42f, 0.86f, 1f };
+            float[] radii = { 0.6f, 0.8f, 1f, 0.9f };
+            Vector3[,] rings = new Vector3[heights.Length, sides];
+            // a slight bend so the fingers are not all straight sticks
+            Vector2 bend = new Vector2(Random.Range(-0.14f, 0.14f), Random.Range(-0.14f, 0.14f));
+            for (int ring = 0; ring < heights.Length; ring++)
+            {
+                for (int i = 0; i < sides; i++)
+                {
+                    float angle = i * Mathf.PI * 2f / sides;
+                    float r = radii[ring] * (1f + Random.Range(-0.03f, 0.03f));
+                    float lean = heights[ring] * heights[ring];
+                    rings[ring, i] = new Vector3(Mathf.Cos(angle) * r + bend.x * lean, heights[ring], Mathf.Sin(angle) * r + bend.y * lean);
+                }
+            }
+            // smooth shaded (shared ring vertices): the game's tubes are rounded, not faceted
+            List<Vector3> vertices = new List<Vector3>();
+            List<Vector2> uvs = new List<Vector2>();
+            List<int> triangles = new List<int>();
+            for (int ring = 0; ring < heights.Length; ring++)
+            {
+                for (int i = 0; i < sides; i++)
+                {
+                    vertices.Add(rings[ring, i]);
+                }
+            }
+            for (int ring = 0; ring < heights.Length - 1; ring++)
+            {
+                for (int i = 0; i < sides; i++)
+                {
+                    int j = (i + 1) % sides;
+                    Quad(triangles, ring * sides + i, ring * sides + j, (ring + 1) * sides + j, (ring + 1) * sides + i);
+                }
+            }
+            // the lip: a fan closing the top, its centre shared so the lip rounds over
+            Vector3 top = Vector3.zero;
+            int last = (heights.Length - 1) * sides;
+            for (int i = 0; i < sides; i++)
+            {
+                top += rings[heights.Length - 1, i];
+            }
+            top /= sides;
+            int centre = vertices.Count;
+            vertices.Add(top);
+            for (int i = 0; i < sides; i++)
+            {
+                int j = (i + 1) % sides;
+                triangles.Add(centre);
+                triangles.Add(last + j);
+                triangles.Add(last + i);
+            }
+            for (int i = 0; i < vertices.Count; i++)
+            {
+                uvs.Add(Vector2.zero);
+            }
+            Random.state = saved;
+            return (Finish("CoralTube" + seed, vertices, uvs, null, triangles));
+        }
+
+        /// <summary>The dark hole in a tube coral's top: a flat disc of radius 1 (its own dark material).</summary>
+        public static Mesh CoralMouth(int sides)
+        {
+            List<Vector3> vertices = new List<Vector3>();
+            List<Vector2> uvs = new List<Vector2>();
+            List<int> triangles = new List<int>();
+            for (int i = 0; i < sides; i++)
+            {
+                float a0 = i * Mathf.PI * 2f / sides;
+                float a1 = (i + 1) * Mathf.PI * 2f / sides;
+                int first = vertices.Count;
+                vertices.Add(Vector3.zero);
+                vertices.Add(new Vector3(Mathf.Cos(a1), 0f, Mathf.Sin(a1)));
+                vertices.Add(new Vector3(Mathf.Cos(a0), 0f, Mathf.Sin(a0)));
+                triangles.Add(first);
+                triangles.Add(first + 1);
+                triangles.Add(first + 2);
+                uvs.Add(Vector2.zero);
+                uvs.Add(Vector2.zero);
+                uvs.Add(Vector2.zero);
+            }
+            return (Finish("CoralMouth", vertices, uvs, null, triangles));
+        }
+
+        /// <summary>A lumpy rock; bump is how far its surface wanders (0.22 the pebbles, more for the game's craggy boulders).</summary>
+        public static Mesh Rock(int seed, int passes, float bump)
+        {
             Random.State saved = Random.state;
             Random.InitState(seed);
             List<Vector3> points = new List<Vector3>();
@@ -357,7 +455,7 @@ namespace MobControl.EditorTools
             {
                 Vector3 p = points[i].normalized;
                 float n = Mathf.Sin(p.x * 3.1f + bumps.x) * Mathf.Sin(p.y * 2.7f + bumps.y) * 0.5f + Mathf.Sin(p.z * 4.3f + bumps.z) * 0.3f;
-                float r = 1f + n * 0.22f;
+                float r = 1f + n * bump;
                 p *= r;
                 if (p.y < -0.25f)
                 {

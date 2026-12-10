@@ -217,6 +217,14 @@ land on the same project.
 - Colour space is Linear: colours picked from the game's screen must go through `Color.linear` before vertex colours
   or shader constants, or they come out pale.
 - A new texture imported as Sprite defaults to **Multiple**: set `spriteImportMode = Single` or `LoadAssetAtPath<Sprite>` is null.
+- **Shadow distance comes from Unity's quality levels, not the URP asset**: WebGL's level said 40 m, so no prop cast a
+  shadow on the lane (45-68 m from the camera). `GameSceneBuilder` now sets every level to 76 m, 1 cascade, hard shadows.
+- **Luna's C# compiler output is shared between clones** (`Luna/pipeline/templates/LunaCompiler/bin/UnityScriptsCompiler.js`):
+  two builds at once can ship each other's code. Grep a symbol of yours in `stage4/develop/js` before trusting a build.
+- **Scripted finger in Chrome (puppeteer)**: Luna takes the mouse only where it is first pressed (moves and re-presses while
+  recording change nothing), and headless Chrome's mouse never reaches it. Touch events work (`/tmp/mcvid/rec_touch.mjs`,
+  `page.touchscreen`), but the touch x is read in CSS pixels so the cannon's reach is about half the screen; for the
+  pipe, press at x 0.85 first with the headed `rec.mjs`.
 
 ## Traps met on 2026-12-04
 

@@ -241,12 +241,28 @@ namespace MobControl.EditorTools
             UniversalRenderPipelineAsset pipeline = GraphicsSettings.defaultRenderPipeline as UniversalRenderPipelineAsset;
             if (pipeline != null)
             {
-                // the lane's far end is ~59 m from the camera: 62 m reaches it, and no further, so the one 2048 map
-                // (URP_Playable) spends its pixels on the lane (85 m left the shadows pixelated, Ugo 2026-12-10)
-                pipeline.shadowDistance = 62f;
+                // the screen's sand spans 45 to 68 m from the camera. URP fades shadows out over the last `cascadeBorder`
+                // of the distance: 62 m with the default 0.2 faded everything past 56 m (the tower, the far palms) and
+                // 85 m spread the one 2048 map too thin (pixelated, Ugo 2026-12-10). 76 m with a 0.1 border: the fade
+                // starts at 68 m, past the top of the screen, and a texel stays ~4 cm on the sand
+                pipeline.shadowDistance = 76f;
+                pipeline.cascadeBorder = 0.1f;
                 pipeline.mainLightShadowmapResolution = 2048;
                 EditorUtility.SetDirty(pipeline);
             }
+            // Luna's engine takes the sun's shadow distance, cascades and map size from Unity's quality levels, not
+            // from the URP asset (its script1.js: qualitySettings.shadowDistance): the WebGL default level said 40 m,
+            // which ends before the lane begins (45 m from the camera), so the phone showed no cast shadow at all
+            int level = QualitySettings.GetQualityLevel();
+            for (int i = 0; i < QualitySettings.count; i++)
+            {
+                QualitySettings.SetQualityLevel(i, false);
+                QualitySettings.shadows = UnityEngine.ShadowQuality.HardOnly;
+                QualitySettings.shadowResolution = UnityEngine.ShadowResolution.VeryHigh;
+                QualitySettings.shadowCascades = 1;
+                QualitySettings.shadowDistance = 76f;
+            }
+            QualitySettings.SetQualityLevel(level, false);
         }
 
         private static Camera BuildCameraAndLight()
@@ -268,10 +284,14 @@ namespace MobControl.EditorTools
             sun.type = LightType.Directional;
             sun.color = new Color(1f, 0.95f, 0.86f);
             sun.intensity = 1.15f;
-            sun.shadows = LightShadows.Soft;
-            sun.shadowStrength = 0.85f;
-            // shadows fall to the left, a little up the lane, as in the game
-            sunObject.transform.rotation = Quaternion.Euler(44f, -62f, 0f);
+            // hard: the game's shadows have crisp edges, and URP's soft kernel smeared them over ~0.2 m of sand
+            sun.shadows = LightShadows.Hard;
+            // measured on the game's sand (2026-12-10): a cast shadow keeps 61% of the green, 67% of the blue; with our
+            // rosy ambient that is a strength of 0.8 (1.0 gave 49% and 59%)
+            sun.shadowStrength = 0.8f;
+            // measured on the game's gates, beams and tower: shadows ~1.45 m long per metre of height (sun 34 degrees
+            // up), falling to the left and 14 degrees up the lane
+            sunObject.transform.rotation = Quaternion.Euler(34f, -76f, 0f);
             // a warm rosy fill: the game's shadows on the sand are a rosy brown (#c68b5b, measured), not grey
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
             RenderSettings.ambientLight = new Color(0.72f, 0.42f, 0.46f);
@@ -345,10 +365,10 @@ namespace MobControl.EditorTools
                 }
             }
             Cannon component = cannon.AddComponent<Cannon>();
-            // the gold glow under the charged cannon: our soft disc, gold, shown by the cannon when charged
-            // the game's disc under the charged cannon is a translucent warm yellow, not a pale cream
-            Material glowMaterial = Material("ChargeGlow", Shader.Find("MobControl/Overlay"), new Color(1f, 0.84f, 0.25f, 0.8f));
-            glowMaterial.SetTexture("_MainTex", AssetDatabase.LoadAssetAtPath<Texture2D>(ROOT + "/Art/Textures/SoftShadow.png"));
+            // the gold ring on the sand under the charged cannon, shown by the cannon when charged: the game draws a thin
+            // saturated gold ring with a paler fill (a plain gold disc vanished into the sand, which is nearly that colour)
+            Material glowMaterial = Material("ChargeGlow", Shader.Find("MobControl/Overlay"), Color.white);
+            glowMaterial.SetTexture("_MainTex", AssetDatabase.LoadAssetAtPath<Texture2D>(ROOT + "/Art/Textures/ChargeRing.png"));
             GameObject glow = new GameObject("Charge Glow");
             glow.transform.SetParent(cannon.transform, false);
             glow.transform.localPosition = new Vector3(0f, 0.03f, 0f);
@@ -358,8 +378,23 @@ namespace MobControl.EditorTools
             glowRenderer.sharedMaterial = glowMaterial;
             glowRenderer.shadowCastingMode = ShadowCastingMode.Off;
             glowRenderer.receiveShadows = false;
+            // the gold streaks shooting out round the charged cannon (ChargeSparks builds its mesh at start)
+            Material sparkMaterial = Material("ChargeSparks", Shader.Find("MobControl/ChargeFx"), new Color(1f, 0.8f, 0.05f, 1f));
+            GameObject sparks = new GameObject("Charge Sparks");
+            sparks.transform.SetParent(cannon.transform, false);
+            sparks.transform.localPosition = new Vector3(0f, 0.05f, 0f);
+            MeshRenderer sparkRenderer = sparks.AddComponent<MeshRenderer>();
+            sparkRenderer.sharedMaterial = sparkMaterial;
+            sparkRenderer.shadowCastingMode = ShadowCastingMode.Off;
+            sparkRenderer.receiveShadows = false;
+            MobControl.Rendering.ChargeSparks sparkComponent = sparks.AddComponent<MobControl.Rendering.ChargeSparks>();
+            // the mouth's glow at the barrel's mouth (its axis height, the muzzle's depth), on the cannon's axes
+            SerializedObject sparkSerialized = new SerializedObject(sparkComponent);
+            sparkSerialized.FindProperty("_muzzle").vector3Value = new Vector3(0f, BARREL_AXIS_Y, Cannon.MUZZLE_Z / CANNON_SCALE + (barrel != null ? barrel.localPosition.z : 0f));
+            sparkSerialized.ApplyModifiedPropertiesWithoutUndo();
 
             SerializedObject serialized = new SerializedObject(component);
+            serialized.FindProperty("_sparks").objectReferenceValue = sparkComponent;
             serialized.FindProperty("_camera").objectReferenceValue = camera;
             serialized.FindProperty("_goldTexture").objectReferenceValue = AssetDatabase.LoadAssetAtPath<Texture2D>(ROOT + "/Art/Textures/Cannon_Gold.png");
             serialized.FindProperty("_glow").objectReferenceValue = glowRenderer;
@@ -794,7 +829,9 @@ namespace MobControl.EditorTools
             const float RIGHT_COLUMN = 2.65f;
             Gate[] gates =
             {
-                Pad("Next Gate x3", new Vector3(RIGHT_COLUMN, 0f, z0 + 4.2f), 3, 1.7f, top, rim),
+                // the x3 sits just right of the lane's centre, not in the right column (the game's frame at 81 s: its
+                // centre is 24 px right of the screen's middle at 390 px wide)
+                Pad("Next Gate x3", new Vector3(0.78f, 0f, z0 + 4.2f), 3, 1.6f, top, rim),
                 Pad("Next Gate x2 low", new Vector3(LEFT_COLUMN, 0f, z0 + 6.6f), 2, 1.6f, top, rim),
                 Pad("Next Gate x2 high", new Vector3(LEFT_COLUMN, 0f, z0 + 8.5f), 2, 1.6f, top, rim),
                 Pad("Next Gate x12", new Vector3(RIGHT_COLUMN, 0f, z0 + 9.3f), 12, 1.6f, top, rim),
@@ -805,8 +842,9 @@ namespace MobControl.EditorTools
             }
 
             Material wood = AssetDatabase.LoadAssetAtPath<Material>(MATERIALS + "Beam.mat");
-            Beam(root.transform, wood, new Vector3(-4.6f, 0f, z0 + 12.55f), BEAM_WIDTH, 12.9f, 0f);
-            Beam(root.transform, wood, new Vector3(4.6f, 0f, z0 + 12.55f), BEAM_WIDTH, 12.9f, 0f);
+            // the game's beams run from z 5.6 to 19.1 past the rail, 7 px further apart on screen than at x 4.6
+            Beam(root.transform, wood, new Vector3(-4.75f, 0f, z0 + 12.35f), BEAM_WIDTH, 13.5f, 0f);
+            Beam(root.transform, wood, new Vector3(4.75f, 0f, z0 + 12.35f), BEAM_WIDTH, 13.5f, 0f);
 
             // the red block guarding the x12: a red crate with its hit points on its face, the x12 right behind it
             Material red = Material("NextBlock", lit, new Color(0.93f, 0.2f, 0.27f));
@@ -819,7 +857,8 @@ namespace MobControl.EditorTools
             {
                 GameObject label = new GameObject("Block number");
                 label.transform.SetParent(root.transform, false);
-                label.transform.position = new Vector3(RIGHT_COLUMN, 0.85f, z0 + 6.8f);
+                // the game's "50" sits in the middle of the face (its frame at 82 s): a little above the block's centre
+                label.transform.position = new Vector3(RIGHT_COLUMN, 0.95f, z0 + 6.8f);
                 // on the block's front face
                 label.transform.rotation = Quaternion.identity;
                 // taller than its picture: the camera sees the upright face foreshortened
@@ -833,31 +872,31 @@ namespace MobControl.EditorTools
                 labelRenderer.shadowCastingMode = ShadowCastingMode.Off;
             }
 
-            // the pipe, the game's path in 3D (its frame at 79 s, several more as soldiers come out): a mouth on the sand
-            // at the bottom middle facing the camera, a straight tube climbing away up the lane to a tall apex, over to
-            // the right and down a long slant toward the camera, a hairpin on the sand, back up the lane on the ground
-            // along the right side, then a turn left to its far mouth, lifted a little and facing the camera
+            // the pipe, the game's path in 3D (its frames at 78-100 s, mapped through our camera, which is the game's):
+            // a mouth on the sand at the bottom middle facing the camera, a short run on the sand, a steep climb away up
+            // the lane to an apex 5 m up, then one bend over into a diagonal drop to the right and toward the camera,
+            // landing on the sand beside the right beam; a bend onto the lane, back up it on the ground (that leg hides
+            // behind the drop on screen, narrower because it is farther), a turn left, and the far mouth tipped up
+            // toward the camera. Fitted by projection: every centre line lands within ~10 px (of 390) of the game's.
             Material pipe = PipeMaterial(lit);
             Material pipeInside = PipeInsideMaterial(lit);
-            // a little fatter than level 1's: the game's second pipe measures ~10% wider on the same gates
-            const float RADIUS = 0.66f;
-            const float REST = 0.78f;   // the tube's centre when it lies on the sand
-            // straights and round bends, fitted so the path lands on the game's frame through our camera (its apex is
-            // 5 m up: from this camera that is what the game's hump needs)
-            TubePath route = new TubePath(new Vector3(0f, REST, z0 + 6.2f), Vector3.forward);
-            route.Straight(0.6f, 2);
-            route.Turn(new Vector3(0.06f, 0.6f, 0.7986f), 1.6f, 8);
-            route.Straight(6f, 8);
-            route.Turn(new Vector3(0.08f, -0.65f, -0.7557f), 1.3f, 16);
+            // the game's tube measures 34 px wide on screen at the leg (390 px wide frame): 1.12 m
+            const float RADIUS = 0.56f;
+            const float REST = 0.66f;   // the tube's centre when it lies on the sand
+            TubePath route = new TubePath(new Vector3(0f, REST, z0 + 6.3f), Vector3.forward);
+            route.Straight(1.6f, 4);
+            route.Turn(new Vector3(0.02f, 0.8f, 0.6f), 1.6f, 8);
+            route.Straight(4.6f, 6);
+            route.Turn(new Vector3(0.35f, -1f, -0.3f), 1.5f, 14);
             // down to the sand, where it bends onto the lane: the straight is as long as that takes
-            route.StraightDownTo(REST, Vector3.forward, 0.9f, 8);
-            route.Turn(Vector3.forward, 0.9f, 14);
-            route.Straight(7f, 8);
-            route.Turn(new Vector3(-0.93f, 0f, -0.37f), 1.3f, 12);
-            route.Straight(0.6f, 4);
-            // the far mouth lifts a little toward the camera, as the game's
-            route.Turn(new Vector3(-0.7f, 0.4f, -0.59f), 1.0f, 8);
-            route.Straight(0.4f, 2);
+            route.StraightDownTo(REST, Vector3.forward, 1.0f, 8);
+            route.Turn(Vector3.forward, 1.0f, 12);
+            route.Straight(5.4f, 6);
+            route.Turn(Vector3.left, 1.0f, 10);
+            route.Straight(1.1f, 2);
+            // the far mouth tips up toward the camera: the game shows its whole ring
+            route.Turn(new Vector3(0f, 0.6f, -0.8f), 0.9f, 8);
+            route.Straight(0.3f, 2);
             List<Vector3> path = route.Points;
             GameObject loop = new GameObject("Level 2 pipe");
             loop.transform.SetParent(root.transform, false);
@@ -866,7 +905,8 @@ namespace MobControl.EditorTools
             // a collar at each end, facing along the path out of the tube
             PipeMouth(root.transform, "Pipe mouth", path[0], (path[0] - path[1]).normalized, RADIUS, pipe, pipeInside);
             PipeMouth(root.transform, "Pipe exit", path[path.Count - 1], (path[path.Count - 1] - path[path.Count - 2]).normalized, RADIUS, pipe, pipeInside);
-            SceneryBuilder.Decal(root.transform, "Pipe shade", "SoftRect.png", new Color(0.62f, 0.34f, 0.12f, 0.5f), new Vector3(1.6f, 0f, z0 + 13f), 4.6f, 13.5f, 0f);
+            // the arch's soft shadow on the sand, thrown to its right as the game's (sun from the upper left)
+            SceneryBuilder.Decal(root.transform, "Pipe shade", "SoftRect.png", new Color(0.62f, 0.34f, 0.12f, 0.5f), new Vector3(2.4f, 0f, z0 + 12f), 4.4f, 9f, 0f);
 
             // the next tower: the first one's look, nothing more (no hit points, nothing fires); up on the left as the
             // game's, clear of the pipe's far mouth
@@ -1136,8 +1176,10 @@ namespace MobControl.EditorTools
             // placed by mapping the game's frame through our camera (2026-12-05): centres and widths within a few percent
             gates[0] = Pad("Gate x3", new Vector3(-0.35f, 0f, 3.6f), 3, 1.6f, top, rim);
             gates[1] = Pad("Gate x2", new Vector3(-0.35f, 0f, 6.3f), 2, 1.6f, top, rim);
-            // wide enough that nobody out of the pipe can miss it on the way to the tower
-            gates[2] = Pad("Gate x10", new Vector3(3.5f, 0f, 15.2f), 10, 1.55f, top, rim);
+            // wide enough that nobody out of the pipe can miss it on the way to the tower (the pipe's exit is at z 13.9).
+            // Screen position measured on the game's frames 53-66 s (box x 249-335, y 251-277 in 390 px phone space):
+            // z 15.2 sat 6.5 px too high and 10% too wide (2026-12-10)
+            gates[2] = Pad("Gate x10", new Vector3(3.45f, 0f, 14.95f), 10, 1.55f, top, rim);
             return (gates);
         }
 
@@ -1148,12 +1190,14 @@ namespace MobControl.EditorTools
             // the game's gate is its own picture, cut from the footage (GateBarrier.png): our camera is the game's, so a
             // quad facing it shows the gate with the right perspective baked in. Width in metres from the game's
             // frame: 3.3 m of screen for the x2 and x3 (halfWidth is the gameplay width, a little less than the picture)
-            // 12% narrower than the gameplay span at Ugo's request (2026-12-10), though the game's x2 and x3 measure
-            // about 13% wider on screen (audit 3): say so before widening them again
-            // the x10 stands further away: a little bigger, or it reads smaller than the others (Ugo, 2026-12-10)
-            float width = (halfWidth * 2f + 0.3f) * (multiply == 10 ? 1.02f : 0.88f);
-            // the game's own gate (GateBarrier.png, redrawn clean from its footage): 1558 x 599 before the power-of-two stretch
-            float height = width * 599f / 1558f;
+            // widened 16.5% on 2026-12-10 to the game's measured x2 and x3 (366 px vs our 314 at the same height), the
+            // picture itself redrawn wider (GateBarrier.png, 1815 x 599 design) so the hooks keep their proportions
+            // the x10 reads smaller than the x2/x3 in the game (86 px wide vs 110 on its frames, measured 2026-12-10)
+            float width = (halfWidth * 2f + 0.3f) * (multiply == 10 ? 0.9f : 1.025f);
+            // the game's own gate (GateBarrier.png, redrawn clean from its footage): 1815 x 599 before the power-of-two stretch;
+            // the far x10 is narrower but as tall in proportion as the game draws it (86 x 30 px against 110 x 40 for the
+            // x2, measured 2026-12-10), so its picture is stretched a sixth taller
+            float height = width * 599f / (multiply == 10 ? 1558f : 1815f);
             Quaternion facing = Quaternion.Euler(CAMERA_PITCH, 0f, 0f);
             SceneryBuilder.ContactShade(root.transform, "Pad shade", at + new Vector3(-0.05f, 0f, 0.12f), width, 0.35f, 0f);
             GameObject sheet = new GameObject("Top");
@@ -1169,7 +1213,8 @@ namespace MobControl.EditorTools
             fence.SetTexture("_MainTex", AssetDatabase.LoadAssetAtPath<Texture2D>(ROOT + "/Art/Textures/GateBarrier.png"));
             AssetDatabase.CreateAsset(fence, MATERIALS + name.Replace(" ", "_") + ".mat");
             sheetRenderer.sharedMaterial = fence;
-            sheetRenderer.shadowCastingMode = ShadowCastingMode.Off;
+            // the sheet is what casts the gate's shadow in the game (Fence.shader's caster pass, cut by the picture)
+            sheetRenderer.shadowCastingMode = ShadowCastingMode.On;
             sheetRenderer.receiveShadows = false;
             // the number is printed on the gate, as in the game: soldiers passing in front of it hide part of it (a
             // HUD label was drawn over them). Over the fence (queue after it), facing the camera like the picture.
@@ -1179,10 +1224,12 @@ namespace MobControl.EditorTools
             {
                 GameObject number = new GameObject("Number");
                 number.transform.SetParent(root.transform, false);
-                // the game's numbers are small on the panel: about 30% of the gate's width for an x2 or x3
-                float numberWidth = width * 0.5f;
-                // centred a little high on the panel: the game's number never touches the white foot line
-                number.transform.position = at + facing * new Vector3(0f, height * 0.5f, -0.18f);
+                // the game's digits stand two thirds of the panel's height (their white, the outline on top): the
+                // picture's digits fill 70% of its height, so the sheet is 0.56 of the gate's width, half as tall (checked on a frame)
+                float numberWidth = width * 0.56f;
+                // mid-panel, a touch left of its middle (the game's label centre sits near the middle of the panel
+                // and 3% left: measured on its recording, 52-82 s, checked on our 4 s frame)
+                number.transform.position = at + facing * new Vector3(-0.035f * width, height * 0.5f, -0.18f);
                 // lying back on the panel, as the game's print: foreshortened, not a sign facing the camera
                 number.transform.rotation = facing * Quaternion.Euler(22f, 0f, 0f);
                 number.transform.localScale = new Vector3(numberWidth, numberWidth * 0.5f, 1f);
@@ -1274,7 +1321,8 @@ namespace MobControl.EditorTools
         private static CrowdGpuRenderer BuildCrowd(string name, string materialName, Color colour, bool facingCamera, int capacity, string body)
         {
             Material material = Material(materialName, Shader.Find("MobControl/Crowd"), colour);
-            material.SetColor("_ShadowColor", SAND * 0.88f);
+            // a soft warm patch, lighter than the sun's cast shadows (the game's soldiers), not a grey one
+            material.SetColor("_ShadowColor", new Color(0.88f, 0.64f, 0.36f));
             GameObject root = new GameObject(name);
             CrowdGpuRenderer renderer = root.AddComponent<CrowdGpuRenderer>();
             SerializedObject serialized = new SerializedObject(renderer);

@@ -150,7 +150,8 @@ namespace MobControl.Gameplay
         private float _towerPuffAt;
         private Obstacle _tunnel;
         private bool _popDone;
-        private float _smokeAt;
+        // the rail the sideways dust has covered so far: one burst per stretch, however fast the cannon rolls
+        private float _railDustX;
         private float _damage;
         // development switches from the page's address: crowd=0 no crowd drawing, puffs=0 no bursts, sim=0 no simulation
         private bool _drawCrowd = true;
@@ -532,15 +533,22 @@ namespace MobControl.Gameplay
                 }
             }
             _cannon.Charged = _charged;
-            // fast along the rail: clouds from the wheels, behind its way
-            if (Mathf.Abs(_cannon.Speed) > 2.5f && _time >= _smokeAt)
+            // along the rail: dust behind the wheels, one burst per stretch of rail (not per time, as the drive's), so
+            // the rows stay as dense as the game's at any speed; a slow roll (under 2 m/s) leaves none (Ugo, 2026-12-10)
+            if (Mathf.Abs(_cannon.Speed) > 2f)
             {
-                // the faster it rolls, the thicker the dust; a slow roll leaves only a puff now and then (Ugo, 2026-12-10)
-                float pace = Mathf.Abs(_cannon.Speed);
-                _smokeAt = _time + Mathf.Clamp(0.9f / (pace * pace) * 2.5f, 0.03f, 0.4f);
-                float back = _cannon.Speed > 0f ? -0.75f : 0.75f;
-                _puffs.WheelHalf = _cannon.WheelHalf;
-                _puffs.Burst(_cannon.X + back * 0.6f, 0f, PuffRenderer.DUST, _time);
+                while (Mathf.Abs(_cannon.X - _railDustX) >= PuffRenderer.RAIL_DUST_STEP)
+                {
+                    bool right = _cannon.X > _railDustX;
+                    _railDustX += right ? PuffRenderer.RAIL_DUST_STEP : -PuffRenderer.RAIL_DUST_STEP;
+                    _puffs.WheelHalf = _cannon.WheelHalf;
+                    // from where the cannon is now, on its rail: the balls pop at the wheels' trailing edge, as the game's
+                    _puffs.Burst(_cannon.X, _cannon.DriveZ, right ? PuffRenderer.DUST : PuffRenderer.DUST_LEFT, _time);
+                }
+            }
+            else
+            {
+                _railDustX = _cannon.X;
             }
 
 
@@ -897,6 +905,10 @@ namespace MobControl.Gameplay
             {
                 _sparkleAt[gate] = _time + 0.09f;
                 _puffs.Burst(x, z + 0.25f, PuffRenderer.SPARKLE, _time);
+                // the game's electric sprigs blink up both posts while soldiers pass
+                Gate passed = _gates[gate];
+                _puffs.Burst(passed.Def.X - passed.PostOffset, z, PuffRenderer.ARC_LEFT, _time);
+                _puffs.Burst(passed.Def.X + passed.PostOffset, z, PuffRenderer.ARC_RIGHT, _time);
             }
             _audio.Gate();
         }

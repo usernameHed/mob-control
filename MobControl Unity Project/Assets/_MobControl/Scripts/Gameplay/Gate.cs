@@ -35,6 +35,13 @@ namespace MobControl.Gameplay
         private Material _material;
         private int _baseColorId;
 
+        // how far from the gate's centre its picture's posts stand: the picture's width (GameSceneBuilder.Pad: the
+        // gameplay span plus 0.3 m, 12% narrower, the x10 2% wider), half of it
+        public float PostOffset
+        {
+            get { return ((HalfWidth * 2f + 0.3f) * (Multiply == 10 ? 1.02f : 0.88f) * 0.5f); }
+        }
+
         public Vector3 LabelPoint
         {
             // the middle of the gate's picture, a billboard facing the camera (GameSceneBuilder.Pad)
