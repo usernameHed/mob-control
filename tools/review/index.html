@@ -40,223 +40,38 @@
   <a class="play" href="play/iframe.html" target="_top">▶ Play</a>
 </header>
 <main>
-  <nav>
-    <a href="#audit4">Audit 4</a><a href="#audit3">Audit 3</a><a href="#audit">Audit</a><a href="#tests">Phone tests</a><a href="#compare">Ours vs game</a><a href="#turret">Turret</a><a href="#tower">Tower</a><a href="#pipe">Pipe</a>
-    <a href="#soldiers">Soldiers</a><a href="#pads">x2 x3</a><a href="#beach">Beach</a><a href="#plants">Plants</a>
-    <a href="#rocks">Rocks</a><a href="#walls">Walls</a>
-  </nav>
-
-  <section id="audit4">
-    <span class="tag">Audit 4</span>
-    <h2>Audit 4: the current build vs the game (2026-12-10)</h2>
-    <p>Game on the left of each pair (Ugo's 107 s recording, its level 2), our build at 17:15 on the right, same crop and scale. Our capture is 390 px wide, upscaled 2.9x to the game's scale, so ours looks softer than it is: compare shapes, colours and timing, not fine detail. Worst gaps first; sizes are fractions of the screen width (sw). Top 5: muzzle flash, tower turret and HP sign, crowd packing, transition camera and dust, palms.</p>
-    <figure class="wide"><img src="ref/audit4/00_overview.jpg" alt="" loading="lazy" decoding="async"><figcaption><b>The whole lane.</b> Layout, camera, sizes and colours now match; what still differs is how the crowd packs and the small effects.</figcaption></figure>
-    <figure class="wide"><img src="ref/audit4/09_muzzle.jpg" alt="" loading="lazy" decoding="async"><figcaption><b>Muzzle (gap 4/5).</b> The game's shot soldier leaves the barrel glowing orange-gold under a yellow flame star (~0.06 of the screen width); ours shows a pale white soldier and no visible flash.</figcaption></figure>
-    <figure class="wide"><img src="ref/audit4/04_tower.jpg" alt="" loading="lazy" decoding="async"><figcaption><b>Tower and turret (gap 3/5).</b> Shape and red match (#d82649 game, #e6404c ours). The game's head is a gun pod that turns and fires big red fireballs (~0.06 sw); ours fires a small orange dot (~0.02 sw) from the dome. The game's HP is a flat black sign on the chest, ours a floating pill over the eyes.</figcaption></figure>
-    <figure class="wide"><img src="ref/audit4/09_tower_hit.jpg" alt="" loading="lazy" decoding="async"><figcaption><b>Tower hits (gap 3/5).</b> Champions hit it in both. Ours turns the whole tower white on a hit (right pair), the game keeps its colours and flashes small white bursts and the eyes.</figcaption></figure>
-    <figure class="wide"><img src="ref/audit4/01_soldiers.jpg" alt="" loading="lazy" decoding="async"><figcaption><b>Soldiers (gap 3/5).</b> Colours match (blue #12a9fa game, #17a4e7 ours; red #e5263e game, #e54a5a ours, a bit pinker), size ~0.045 sw on both. The game's stream is one packed column; ours walks in clumps of 8 to 15 with sand between.</figcaption></figure>
-    <figure class="wide"><img src="ref/audit4/11_transition.jpg" alt="" loading="lazy" decoding="async"><figcaption><b>Level transition (gap 3/5).</b> Same order. The game's camera pulls far back while driving (lane ~0.55 sw), ours stays close (~0.8 sw).</figcaption></figure>
-    <figure class="wide"><img src="ref/audit4/09_dust.jpg" alt="" loading="lazy" decoding="async"><figcaption><b>Dust (gap 3/5).</b> Colour matches (#8e8a9c game, #918b99 ours), but ours covers half the area: pairs of puffs with gaps, where the game draws two dense lines.</figcaption></figure>
-    <figure class="wide"><img src="ref/audit4/08_props.jpg" alt="" loading="lazy" decoding="async"><figcaption><b>Props (gap 3/5).</b> Purple rocks with green tops match. Our palms are faceted leaf cards (they read as lettuce at this zoom); the game's have smooth broad leaves and curved trunks, and corals in the corner.</figcaption></figure>
-    <figure class="wide"><img src="ref/audit4/03_cannon.jpg" alt="" loading="lazy" decoding="async"><figcaption><b>Cannon (gap 3/5, kept by choice).</b> Voodoo's kit model with its bell muzzle (Ugo's pick) where the game has a straight pill; ours more saturated (#3673fc vs #375ec4). Gold state close; the game adds a yellow glow disc and streaks under it.</figcaption></figure>
-    <figure class="wide"><img src="ref/audit4/02_champion.jpg" alt="" loading="lazy" decoding="async"><figcaption><b>Champion (gap 2/5).</b> The boxy brute with blue cuffs matches; yellow #fdff43 game, #fdf643 ours. Ours a bit smaller (0.22 vs 0.26 sw), pink spots on its back where the game has blue-purple helmets, and our HP pill covers it at the tower.</figcaption></figure>
-    <figure class="wide"><img src="ref/audit4/04_tower_fall.jpg" alt="" loading="lazy" decoding="async"><figcaption><b>Tower fall (gap 2/5).</b> Fireball, black and red debris, smoke and gold coins are all there. Missing: the "+300" pill, the blue-white clouds after, the coins flying to a counter.</figcaption></figure>
-    <figure class="wide"><img src="ref/audit4/09_fights.jpg" alt="" loading="lazy" decoding="async"><figcaption><b>Fights (gap 2/5).</b> White star and droplets in both; the game's stars are bigger (~0.08 sw) with red and pink ones beside, and the front units flash pink-white.</figcaption></figure>
-    <figure class="wide"><img src="ref/audit4/05_gates.jpg" alt="" loading="lazy" decoding="async"><figcaption><b>Gates and numbers (gap 2/5).</b> Numbers printed in 3D like the game. x2/x3 0.25 sw vs 0.29 (Ugo's size), x10 0.24 vs 0.22. The game adds white electric crackles when units pass.</figcaption></figure>
-    <figure class="wide"><img src="ref/audit4/06_walls_pipe.jpg" alt="" loading="lazy" decoding="async"><figcaption><b>Walls and pipe (gap 2/5).</b> Our top-left beam is a short detached piece, the game's joins the upright in an L; our edges are sharper. Pipe a less bright lime (#5fdb2d vs #6aff32), mouth pure black where the game's is dark brown with a lit lip.</figcaption></figure>
-    <figure class="wide"><img src="ref/audit4/07_shore.jpg" alt="" loading="lazy" decoding="async"><figcaption><b>Shore and pipe close-up (gap 2/5).</b> Left: the game's bank is softer, ours a stronger orange band. Right: the pipe and its beams.</figcaption></figure>
-    <figure class="wide"><img src="ref/audit4/07_ground.jpg" alt="" loading="lazy" decoding="async"><figcaption><b>Ground (gap 2/5).</b> Sand #f7e184 game, #ffeb8c ours (a touch paler); water #d3f3eb game, #bde6db ours. Palm shadows match.</figcaption></figure>
-    <figure class="wide"><img src="ref/audit4/10_hand.jpg" alt="" loading="lazy" decoding="async"><figcaption><b>Hand tutorial (gap 2/5).</b> The game's frames come from Ugo's first clip (scale matched by eye). Same band and font; ours is ~1.3x bigger and lower, over the text, where the game's presses on the rail with a lime ring.</figcaption></figure>
-    <figure class="wide"><img src="ref/audit4/10_release.jpg" alt="" loading="lazy" decoding="async"><figcaption><b>RELEASE! (gap 2/5).</b> The game uses Dr. Normie's bubble (removed at Ugo's request); ours a baked gold word over the gold cannon.</figcaption></figure>
-    <figure class="wide"><img src="ref/audit4/10_victory.jpg" alt="" loading="lazy" decoding="async"><figcaption><b>Victory and end (gap 2/5, end screen 3/5 by choice).</b> The game shows a thin "BATTLE SUCCESSFUL" ribbon at the end, then a purple loot screen with a lime NEXT. Ours: a big VICTORY! ribbon at once, then the logo and the hand over level 2 (the store CTA, right for an ad).</figcaption></figure>
-  </section>
-
-  <section id="audit3">
-    <span class="tag">Audit 3</span>
-    <h2>Graphics audit from Ugo's full 107 s recording, and what changed (2026-12-10)</h2>
-    <p>An audit agent split the look into elements (game on the left, ours before on the right), then one agent per element changed it, keeping a change only when a before/after next to the game showed it closer. Pictures marked "game | before | after" are theirs; the others show today's later changes. Camera and sizes already matched within 5%: the gaps were colours, models and effects.</p>
-    <figure class="wide"><img src="ref/audit3/n_beforeafter.jpg" alt="" loading="lazy" decoding="async"><figcaption><b>The whole lane, before and after</b>, at 8 s, 22 s and 34 s of the same bot round.</figcaption></figure>
-    <figure class="wide"><img src="ref/audit3/a04.jpg" alt="" loading="lazy" decoding="async"><figcaption><b>Tower (gap 5/5), the audit.</b> Ours rendered dusty mauve (#945061) where the game is red (#e13245). Cause: Luna ships a texture without alpha as a JPEG, and the 8x1 colour palette blended its cells.</figcaption></figure>
-    <figure class="wide"><img src="ref/audit3/f_tower.jpg" alt="" loading="lazy" decoding="async"><figcaption><b>Tower: game | before | after.</b> Palette kept lossless; rebuilt to the game's layout: glowing door, emblem plate, black HP sign, binocular eyes, drum, dome. Its top is now a turret that turns and fires at blue soldiers near the door (below).</figcaption></figure>
-    <figure class="wide"><img src="ref/audit3/a04f.jpg" alt="" loading="lazy" decoding="async"><figcaption><b>Tower fall, the audit.</b> The game: a flash, an explosion with debris and smoke, a burst of gold coins. Ours: pastel rings and confetti.</figcaption></figure>
-    <figure class="wide"><img src="ref/audit3/f_explode.jpg" alt="" loading="lazy" decoding="async"><figcaption><b>Tower fall: game | before | after.</b> A white to orange fireball, black and red debris, dark smoke, a second blast, then 21 spinning gold coins flying up.</figcaption></figure>
-    <figure class="wide"><img src="ref/audit3/a02.jpg" alt="" loading="lazy" decoding="async"><figcaption><b>Champion (gap 4/5), the audit.</b> The game's is a boxy brute with big fists, blue cuffs and belt, lemon #fffb3a.</figcaption></figure>
-    <figure class="wide"><img src="ref/audit3/f_champion.jpg" alt="" loading="lazy" decoding="async"><figcaption><b>Champion: game | before | after.</b> Rebuilt from rounded boxes: torso, thick legs, blue cuffs and belt, forearms forward with cube fists. Later today: 5x damage on the tower and an anime strobe hit (white on, off, on, a hard squash, a shake).</figcaption></figure>
-    <figure class="wide"><img src="ref/audit3/a01.jpg" alt="" loading="lazy" decoding="async"><figcaption><b>Soldiers (gap 3/5), the audit.</b> Ours too dark and grey (#0d8bc9 vs #07a3fe), no white on the head.</figcaption></figure>
-    <figure class="wide"><img src="ref/audit3/f_soldiers.jpg" alt="" loading="lazy" decoding="async"><figcaption><b>Soldiers: game | before | after.</b> A shader bug treated every surface as outline and dulled it 60%: fixed. Wider head, short ears, arms out with a bigger swing.</figcaption></figure>
-    <figure class="wide"><img src="ref/audit3/a09.jpg" alt="" loading="lazy" decoding="async"><figcaption><b>Effects (gap 4/5), the audit.</b> The game's fight stars are big and white with coloured ones, its dust is a slate grey line.</figcaption></figure>
-    <figure class="wide"><img src="ref/audit3/f_fight.jpg" alt="" loading="lazy" decoding="async"><figcaption><b>Fights: game | before | after.</b> A big jagged white star, a red or cyan one beside it, droplets of both colours.</figcaption></figure>
-    <figure class="wide"><img src="ref/audit3/f_dust.jpg" alt="" loading="lazy" decoding="async"><figcaption><b>Drive dust: game | before | after.</b> Two lines of slate-grey balls behind the wheels instead of pale clouds.</figcaption></figure>
-    <figure class="wide"><img src="ref/audit3/a03.jpg" alt="" loading="lazy" decoding="async"><figcaption><b>Cannon (gap 3/5), the audit.</b> A fix agent straightened the barrel and fattened the wheels; Ugo preferred Voodoo's own model, so it is back. Kept: the gold state's white band and the effects. The hull (chassis and wheels) now turns as one to drive.</figcaption></figure>
-    <figure class="wide"><img src="ref/audit3/a07.jpg" alt="" loading="lazy" decoding="async"><figcaption><b>Ground (gap 3/5), the audit.</b> Our shore wavered and the water was teal; the game has a straight raised edge and pale mint water.</figcaption></figure>
-    <figure class="wide"><img src="ref/audit3/f_scenery.jpg" alt="" loading="lazy" decoding="async"><figcaption><b>Ground and props: game | before | after.</b> A straight raised shore with foam and mint shallows, mint water, rounded two-green palms with curved trunks, purple rocks with moss, corals instead of clay pots, coloured petals instead of grey pebbles.</figcaption></figure>
-    <figure class="wide"><img src="ref/audit3/f_corners.jpg" alt="" loading="lazy" decoding="async"><figcaption><b>Corners: game | before | after.</b></figcaption></figure>
-    <figure class="wide"><img src="ref/audit3/a10.jpg" alt="" loading="lazy" decoding="async"><figcaption><b>UI (gap 4/5), the audit.</b> "VICTORY!" had no outline in Luna (it drops UGUI outlines) and could not be read on the sand.</figcaption></figure>
-    <figure class="wide"><img src="ref/audit3/f_victory.jpg" alt="" loading="lazy" decoding="async"><figcaption><b>Victory: after.</b> The game's cyan ribbon (red for a loss) with a baked title and a thick navy outline; the end button like the game's lime NEXT; "RELEASE!" baked gold over the cannon (the Dr. Normie bubble was tried, then removed at Ugo's request).</figcaption></figure>
-    <figure class="wide"><img src="ref/audit3/a05.jpg" alt="" loading="lazy" decoding="async"><figcaption><b>Gates (gap 2/5), the audit.</b> The game's x2/x3 measure about 13% wider than ours; we kept Ugo's smaller size, the x10 was made bigger.</figcaption></figure>
-    <figure class="wide"><img src="ref/audit3/n_gatecmp.jpg" alt="" loading="lazy" decoding="async"><figcaption><b>Numbers: the game.</b> The crowd passes in front of the "x2" (right two frames): the number is printed on the gate.</figcaption></figure>
-    <figure class="wide"><img src="ref/audit3/n_numbers.jpg" alt="" loading="lazy" decoding="async"><figcaption><b>Numbers: ours now.</b> Printed on the gate in 3D: soldiers walking past cover it, as in the game (it was a HUD label drawn over them).</figcaption></figure>
-    <figure class="wide"><img src="ref/audit3/n_turret.jpg" alt="" loading="lazy" decoding="async"><figcaption><b>Tower turret and the drive.</b> Left three: the tower blinks under fire and its turret fires an orange bolt at the blues near its door. Right three: the drive to level 2.</figcaption></figure>
-    <figure class="wide"><img src="ref/audit3/a11.jpg" alt="" loading="lazy" decoding="async"><figcaption><b>Level transition, the audit.</b> Close already: the cannon drives ahead of the camera with dust and settles on its rail.</figcaption></figure>
-    <figure class="wide"><img src="ref/audit3/n_round.jpg" alt="" loading="lazy" decoding="async"><figcaption><b>A full bot round now</b> (1 frame every 2.5 s): intro drive, hand, play, champion hits, victory ribbon, the level pops away, drive, level 2 with the logo and the hand. FPS in Chrome: a steady 60 with the CPU slowed 6x (the phone test is still to do).</figcaption></figure>
-  </section>
+  <p>The original game on the left of each pair (Ugo's 107 s recording, its level 2), our Luna build of today on the right, same crop and scale. Ours is a 390 px capture upscaled 2.9x (soft: compare shapes, colours, timing); pairs marked "sharp" use a full-size editor frame of the same build instead. Top gaps: muzzle, tower turret and hits, gate numbers, crowd packing and fights, dust.</p>
 
   <section id="audit">
-    <span class="tag">Audit</span>
-    <h2>Animation audit, from Ugo's two phone recordings (2026-12-06)</h2>
-    <p>Ours on the left (our playable on the iPhone), the game on the right, the same area of the lane. Ordered by how much it shows.</p>
-    <figure class="wide"><img src="ref/audit/30_champion.gif" alt="Champion: ours left, the game right" loading="lazy" decoding="async"><figcaption><b>1. Champion (was the biggest gap).</b> The game's is another character: a lemon-yellow brute with blue wristbands and a blue tuft, big fists swinging wide, popping out white. Ours was a big soldier, pale beige (a permanent glow mixed white into it). <b>Done today:</b> our own brute (below).</figcaption></figure>
-    <figure class="wide"><img src="ref/audit/36_champion_now.gif" alt="Champion now: ours left, the game right" loading="lazy" decoding="async"><figcaption><b>1b. Champion now.</b> A brute of our own (450 vertices, its own crowd batch): round body, small cat head with a blue tuft, thick arms held out, big fists with blue bands, a wide arm swing; it pops white, then lemon. Still different: the game's is bigger on screen and its arms move in a punching arc.</figcaption></figure>
-    <figure class="wide"><img src="ref/audit/31_tower_hit.gif" alt="Tower hit: ours left, the game right" loading="lazy" decoding="async"><figcaption><b>2. Tower hit.</b> The game: each soldier reaching it bursts into blue cubes that fly off, a white ring flashes on the tower, a red burst marks the hit, the tower shakes. Ours: the number drops, a small spark. Biggest animation gap left.</figcaption></figure>
-    <figure class="wide"><img src="ref/audit/32_fight.gif" alt="Blue meets red: ours left, the game right" loading="lazy" decoding="async"><figcaption><b>3. Blue meets red.</b> The game: white star bursts and round droplets in both colours fly out of the front, the reds flash white before popping. Ours: smaller splashes, no white stars.</figcaption></figure>
-    <figure class="wide"><img src="ref/audit/33_shot.gif" alt="Shot: ours left, the game right" loading="lazy" decoding="async"><figcaption><b>4. Shot.</b> Close. The game's soldier is thrown out of the mouth in a little arc and lands, with a larger soft halo on the star.</figcaption></figure>
-    <figure class="wide"><img src="ref/audit/34_run.gif" alt="Soldiers running: ours left, the game right" loading="lazy" decoding="async"><figcaption><b>5. Soldiers running.</b> Close. The game's bob a little more and hold their arms further out.</figcaption></figure>
-    <figure class="wide"><img src="ref/audit/35_cannon_move.gif" alt="Cannon moving: ours left, the game right" loading="lazy" decoding="async"><figcaption><b>6. Cannon moving.</b> The game leaves grey dust puffs in a line behind its wheels; ours, white clouds beside it.</figcaption></figure>
-    <p><b>Also seen in the recording:</b> the frame rate drops to 18 FPS (worst frame 100 ms) when the red wall and the champions are on screen together: to measure and fix before shipping.</p>
-    <h2 style="margin-top:18px">Ours vs the game, feature by feature (2026-12-04)</h2>
-    <p>Each clip plays ours on the left and the game on the right, at the same framing and length.</p>
-    <figure class="wide"><img src="ref/audit/01_tutorial_hand.gif" alt="Tutorial hand: ours left, the game right" loading="lazy" decoding="async"><figcaption><b>Tutorial hand.</b> Now: a big hand sweeping the whole rail on a green band, as in the game. Still different: the game's finger leaves a green swish trail, and its first level opens with Dr. Normie's line before the hand.</figcaption></figure>
-    <figure class="wide"><img src="ref/audit/02_cannon_move.gif" alt="Cannon moving: ours left, the game right" loading="lazy" decoding="async"><figcaption><b>Cannon moving.</b> Now: wheels roll, it leans into the drag and puffs clouds (Tankistador's smoke sheet). Still different: the game's cannon is another skin (short round barrel); its wheels face forward, ours are turned a quarter as asked.</figcaption></figure>
-    <figure class="wide"><img src="ref/audit/03_cannon_shoot.gif" alt="Cannon shooting: ours left, the game right" loading="lazy" decoding="async"><figcaption><b>Cannon shooting.</b> Now: 2.5 shots a second as in the game, a white glow then a yellow star at the mouth, each soldier pops gold then white then blue. Still different: the game's star is bigger with a soft halo.</figcaption></figure>
-    <figure class="wide"><img src="ref/audit/04_champion.gif" alt="Champion: ours left, the game right" loading="lazy" decoding="async"><figcaption><b>Champion.</b> Now: a gold cannon, one big glowing champion ploughing up its stream. Missing: Dr. Normie's bubble “Release to shoot a Champion!” and the white flash at the release.</figcaption></figure>
-    <figure class="wide"><img src="ref/audit/05_tower_hit.gif" alt="Enemy tower under fire: ours left, the game right" loading="lazy" decoding="async"><figcaption><b>Enemy tower under fire.</b> Now: the game's pale pink-grey with red trims, a plate on its front. Still different: the kit's tower is another model (a block); the game's is a round turret with a red dome and two barrels, and its number shows as K.</figcaption></figure>
-    <figure class="wide"><img src="ref/audit/06_tower_fall.gif" alt="Tower falling and win: ours left, the game right" loading="lazy" decoding="async"><figcaption><b>Tower falling and win.</b> Ours: squash, white, spin, pop, confetti, VICTORY. The game: the tower bursts into a white smoke cloud with coins (+300), then a full-screen win.</figcaption></figure>
-    <figure class="wide"><img src="ref/audit/07_pipe.gif" alt="Pipe in and out: ours left, the game right" loading="lazy" decoding="async"><figcaption><b>Pipe in and out.</b> Now: our soldiers run in at the bottom and out at the top into the x10; reds never enter, nobody is stuck beside it. Still different: the game's pipe is a lighter green with a thicker lip.</figcaption></figure>
-    <figure class="wide"><img src="ref/audit/08_soldiers_path.gif" alt="Soldiers' path: ours left, the game right" loading="lazy" decoding="async"><figcaption><b>Soldiers' path.</b> Now: attraction zones (gizmo spheres, editable) pull them to the pipe, the x10 and the tower. Close to the game: a stream up the left corridor, a blob at the tower.</figcaption></figure>
-    <figure class="wide"><img src="ref/audit/09_pads.gif" alt="x2, x3 pads: ours left, the game right" loading="lazy" decoding="async"><figcaption><b>x2, x3 pads.</b> Close. Still different: the game's soldiers are a little bigger against the pad, and its panel is more glassy.</figcaption></figure>
-    <figure class="wide"><img src="ref/audit/10_fight.gif" alt="Blue meets red: ours left, the game right" loading="lazy" decoding="async"><figcaption><b>Blue meets red.</b> Close: small splashes in the colour of who pops. The game mixes in white star bursts.</figcaption></figure>
-    <figure class="wide"><img src="ref/audit/11_end.gif" alt="End: ours left, the game right" loading="lazy" decoding="async"><figcaption><b>End.</b> Ours: an ad end card (logo, VICTORY, PLAY NOW). The game: a full-screen “Battle successful”.</figcaption></figure>
-    <figure class="wide"><img src="ref/audit/20_soldiers_blue.gif" alt="Blue soldiers close: ours left, the game right" loading="lazy" decoding="async"><figcaption><b>Blue soldiers, close.</b> Colours now measured to the game's: a deep navy shade, a saturated cyan top, a small white spot and rim. Still different: the game's figures are rounder, with arms and legs that read.</figcaption></figure>
-    <figure class="wide"><img src="ref/audit/21_soldiers_red.gif" alt="Red soldiers close: ours left, the game right" loading="lazy" decoding="async"><figcaption><b>Red soldiers, close.</b> Dark and middle reds now match the game's; its brightest tops are a little lighter pink. Its column is looser and bobs more.</figcaption></figure>
-    <h2 style="margin-top:18px">Stills</h2>
-    <div class="grid">
-      <figure><img src="ref/audit/12_beach_full.png" alt="Whole frame: ours left, the game right" loading="lazy" decoding="async"><figcaption><b>Whole frame.</b> Road now narrowed to the game's measured widths, water on both sides, grassy banks at the top.</figcaption></figure>
-      <figure><img src="ref/audit/13_plants.png" alt="Plants, top left: ours left, the game right" loading="lazy" decoding="async"><figcaption><b>Plants, top left.</b> The game: coral and orange tube plants on a green bank. Ours: boulders and pots on the bank.</figcaption></figure>
-      <figure><img src="ref/audit/14_plants_bottom.png" alt="Plants, bottom: ours left, the game right" loading="lazy" decoding="async"><figcaption><b>Plants, bottom.</b> The game's palms are partly off-screen and smaller; ours are big and in full view.</figcaption></figure>
-      <figure><img src="ref/audit/15_rocks.png" alt="Rocks: ours left, the game right" loading="lazy" decoding="async"><figcaption><b>Rocks.</b> </figcaption></figure>
-      <figure><img src="ref/audit/16_walls.png" alt="Walls: ours left, the game right" loading="lazy" decoding="async"><figcaption><b>Walls.</b> Close. The game's beams have rounded ends and sit a little lower.</figcaption></figure>
-      <figure><img src="ref/audit/17_cannon_still.png" alt="Cannon: ours left, the game right" loading="lazy" decoding="async"><figcaption><b>Cannon.</b> Another skin in the game: short round barrel, chunkier wheels.</figcaption></figure>
-      <figure><img src="ref/audit/18_tower_still.png" alt="Tower: ours left, the game right" loading="lazy" decoding="async"><figcaption><b>Tower.</b> Another model in the game (round turret, red dome).</figcaption></figure>
-      <figure><img src="ref/audit/19_soldiers_close.png" alt="Soldiers: ours left, the game right" loading="lazy" decoding="async"><figcaption><b>Soldiers.</b> Close in colour now. The game's are a little bigger with arms held out.</figcaption></figure>
-    </div>
-  </section>
-
-
-  <section id="tests">
-    <span class="tag">Phone tests</span>
-    <h2>Frame-rate tests</h2>
-    <p>Each opens the game with one switch; read FPS and worst frame on the plate top right. They need a Build Develop made after 2026-12-04 19:00 (the switches are in it).</p>
-    <ul class="tests">
-      <li><a target="_top" href="play/iframe.html">As built</a></li>
-      <li><a target="_top" href="play/iframe.html?shadows=0">No sun shadows</a></li>
-      <li><a target="_top" href="play/iframe.html?pr=1">One pixel per point</a></li>
-      <li><a target="_top" href="play/iframe.html?crowd=0&amp;puffs=0">No crowd, no bursts</a></li>
-      <li><a target="_top" href="play/iframe.html?soft=0">Hard shadows</a></li>
-    </ul>
-  </section>
-
-  <section id="compare">
-    <span class="tag">Where we are</span>
-    <h2>Ours vs the game</h2>
-    <p>Left: our latest editor dry run at iPhone size, eight moments of the 30 s loop. Right: the real game at the same layout.</p>
-    <div class="grid">
-      <figure><img src="ref/ours_v6.png" alt="Our playable, eight frames" loading="lazy" decoding="async"><figcaption>Ours, latest pass</figcaption></figure>
-      <figure><img src="ref/game_frame.png" alt="The game" loading="lazy" decoding="async"><figcaption>The game</figcaption></figure>
-    </div>
-  </section>
-
-  <section id="turret">
-    <span class="tag">1-2</span>
-    <h2>Turret: move, shoot, champion</h2>
-    <p>Rolls on a grey rail and tilts toward the drag. A yellow muzzle flash and a recoil on each burst. Charged: gold, white speed streaks on the sand when the champion leaves. Meter: glossy white capsule with a bolt.</p>
-    <div class="grid">
-      <figure><img src="ref/turret_move.gif" alt="Turret moving" loading="lazy" decoding="async"><figcaption>Moving</figcaption></figure>
-      <figure><img src="ref/turret_shoot.gif" alt="Turret shooting" loading="lazy" decoding="async"><figcaption>Shooting</figcaption></figure>
-      <figure><img src="ref/turret_champion.gif" alt="Champion shot" loading="lazy" decoding="async"><figcaption>Champion</figcaption></figure>
-      <figure><img src="ref/turret_still.png" alt="Turret close-up" loading="lazy" decoding="async"><figcaption>Close-up</figcaption></figure>
-    </div>
-  </section>
-
-  <section id="tower">
-    <span class="tag">3</span>
-    <h2>Enemy tower</h2>
-    <p>Red cap, grey body, the hit points on a black plate on the tower itself; cracks and smoke when hit, the number counts down.</p>
-    <div class="grid">
-      <figure><img src="ref/tower_still.png" alt="Tower" loading="lazy" decoding="async"><figcaption>Still</figcaption></figure>
-      <figure><img src="ref/tower_hit.gif" alt="Tower hit" loading="lazy" decoding="async"><figcaption>Taking the stream</figcaption></figure>
-    </div>
-  </section>
-
-  <section id="pipe">
-    <span class="tag">4</span>
-    <h2>Pipe: enter and leave</h2>
-    <p>Dark open mouths with a lighter ring; soldiers vanish in and burst out the far end.</p>
-    <div class="grid">
-      <figure><img src="ref/pipe_enter_leave.gif" alt="Soldiers through the pipe" loading="lazy" decoding="async"><figcaption>Through the pipe</figcaption></figure>
-      <figure><img src="ref/pipe_still.png" alt="Pipe" loading="lazy" decoding="async"><figcaption>Still</figcaption></figure>
-    </div>
-  </section>
-
-  <section id="soldiers">
-    <span class="tag">5</span>
-    <h2>Soldiers and their path</h2>
-    <p>Straight up, slide along a wall, then drift back toward the centre or the next gate: very simple pathing. The blob stays tight. Round head, round body, stubby arms, strong outline. Blue meets red: a white star burst.</p>
-    <div class="grid">
-      <figure><img src="ref/soldiers_path.gif" alt="Soldiers on the lane" loading="lazy" decoding="async"><figcaption>Whole lane</figcaption></figure>
-      <figure><img src="ref/soldiers_curved_pipe.gif" alt="Curved pipe level" loading="lazy" decoding="async"><figcaption>Curved-pipe level</figcaption></figure>
-      <figure><img src="ref/soldiers_closeup.png" alt="Soldier close-up" loading="lazy" decoding="async"><figcaption>Close-up</figcaption></figure>
-      <figure><img src="ref/fight_cancel.gif" alt="Blue meets red" loading="lazy" decoding="async"><figcaption>Fight and cancel</figcaption></figure>
-    </div>
-  </section>
-
-  <section id="pads">
-    <span class="tag">6</span>
-    <h2>x2, x3 pads</h2>
-    <p>Navy frame with raised corner posts, a glass-blue panel lit from inside, white number with a navy outline; sparkle and scale punch when crossed.</p>
-    <div class="grid">
-      <figure><img src="ref/pads_still.png" alt="Pads" loading="lazy" decoding="async"><figcaption>Still</figcaption></figure>
-      <figure><img src="ref/pads_pass.gif" alt="Soldiers crossing a pad" loading="lazy" decoding="async"><figcaption>Crossing</figcaption></figure>
-    </div>
-  </section>
-
-  <section id="beach">
-    <span class="tag">7</span>
-    <h2>Beach and water</h2>
-    <p>Sand with soft wave ridges, long blurred palm shadows, a warm dark band near the shore, white foam, light turquoise water.</p>
-    <div class="grid">
-      <figure><img src="ref/beach_full.png" alt="Full frame" loading="lazy" decoding="async"><figcaption>Full frame</figcaption></figure>
-      <figure><img src="ref/beach_top.png" alt="Top" loading="lazy" decoding="async"><figcaption>Top of the lane</figcaption></figure>
-      <figure><img src="ref/beach_bottom.png" alt="Bottom" loading="lazy" decoding="async"><figcaption>Bottom of the lane</figcaption></figure>
-    </div>
-  </section>
-
-  <section id="plants">
-    <span class="tag">8</span>
-    <h2>Plants</h2>
-    <p>Ringed curved trunks, fronds in two greens with a rib, small orange and green ground plants.</p>
-    <div class="grid">
-      <figure><img src="ref/plants_top_left.png" alt="Palms top left" loading="lazy" decoding="async"><figcaption>Top left</figcaption></figure>
-      <figure><img src="ref/plants_bottom.png" alt="Palms bottom" loading="lazy" decoding="async"><figcaption>Bottom</figcaption></figure>
-    </div>
-  </section>
-
-  <section id="rocks">
-    <span class="tag">9</span>
-    <h2>Rocks</h2>
-    <p>Sand-coloured boulders with a flat top and a lighter edge, blue-grey coral, orange pots, pebbles in five colours.</p>
-    <div class="grid">
-      <figure><img src="ref/rocks_left.png" alt="Rocks left" loading="lazy" decoding="async"><figcaption>Left</figcaption></figure>
-      <figure><img src="ref/rocks_right.png" alt="Rocks right" loading="lazy" decoding="async"><figcaption>Right</figcaption></figure>
-    </div>
-  </section>
-
-  <section id="walls">
-    <span class="tag">10</span>
-    <h2>Walls</h2>
-    <p>Tan beams with a lighter top face, rounded ends, a hard shadow on the sand along one side.</p>
-    <div class="grid">
-      <figure><img src="ref/walls.png" alt="Walls" loading="lazy" decoding="async"><figcaption>Beams and pipe</figcaption></figure>
-    </div>
+    <h2>The original game and ours today (2026-12-10)</h2>
+    <figure class="wide"><img src="ref/audit/00_overview.jpg" loading="lazy" decoding="async" alt=""><figcaption><b>The whole lane.</b> Layout, camera, lane width and colours match; the crowd walks in clumps where the game packs one column. Gap 3/5. Ours upscaled 2.9x.</figcaption></figure>
+    <figure class="wide"><img src="ref/audit/10_muzzle.jpg" loading="lazy" decoding="async" alt=""><figcaption><b>Muzzle (gap 4/5).</b> Matches: a star at the muzzle, the soldier rises off the barrel. Differs: the game's soldier leaves glowing orange-gold under a yellow flame star (~0.06 of the screen width); ours a white-cyan star after the soldier left, the soldier a pale ghost. The shot still reads weak. Ours upscaled 2.9x.</figcaption></figure>
+    <figure class="wide"><img src="ref/audit/05_tower.jpg" loading="lazy" decoding="async" alt=""><figcaption><b>Tower and turret (gap 3/5).</b> Matches: body, red dome, eyes, door, width ~0.135 of the screen. Differs: the game's head is a grey gun pod that turns and fires red fireballs (~0.06 sw); ours has no visible pod. The game's HP is a flat black sign on the chest, ours a floating pill over the eyes. Ours upscaled 2.9x.</figcaption></figure>
+    <figure class="wide"><img src="ref/audit/05_tower_hit.jpg" loading="lazy" decoding="async" alt=""><figcaption><b>Tower hits (gap 3/5).</b> Differs: ours turns the whole tower (and the champion) white for several frames; the game keeps its colours and flashes small white bursts, blue cubes and the eyes' outline. Ours upscaled 2.9x.</figcaption></figure>
+    <figure class="wide"><img src="ref/audit/06_gates.jpg" loading="lazy" decoding="async" alt=""><figcaption><b>Gates and numbers (gap 3/5).</b> Matches: panel, navy frame, cyan hooks, glow, positions. Differs: the numbers: the game's bold white "x2" with a thick navy outline spans ~0.49 of the panel, ours ~0.30 and thinner; the x10 sits centred over the pipe in the game, a bit right in ours. Ours upscaled 2.9x.</figcaption></figure>
+    <figure class="wide"><img src="ref/audit/06_gates_sharp.jpg" loading="lazy" decoding="async" alt=""><figcaption><b>Gates, sharp.</b> Ours as an editor frame of the same build at the game's scale (no upscale).</figcaption></figure>
+    <figure class="wide"><img src="ref/audit/01_soldiers.jpg" loading="lazy" decoding="async" alt=""><figcaption><b>Soldiers (gap 3/5).</b> Matches: size (~0.045 sw), cat ears, blue (median #13bdfb game, #209cfe ours) and red (#df2e5a game, #e93a4b ours). Differs: the game's stream is one packed column, ours clumps of 8 to 15 with sand between. Ours upscaled 2.9x.</figcaption></figure>
+    <figure class="wide"><img src="ref/audit/01_soldiers_sharp.jpg" loading="lazy" decoding="async" alt=""><figcaption><b>Soldiers, sharp.</b> Editor frame of the same build, no upscale: the shape and ears read; the gaps between clumps too.</figcaption></figure>
+    <figure class="wide"><img src="ref/audit/10_fights.jpg" loading="lazy" decoding="async" alt=""><figcaption><b>Fights (gap 3/5).</b> Matches: white star and droplets exist. Differs: at these moments ours shows almost none; the game's front is covered in big white and pink stars (~0.08 sw) and the front units flash pink-white. Ours upscaled 2.9x.</figcaption></figure>
+    <figure class="wide"><img src="ref/audit/10_dust_tracks.jpg" loading="lazy" decoding="async" alt=""><figcaption><b>Dust and tyre tracks (gap 3/5).</b> Matches: slate-grey dust and, new, the pale chevron tread strips behind the wheels. Differs: the game's dust is two dense continuous lines, ours pairs of puffs with gaps; on the rail the game puffs grey clouds on both sides, ours little. Ours upscaled 2.9x.</figcaption></figure>
+    <figure class="wide"><img src="ref/audit/04_cannon.jpg" loading="lazy" decoding="async" alt=""><figcaption><b>Cannon and gold charge (gap 3/5, kept by choice).</b> Ours is Voodoo's kit model (Ugo's pick): bell muzzle, wheels turned; the game's a straight pill with a light band and navy hull. Gold state close with its white band; the game adds a yellow glow disc and streaks. Ours upscaled 2.9x.</figcaption></figure>
+    <figure class="wide"><img src="ref/audit/04_cannon_sharp.jpg" loading="lazy" decoding="async" alt=""><figcaption><b>Cannon, sharp.</b> Editor frame of the same build, no upscale.</figcaption></figure>
+    <figure class="wide"><img src="ref/audit/02_champion.jpg" loading="lazy" decoding="async" alt=""><figcaption><b>Champion (gap 2/5).</b> Matches: boxy brute, blue cuffs and belt, lemon yellow, fists forward. Differs: a pink dot on top where the game has blue-purple helmets; ours whitens a lot on hits; a bit smaller (~0.22 vs 0.26 sw). Ours upscaled 2.9x.</figcaption></figure>
+    <figure class="wide"><img src="ref/audit/02_champion_sharp.jpg" loading="lazy" decoding="async" alt=""><figcaption><b>Champion, sharp.</b> Editor frame of the same build, no upscale.</figcaption></figure>
+    <figure class="wide"><img src="ref/audit/03_red_giant.jpg" loading="lazy" decoding="async" alt=""><figcaption><b>Red giant (gap 2/5, no reference).</b> The recording has no red brute (its red waves are soldiers, a few orange). Ours is the brute body in red at the champion's scale: readable, nothing to match. Ours upscaled 2.9x.</figcaption></figure>
+    <figure class="wide"><img src="ref/audit/03_red_giant_sharp.jpg" loading="lazy" decoding="async" alt=""><figcaption><b>Red giant, sharp.</b> Editor frame of the same build, no upscale.</figcaption></figure>
+    <figure class="wide"><img src="ref/audit/05_tower_fall.jpg" loading="lazy" decoding="async" alt=""><figcaption><b>Tower fall (gap 2/5).</b> Matches: fireball, black and red debris, gold coins. Differs: no "+300" pill, no blue-white clouds after, coins do not fly to a counter; ours goes white first. Ours upscaled 2.9x.</figcaption></figure>
+    <figure class="wide"><img src="ref/audit/07_walls_pipe.jpg" loading="lazy" decoding="async" alt=""><figcaption><b>Walls and pipe (gap 2/5).</b> Matches: beam colour and texture, pipe lime (#75ff39 game, #6ffa3b ours). Differs: our top-left beam is short and detached, the game's joins the upright in an L. Ours upscaled 2.9x.</figcaption></figure>
+    <figure class="wide"><img src="ref/audit/07_pipe_mouth.jpg" loading="lazy" decoding="async" alt=""><figcaption><b>Pipe opening (gap 2/5).</b> Differs: the game has a thick lit lip ring and a brown inner wall seen in perspective; ours a thinner lip and a near-black ellipse. Ours upscaled 2.9x.</figcaption></figure>
+    <figure class="wide"><img src="ref/audit/08_ground.jpg" loading="lazy" decoding="async" alt=""><figcaption><b>Ground (gap 2/5).</b> Sand median #fadf84 game, #fee588 ours (a touch paler); palm shadows match. Ours upscaled 2.9x.</figcaption></figure>
+    <figure class="wide"><img src="ref/audit/08_shore.jpg" loading="lazy" decoding="async" alt=""><figcaption><b>Shore (gap 2/5).</b> Left: our bank is a stronger orange band, the game's a soft raised edge. Right: the pipe side. Ours upscaled 2.9x.</figcaption></figure>
+    <figure class="wide"><img src="ref/audit/09_props.jpg" loading="lazy" decoding="async" alt=""><figcaption><b>Props and palms (gap 4/5 in this build).</b> The build served (18:05) predates the palm commit (18:06): these are the old faceted, striped leaves. Purple rocks with green tops match; the game has corals top-left. Ours upscaled 2.9x.</figcaption></figure>
+    <figure class="wide"><img src="ref/audit/09_palms_sharp.jpg" loading="lazy" decoding="async" alt=""><figcaption><b>Palms, new (gap 2/5).</b> Editor frame of the same project with the new palms: broad smooth fronds in two greens, close to the game; its trunks curve more and its leaves are a brighter lime. The next build carries them.</figcaption></figure>
+    <figure class="wide"><img src="ref/audit/11_hand.jpg" loading="lazy" decoding="async" alt=""><figcaption><b>Hand tutorial (gap 2/5).</b> The game's frames come from Ugo's first clip (scale matched by eye). Matches: glove, band, "Hold to Shoot" font. Differs: ours ~1.3x bigger and lower, over the text; the game's presses on the rail with a lime ring. Ours upscaled 2.9x.</figcaption></figure>
+    <figure class="wide"><img src="ref/audit/11_release.jpg" loading="lazy" decoding="async" alt=""><figcaption><b>RELEASE! (gap 2/5).</b> The game uses Dr. Normie's bubble (removed at Ugo's request); ours a gold word over the gold cannon. Ours upscaled 2.9x.</figcaption></figure>
+    <figure class="wide"><img src="ref/audit/11_victory.jpg" loading="lazy" decoding="async" alt=""><figcaption><b>Victory (gap 2/5).</b> The game shows a thin "BATTLE SUCCESSFUL" ribbon at the end; ours a big VICTORY! ribbon mid-level at once. Ours upscaled 2.9x.</figcaption></figure>
+    <figure class="wide"><img src="ref/audit/11_end_screen.jpg" loading="lazy" decoding="async" alt=""><figcaption><b>End screen (gap 3/5, ad choice).</b> The game's purple loot screen with NEXT; ours the logo and the hand over level 2, a tap goes to the store. Ours upscaled 2.9x.</figcaption></figure>
+    <figure class="wide"><img src="ref/audit/12_transition.jpg" loading="lazy" decoding="async" alt=""><figcaption><b>Level transition (gap 2/5).</b> Matches: the level clears, the cannon drives ahead of the camera with dust, the next level arrives. Differs: our dust is sparser. Ours upscaled 2.9x.</figcaption></figure>
   </section>
 </main>
 <dialog id="zoom"><img alt=""></dialog>
