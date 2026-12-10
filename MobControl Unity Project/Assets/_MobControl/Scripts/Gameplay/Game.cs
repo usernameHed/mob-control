@@ -1182,7 +1182,14 @@ namespace MobControl.Gameplay
             }
             _cannon.X = Mathf.Lerp(_driveStartX, 0f, Ease(t / 0.45f));
             float before = _cannon.DriveZ;
-            _cannon.DriveZ = Mathf.Lerp(_driveFrom, _driveTo, Ease((t - start) / 1.6f));
+            // the intro: same start and end, but quicker through the middle than the camera, so it runs ahead and the
+            // camera seems to follow it up (Ugo, 2026-12-10)
+            float drive = Ease((t - start) / 1.6f);
+            if (!leaving)
+            {
+                drive = Mathf.Lerp(drive, Ease(drive), 0.4f);
+            }
+            _cannon.DriveZ = Mathf.Lerp(_driveFrom, _driveTo, drive);
             _cameraZ = Mathf.Lerp(_driveFrom, _driveTo, Ease((t - start) / 2.15f));
             // there: the hull turns back across, onto its rail
             float arrive = start + 1.6f;
