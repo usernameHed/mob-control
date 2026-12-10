@@ -64,6 +64,14 @@ about 300 lines, move the oldest entries word for word to `SESSION_HISTORY.md` (
 
 ---
 
+## 2026-12-10 (evening 2): the gaps, prefabs, 3 more agents
+
+- Ugo: pipe, plants, cannon, dust, gates, walls, level 2 like the game's 2nd level, review page with only today vs the
+  original, prefabs + groups ("do everything"). Done (df7e8e9..e35ddd2): all of it; agents (.mcw-vfx2/tower2/heads):
+  muzzle glow + red fireball + drive dust, tower gun pod + HP on the sign, soldiers one cat-head mesh. Builder now
+  groups the scene (8 groups) and saves prefabs (Assets/_MobControl/Prefabs, rewritten each rebuild).
+- Size trap: the palm leaves at 24 segments made the Unity Ads file 4.5 MB: now 10 segments + half precision, 3.6 MB.
+
 ## 2026-12-10 (late): Ugo's list after the graphics pass
 
 - Done (05050a9): Voodoo cannon back (agent's barrel/wheels reverted) with a `Hull` pivot turning chassis + wheels;
