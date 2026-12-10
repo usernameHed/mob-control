@@ -64,6 +64,12 @@ about 300 lines, move the oldest entries word for word to `SESSION_HISTORY.md` (
 
 ---
 
+## 2026-12-10: Claude window, replies
+
+- Ugo: a click on a reply's quote should go to its message; no Reply on a video's right-click.
+- Done (UnityEssentials a95a163f, here 16c7253): quote click jumps to the nearest earlier message starting with those
+  words (or holding that file); pictures and videos get Reply (quoted as "Video: name"). Compiled in a clone, not clicked yet.
+
 ## 2026-12-10 (afternoon): Ugo's long list, then a close win
 
 - Ugo: sharper barrier and shadows, game-like palms, soldiers and champion, the game's hand, tower spits + winds up its
