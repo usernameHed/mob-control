@@ -26,6 +26,8 @@ cp "$GALLERY"/*.jpg "$GALLERY"/*.gif "$STAGE/ref/gallery/"
 cp "$BUILD/iframe.html" "$BUILD/luna.json" "$STAGE/play/"
 # iOS shows its text-selection loupe on a long press unless the page refuses selection and callouts (Luna's page does not)
 sed -i '' 's|</head>|<style>html,body,canvas{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none;-webkit-tap-highlight-color:transparent}</style></head>|' "$STAGE/play/iframe.html"
+# opened on its own, the end tap goes to the store (Luna's develop build only tells its Playground editor)
+python3 -c "import sys; p=sys.argv[1]; s=open(p).read(); open(p,'w').write(s.replace('</body>', '<script>' + open(sys.argv[2]).read() + '</script></body>', 1))" "$STAGE/play/iframe.html" "$ROOT/tools/review/store-cta.js"
 cp -R "$BUILD/engine" "$BUILD/js" "$BUILD/assets" "$STAGE/play/"
 du -sh "$STAGE"
 node /Users/hed/GIT/Unity/dashboard/tools/areas/upload.mjs mobcontrol "$STAGE" "$@"
