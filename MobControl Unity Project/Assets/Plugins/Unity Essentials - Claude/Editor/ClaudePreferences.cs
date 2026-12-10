@@ -66,6 +66,14 @@ namespace UnityEssentials.Claude
 #else
             EditorGUILayout.HelpBox("Claude Preferences\nClaude Code's chat inside Unity, with your own Claude account.", MessageType.None);
 #endif
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                EditorGUILayout.LabelField("Version", ClaudeAbout.VERSION);
+                if (GUILayout.Button("About", GUILayout.Width(80)))
+                {
+                    ClaudeAbout.Show();
+                }
+            }
             EditorGUILayout.LabelField("Right-click the main toolbar to show / hide or reposition the Claude button.", EditorStyles.miniLabel);
 
             Section("Connection");

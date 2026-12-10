@@ -150,7 +150,7 @@ namespace UnityEssentials.Claude
             }
         }
 
-        /// <summary>The window tab's menu (its "..."): Settings, as every Unity Essentials window</summary>
+        /// <summary>The window tab's menu (its "..."): Settings, as every Unity Essentials window, and About</summary>
         public void AddItemsToMenu(GenericMenu menu)
         {
             menu.AddItem(new GUIContent("Settings"), false, () => SettingsService.OpenProjectSettings(ClaudePreferences.PATH));
@@ -164,6 +164,7 @@ namespace UnityEssentials.Claude
             {
                 menu.AddItem(new GUIContent("Sign out"), false, SignOutHere);
             }
+            menu.AddItem(new GUIContent("About " + ClaudeAbout.PRODUCT + " " + ClaudeAbout.VERSION), false, ClaudeAbout.Show);
         }
         private void OnDisable()
         {
@@ -287,6 +288,8 @@ namespace UnityEssentials.Claude
             // only his own scrolling (wheel, trackpad, the scrollbar) decides where he reads: the scroll view also moves
             // its value itself while it lays out again, and taking that for him made a resize drift to another message
             _body.RegisterCallback<WheelEvent>(_ => OnUserScrolled(), TrickleDown.TrickleDown);
+            // a picture or video of the chat offers Reply beside its own Copy, Download, Show and Open
+            _body.RegisterCallback<ContextualMenuPopulateEvent>(MediaReplyItem);
             _body.verticalScroller.RegisterCallback<PointerUpEvent>(_ => OnUserScrolled(), TrickleDown.TrickleDown);
             _body.verticalScroller.RegisterCallback<PointerMoveEvent>(e => { if (e.pressedButtons != 0) OnUserScrolled(); }, TrickleDown.TrickleDown);
             // text wraps again when the window is resized: the bottom (or the place read) must not jump
@@ -425,6 +428,7 @@ namespace UnityEssentials.Claude
                 BusyCompanion.On = !BusyCompanion.On;
                 BusyCompanion.Start();
             });
+            menu.AddItem(new GUIContent("About " + ClaudeAbout.PRODUCT + " " + ClaudeAbout.VERSION), false, ClaudeAbout.Show);
             menu.AddSeparator("");
             menu.AddItem(new GUIContent("Sign out"), false, SignOutHere);
             menu.ShowAsContext();

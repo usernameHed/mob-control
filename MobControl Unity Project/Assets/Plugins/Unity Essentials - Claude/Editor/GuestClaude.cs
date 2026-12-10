@@ -67,6 +67,16 @@ namespace UnityEssentials.Claude
             }
         }
 
+        // Earlier messages and their files, findable when they are no longer in Claude's context (a video sent three
+        // questions ago, then "I sent you 2 videos": Claude had only the latest message's files)
+        private static string HistoryPrompt()
+        {
+            string sent = ClaudePaths.In("sent"); // DashboardClient's LocalFolder: where the local login keeps a sent file
+            return ($" Every earlier message of this project's chats is kept in {GuestChat.FilePath} (JSON: conversations, their asks, each with its prompt and images), "
+                + $"and the files sent with them in {sent}: a file address /api/upload/local/<name>?n=<its original name> or /api/files/local/<name> is the file {sent}/<name>. "
+                + "When the person refers to something sent before that you do not have (a video, a picture, a message), search there first (a few of its words, or the newest files) and open it.");
+        }
+
         private static string KnowledgePrompt()
         {
             string folder = KnowledgeFolder;
@@ -231,7 +241,7 @@ namespace UnityEssentials.Claude
                 args.AddRange(new[] { "--disallowedTools", "Bash", "Edit", "Write", "NotebookEdit", "WebFetch", "WebSearch", "mcp__" + ProjectTools.MCP_NAME });
             }
             args.Add("--append-system-prompt");
-            args.Add(EDITOR_PROMPT + KnowledgePrompt() + " " + (mode != Mode.QUESTIONS ? SETUP_PROMPT : readOnly ? READ_ONLY_PROMPT : ""));
+            args.Add(EDITOR_PROMPT + KnowledgePrompt() + HistoryPrompt() + " " + (mode != Mode.QUESTIONS ? SETUP_PROMPT : readOnly ? READ_ONLY_PROMPT : ""));
             // the model and the effort picked under the ring, as the dashboard sends them
             if (!string.IsNullOrEmpty(model))
             {

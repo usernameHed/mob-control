@@ -8,6 +8,7 @@ something new (see README.md). Submitting, publishing, deprecating and prices ar
 - The portal states the Unity version used for the upload as the package's lowest version. Export and upload from the oldest version you support.
 - The lowest supported version you upload from is what the store shows: check on the oldest and the newest version you support, and skip the ones in between (installing extra editors costs hours and can fail).
 - "Asset Store Publishing Tools" come only through Package Manager > My Assets with the publisher's Unity ID ("Add to My Assets" first). There is no public download.
+- A new throwaway upload project needs `Assets/` and `ProjectSettings/` folders before Unity 6.6 opens it with -executeMethod (else it quits at once on an empty project path assertion).
 - Keep an empty Unity project used only for uploading, so the tools never touch the real project. Build the .unitypackage elsewhere and upload it as "pre-exported".
 - A scripted upload works: `AssetStoreApi` + `CloudTokenAuthentication(CloudProjectSettings.accessToken)` + `UnityPackageUploader`, from a temporary script added to the tools' assembly with an `.asmref`.
 - That scripted upload needs a signed-in editor with a window, run with `-executeMethod`, not batch mode. Wait for the editor's sign-in: it was still anonymous after 5 s.
@@ -23,6 +24,8 @@ something new (see README.md). Submitting, publishing, deprecating and prices ar
 - Each published version has its own portal URL: once an update is published, the old link opens an "Obsolete" page. Open the package from All packages to reach the live version (and its "Create new draft to edit").
 - Uploading into a key-image slot replaces the old image, and the page saves itself. Check that all 6 tabs are green before saying it is ready.
 - Right after a page load the Details tab can show a yellow mark (and Submit greyed) for a few seconds: wait ~5 s before reading the tab marks.
+- Submit opens a dialog with a sworn statement ("under penalty of perjury", own or authorized to sell): only the owner ticks it, never a script or an assistant.
+- A package already submitted (Pending) shows "Create new draft to edit": the new draft copies its text and media; upload again from each Unity version listed, or the old upload stays for that version.
 - Review takes about 10 business days in the queue, then 1-3 days to assign; changes may be asked for.
 
 ## What review wants in the package

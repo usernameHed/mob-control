@@ -681,7 +681,10 @@ namespace UnityEssentials.Claude
                     // a reply: the message answered, small above the question
                     VisualElement quoted = new VisualElement();
                     quoted.AddToClassList("q-row");
-                    quoted.Add(MarkdownView.Text(quote, "q-quote", rich: false));
+                    Label quoteText = MarkdownView.Text(quote, "q-quote", rich: false);
+                    quoteText.tooltip = "Go to this message";
+                    quoteText.RegisterCallback<ClickEvent>(e => { if (e.button == 0) WindowOf(quoteText)?.JumpToQuote(quote, quoteText); });
+                    quoted.Add(quoteText);
                     turn.Add(quoted);
                 }
                 if (said.Length == 0)

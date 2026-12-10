@@ -44,5 +44,17 @@ preferences, never in the project.
 
 Claude edits files in your project: use version control (git) so you can always look at and undo its changes.
 
+## Versions
+The version and an About box: Project Settings > UnityEssentials > Claude, the window tab's menu (its "..."), or
+Unity Essentials > Claude > About.
+- 1.1.0: better click to talk: Whisper on this computer, any language, offline and free (an optional one-time download of
+  about 600 MB, offered by the microphone or the setup card: whisper.cpp from GitHub and OpenAI's Whisper model from
+  Hugging Face, both MIT licensed, checked against fixed SHA-256 hashes, kept in your user folder for every project);
+  right-click a message to Reply with a quote; right-click a tab to Rename it or open the conversation in the
+  terminal or VS Code; while Unity is busy (compiling, importing), a small Claude button keeps the chat at hand; an
+  Install button per Unity tool on the ✦ panel; bold or italic links show as links; Windows: screen capture, clip
+  recording and draft file names fixed.
+- 1.0.0: first release.
+
 ## Support
 Unity Essentials, by UsernameHed: ask on the package's page on the Unity Asset Store.

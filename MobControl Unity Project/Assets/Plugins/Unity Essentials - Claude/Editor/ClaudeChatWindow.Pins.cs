@@ -83,6 +83,79 @@ namespace UnityEssentials.Claude
             return (string.Join(" ", lines.Take(n).Select(l => l.Substring(2))), string.Join("\n", lines.Skip(n)).TrimStart('\n'));
         }
 
+        /// <summary>The chat window showing this element</summary>
+        private static ClaudeChatWindow WindowOf(VisualElement element)
+        {
+            return (Resources.FindObjectsOfTypeAll<ClaudeChatWindow>().FirstOrDefault(w => w.rootVisualElement.panel == element.panel));
+        }
+
+        /// <summary>A click on a reply's quote: the message it answers, the nearest one above with those words (a quote
+        /// keeps only the start of a message, on one line; a picture or a video is quoted by its kind and file name)</summary>
+        private void JumpToQuote(string quote, VisualElement from)
+        {
+            string key = Regex.Replace(quote ?? "", @"\s+", " ").Trim().TrimEnd('…').TrimEnd();
+            Match media = Regex.Match(key, @"^(?:Video|Picture): (.+)$");
+            if (key.Length == 0)
+            {
+                return;
+            }
+            // a reply answers a message above it: the search starts at the turn before the reply's own, then goes up
+            int start = _thread.Count;
+            for (VisualElement e = from; e != null; e = e.parent)
+            {
+                string id = _turnViews.FirstOrDefault(v => v.Value == e).Key;
+                if (id != null)
+                {
+                    start = _thread.FindIndex(a => a.id == id);
+                    break;
+                }
+            }
+            for (int i = start - 1; i >= 0; i--)
+            {
+                Ask ask = _thread[i];
+                string answer = string.Join("\n\n", (ask.blocks ?? new List<AskBlock>()).Where(b => b.kind == "text").Select(b => b.text));
+                string question = (ask.prompt ?? "") + "\n" + string.Join("\n", ask.images ?? new List<string>());
+                bool inAnswer = Said(answer, key, media);
+                if (inAnswer || Said(question, key, media))
+                {
+                    JumpTo(new PinInfo { id = ask.id, side = inAnswer ? "a" : "q" });
+                    return;
+                }
+            }
+        }
+
+        private static bool Said(string text, string key, Match media)
+        {
+            if (media.Success)
+            {
+                return (text.Contains(media.Groups[1].Value) || text.Contains(Uri.EscapeDataString(media.Groups[1].Value)));
+            }
+            return (Regex.Replace(SplitQuote(text).rest, @"\s+", " ").Trim().StartsWith(key, StringComparison.Ordinal));
+        }
+
+        /// <summary>Reply on a picture or a video of the chat, quoted by its kind and file name (a message's own menu, when
+        /// the media sits in an answer, already has one)</summary>
+        private void MediaReplyItem(ContextualMenuPopulateEvent e)
+        {
+            string src = null;
+            for (VisualElement v = e.target as VisualElement; v != null && v != _body; v = v.parent)
+            {
+                if (v.ClassListContains(MediaView.MediaClass) && v.userData is string s && !string.IsNullOrEmpty(s))
+                {
+                    src = s;
+                    break;
+                }
+            }
+            if (src == null || e.menu.MenuItems().Any(m => m is DropdownMenuAction a && a.name == "Reply"))
+            {
+                return;
+            }
+            string name = SentFile.Parse(src)?.name ?? Path.GetFileName(src.Split('?')[0]);
+            string words = (MarkdownView.IsVideo(src) ? "Video: " : "Picture: ") + name;
+            e.menu.AppendSeparator();
+            e.menu.AppendAction("Reply", action => ReplyTo(words));
+        }
+
         /// <summary>Right-click on a question or an answer: Reply, copy it whole, Pin or Unpin, beside the text's own Copy</summary>
         private void PinMenu(VisualElement target, Ask ask, string side, string words)
         {

@@ -412,3 +412,4 @@ Button.primary:hover { background-color: var(--unity-colors-highlight-background
 .reply-text { flex-grow: 1; flex-shrink: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--unity-colors-label-text, #a0a0a0); }
 .reply-close { width: 20px; height: 20px; margin: 0 0 0 4px; padding: 0; border-width: 0; background-color: rgba(0, 0, 0, 0); }
 .q-quote { flex-shrink: 1; max-width: 300px; font-size: 11px; color: var(--unity-colors-label-text, #a0a0a0); border-left-width: 2px; border-color: var(--unity-colors-default-border, #232323); padding: 0 0 0 8px; margin: 0 0 3px 0; white-space: normal; }
+.q-quote:hover { color: var(--unity-colors-label-text-focus, #d2d2d2); border-color: #6a8fd0; cursor: link; }

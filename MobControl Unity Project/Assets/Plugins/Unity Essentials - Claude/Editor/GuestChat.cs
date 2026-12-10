@@ -73,7 +73,8 @@ namespace UnityEssentials.Claude
 
         #region store
 
-        private static string FilePath { get { return (Path.Combine(ClaudePaths.Library, "UnityEssentialsClaudeGuest.json")); } }
+        /// <summary>Every local chat of this project, with the addresses of the files sent (Claude is told where: GuestClaude)</summary>
+        internal static string FilePath { get { return (Path.Combine(ClaudePaths.Library, "UnityEssentialsClaudeGuest.json")); } }
 
         private static GuestFile Store
         {
