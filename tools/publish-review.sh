@@ -16,6 +16,8 @@ mkdir -p "$STAGE/ref/audit"
 cp "$ROOT/_Claude/brief/reference/audit/"* "$STAGE/ref/audit/"
 mkdir -p "$STAGE/ref/audit3"
 cp "$ROOT/_Claude/brief/reference/audit3/web/"* "$STAGE/ref/audit3/" 2>/dev/null || true
+mkdir -p "$STAGE/ref/audit4"
+cp "$ROOT/_Claude/brief/reference/audit4/web/"*.jpg "$STAGE/ref/audit4/" 2>/dev/null || true
 cp "$BUILD/iframe.html" "$BUILD/luna.json" "$STAGE/play/"
 # iOS shows its text-selection loupe on a long press unless the page refuses selection and callouts (Luna's page does not)
 sed -i '' 's|</head>|<style>html,body,canvas{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none;-webkit-tap-highlight-color:transparent}</style></head>|' "$STAGE/play/iframe.html"
