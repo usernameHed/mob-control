@@ -53,6 +53,9 @@ namespace MobControl.Gameplay
         [SerializeField] private RectTransform _endButton = null;
         [SerializeField] private GameObject _fpsRoot = null;
         [SerializeField] private Image _soundButton = null;
+        // the speaker drawn on the button's plate: the one whose picture swaps (swapping the plate's own sprite drew a
+        // second, dark speaker under the white one, Ugo 2026-12-10)
+        [SerializeField] private Image _speaker = null;
         [SerializeField] private Sprite _soundOn = null;
         [SerializeField] private Sprite _soundOff = null;
 
@@ -157,9 +160,14 @@ namespace MobControl.Gameplay
 
         public void SetMuted(bool muted)
         {
-            if (_soundButton != null)
+            if (_speaker == null && _soundButton != null && _soundButton.transform.childCount > 0)
             {
-                _soundButton.sprite = muted ? _soundOff : _soundOn;
+                // scenes built before the field existed: the speaker is the plate's only child
+                _speaker = _soundButton.transform.GetChild(0).GetComponent<Image>();
+            }
+            if (_speaker != null)
+            {
+                _speaker.sprite = muted ? _soundOff : _soundOn;
             }
         }
 

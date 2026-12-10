@@ -333,6 +333,15 @@ namespace MobControl.Gameplay
                 _hud.SuspendTutorial();
                 _hud.SetMeterVisible(false);
             }
+            // everything drawn once before the drive (the iPhone stuttered as each piece first came into view): from the
+            // play position and from level 2's, two frames each
+            Vector3[] poses = { _cameraBase, _cameraBase + new Vector3(0f, 0f, _nextLevelZ) };
+            // development: ?warm=0 skips it, to compare
+            if (DevSwitches.Get("warm", 1f) > 0.5f)
+            {
+                _warmup = ShaderWarmup.Begin(_camera, poses, 2);
+                SetCrowdWarm(true);
+            }
             _drawCrowd = DevSwitches.Get("crowd", 1f) > 0.5f;
             _drawPuffs = DevSwitches.Get("puffs", 1f) > 0.5f;
             _runSim = DevSwitches.Get("sim", 1f) > 0.5f;
@@ -1160,6 +1169,22 @@ namespace MobControl.Gameplay
             }
         }
 
+        private ShaderWarmup _warmup;
+
+        private void SetCrowdWarm(bool on)
+        {
+            _blue.Warm = on;
+            _red.Warm = on;
+            if (_champions != null)
+            {
+                _champions.Warm = on;
+            }
+            if (_redChampions != null)
+            {
+                _redChampions.Warm = on;
+            }
+        }
+
         private void StartDrive(float from, float to)
         {
             _driveClock = 0f;
@@ -1183,6 +1208,15 @@ namespace MobControl.Gameplay
         /// </summary>
         private void Drive(float dt)
         {
+            if (_warmup != null)
+            {
+                if (!_warmup.Done)
+                {
+                    return;
+                }
+                _warmup = null;
+                SetCrowdWarm(false);
+            }
             _driveClock += dt;
             float t = _driveClock;
             bool leaving = _phase == Phase.Driving;

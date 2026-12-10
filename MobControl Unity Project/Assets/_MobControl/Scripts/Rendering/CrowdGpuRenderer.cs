@@ -207,6 +207,9 @@ namespace MobControl.Rendering
             return (mesh);
         }
 
+        /// <summary>Draws the first batch even when empty (all soldiers size 0: nothing shows), for ShaderWarmup.</summary>
+        public bool Warm;
+
         public void Clear()
         {
             _count = 0;
@@ -250,8 +253,9 @@ namespace MobControl.Rendering
                 {
                     _batchMaterials[b].SetVectorArray(_unitsId, _units[b]);
                 }
-                // an empty batch is not drawn at all
-                _batchRenderers[b].enabled = b * _per < _count;
+                // an empty batch is not drawn at all, but during the warm-up (ShaderWarmup) the first one is, its soldiers
+                // all size 0, so its shader is ready before the first soldier appears
+                _batchRenderers[b].enabled = b * _per < _count || (Warm && b == 0);
             }
         }
     }

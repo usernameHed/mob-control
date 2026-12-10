@@ -75,6 +75,8 @@ about 300 lines, move the oldest entries word for word to `SESSION_HISTORY.md` (
 - Never copy `Playable.unity` back from a clone over his: rebuild only through the builder, which now keeps his edits.
 - Build Develop of his saved scene published 22:42 (phone link checked online). Chrome bot run: 60 FPS at CPU x1 and x4,
   57.6 at x6 (p99 34 ms, worst 117 ms). Sound icon waves moved clear of the cone (cd02583).
+- Mute bug: `Hud.SetMuted` swapped the plate's sprite (a 2nd dark speaker): now the child `_speaker`. iPhone stutter on the
+  intro drive: `ShaderWarmup` draws both levels once from a hidden corner camera before the drive (`?warm=0` skips it). Mac Chrome caches shaders: only the iPhone can tell.
 
 ## 2026-12-10 (late night): cannon feel, coins, balance by play
 

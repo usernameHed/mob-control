@@ -1687,6 +1687,7 @@ namespace MobControl.EditorTools
             Image speaker = Panel(soundPlate.rectTransform, "Speaker", soundOn, Color.white, Vector2.zero, new Vector2(80f, 80f));
             speaker.raycastTarget = false;
             serialized.FindProperty("_soundButton").objectReferenceValue = soundPlate;
+            serialized.FindProperty("_speaker").objectReferenceValue = speaker;
             serialized.FindProperty("_soundOn").objectReferenceValue = soundOn;
             serialized.FindProperty("_soundOff").objectReferenceValue = soundOff;
 
