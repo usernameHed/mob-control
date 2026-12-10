@@ -18,7 +18,6 @@ namespace UnityEssentials.Claude
 
         private const string UPLOADING = "uploading:"; // a file on its way up holds its place in the box until it has an address
 #if !UNITYESSENTIALS_CLAUDE_STORE
-        private const long FILE_MAX = 95_000_000;        // the most the dashboard keeps of one file (shared/ask.ts FILE_MAX)
 #endif
 
         private const string LAST_FOLDER_PREF = "UnityEssentials.Claude.LastFolder";
@@ -91,9 +90,9 @@ namespace UnityEssentials.Claude
             }
 #if !UNITYESSENTIALS_CLAUDE_STORE
             long size = new FileInfo(path).Length;
-            if (size > FILE_MAX && !GuestChat.Active)
+            if (size > DashboardClient.FILE_MAX && !GuestChat.Active)
             {
-                EditorUtility.DisplayDialog("Claude", $"{Path.GetFileName(path)} is too big for the dashboard (95 MB at most).", "OK");
+                EditorUtility.DisplayDialog("Claude", $"{Path.GetFileName(path)} is too big for the dashboard (1 GB at most).", "OK");
                 return;
             }
 #endif
@@ -107,8 +106,7 @@ namespace UnityEssentials.Claude
             RenderComposerPics();
             try
             {
-                byte[] bytes = await Task.Run(() => File.ReadAllBytes(path));
-                string url = await DashboardClient.Upload(name, MediaTypes.MimeOf(path), bytes);
+                string url = await DashboardClient.Upload(path, name, MediaTypes.MimeOf(path));
                 int at = _pics.IndexOf(place);
                 if (at >= 0)
                 {

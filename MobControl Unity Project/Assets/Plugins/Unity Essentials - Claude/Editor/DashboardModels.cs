@@ -212,6 +212,7 @@ namespace UnityEssentials.Claude
     public class UploadReply
     {
         public string url;
+        public string id; // a big file's first piece: the file the next pieces join
     }
 
     /// <summary>The helper's one-time sign-in code</summary>

@@ -336,34 +336,96 @@ namespace UnityEssentials.Claude
             }
         }
 
-        /// <summary>A file kept by the dashboard (POST /api/upload, 95 MB at most), or in the Library for the local login;
-        /// its address goes with the question</summary>
-        public static async Task<string> Upload(string name, string type, byte[] bytes)
+        /// <summary>The most one file may weigh, and one request's share of it: a Worker takes 100 MB a request, so a bigger
+        /// file goes in pieces, each a whole number of the server's 2 MB parts (the dashboard's shared/ask.ts FILE_MAX,
+        /// UPLOAD_CHUNK; worker/uploads.ts)</summary>
+        public const long FILE_MAX = 1_000_000_000;
+        private const int UPLOAD_CHUNK = 50_000_000;
+        private const int UPLOAD_PART = 2_000_000;
+
+        /// <summary>A file of this computer kept by the dashboard (POST /api/upload, 1 GB at most, over 50 MB in pieces sent
+        /// one after the other, a failed piece tried twice more), or in the Library for the local login; its address goes
+        /// with the question</summary>
+        public static async Task<string> Upload(string path, string name, string type)
         {
 #if !UNITYESSENTIALS_CLAUDE_STORE
             if (GuestChat.Active)
             {
-                return (await Task.Run(() => KeepLocal(name, type, bytes)));
+                return (await Task.Run(() => KeepLocal(name, type, System.IO.File.ReadAllBytes(path))));
             }
-            using HttpRequestMessage req = NewRequest(HttpMethod.Post, $"/api/upload?name={Uri.EscapeDataString(name)}&type={Uri.EscapeDataString(type)}", null);
-            req.Content = new ByteArrayContent(bytes);
+            string query = $"/api/upload?name={Uri.EscapeDataString(name)}&type={Uri.EscapeDataString(type)}";
+            long size = new System.IO.FileInfo(path).Length;
+            if (size <= UPLOAD_CHUNK)
+            {
+                byte[] bytes = await Task.Run(() => System.IO.File.ReadAllBytes(path));
+                return ((await PostUpload(query, bytes, bytes.Length, type)).url);
+            }
+            byte[] piece = new byte[UPLOAD_CHUNK]; // one piece in memory at a time, not the whole video
+            string id = null;
+            using System.IO.FileStream file = new System.IO.FileStream(path, System.IO.FileMode.Open, System.IO.FileAccess.Read, System.IO.FileShare.Read);
+            for (long from = 0, n = 0; from < size; from += UPLOAD_CHUNK, n++)
+            {
+                bool last = from + UPLOAD_CHUNK >= size;
+                int count = (int)Math.Min(UPLOAD_CHUNK, size - from);
+                await Task.Run(() =>
+                {
+                    int read = 0;
+                    while (read < count)
+                    {
+                        int got = file.Read(piece, read, count - read);
+                        if (got <= 0)
+                        {
+                            throw new System.IO.IOException("the file got shorter while it was sent");
+                        }
+                        read += got;
+                    }
+                });
+                string url = query + $"&at={n * (UPLOAD_CHUNK / UPLOAD_PART)}" + (id != null ? "&id=" + id : "") + (last ? $"&end=1&size={size}" : "");
+                for (int tries = 0; ; tries++)
+                {
+                    try
+                    {
+                        UploadReply got = await PostUpload(url, piece, count, type);
+                        if (last)
+                        {
+                            return (got.url);
+                        }
+                        id = got.id;
+                        break;
+                    }
+                    catch (Exception) when (tries < 2)
+                    {
+                    }
+                }
+            }
+            throw new OfflineException("Upload ended early", null);
+#else
+            return (await Task.Run(() => KeepLocal(name, type, System.IO.File.ReadAllBytes(path))));
+#endif
+        }
+
+#if !UNITYESSENTIALS_CLAUDE_STORE
+        private static async Task<UploadReply> PostUpload(string url, byte[] bytes, int count, string type)
+        {
+            using HttpRequestMessage req = NewRequest(HttpMethod.Post, url, null);
+            req.Content = new ByteArrayContent(bytes, 0, count);
             req.Content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(type);
+            // a 50 MB piece on a slow connection takes longer than the usual two minutes: ten at most per piece
+            using System.Threading.CancellationTokenSource cts = new System.Threading.CancellationTokenSource(TimeSpan.FromMinutes(10));
             HttpResponseMessage sent;
             try
             {
-                sent = await Http.SendAsync(req);
+                sent = await Downloads.SendAsync(req, cts.Token);
             }
-            catch (HttpRequestException e)
+            catch (Exception e) when (e is HttpRequestException || e is OperationCanceledException)
             {
                 throw new OfflineException("Dashboard unreachable", e);
             }
             using HttpResponseMessage res = sent;
             Check(res);
-            return (JsonUtility.FromJson<UploadReply>(await res.Content.ReadAsStringAsync()).url);
-#else
-            return (await Task.Run(() => KeepLocal(name, type, bytes)));
-#endif
+            return (JsonUtility.FromJson<UploadReply>(await res.Content.ReadAsStringAsync()));
         }
+#endif
 
 #if !UNITYESSENTIALS_CLAUDE_STORE
         /// <summary>Click to talk (ClaudeTalk): a WAV recording written out by the dashboard (POST /api/listen, Whisper on
