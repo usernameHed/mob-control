@@ -25,18 +25,25 @@ namespace MobControl.Playable
 #endif
         }
 
-        /// <summary>The store button. Luna picks the right "install" call for each ad network. With `replay` (the
-        /// editor, and phone tests) the tap reloads the scene instead, so the loop can be played again and again.</summary>
+        // the same pages the Playworks App points to: Luna's install call opens them in the ad
+        private const string APP_STORE = "https://apps.apple.com/us/app/mob-control/id1562817072";
+        private const string GOOGLE_PLAY = "https://play.google.com/store/apps/details?id=com.vincentb.MobControl";
+
+        /// <summary>The store button. Luna picks the right "install" call for each ad network; outside Luna (the
+        /// editor) it opens the store page itself, Google Play on Android, the App Store anywhere else. With `replay`
+        /// the tap reloads the scene instead, so the loop can be played again and again.</summary>
         public static void OpenStore(bool replay)
         {
-#if UNITY_LUNA
             if (!replay)
             {
+#if UNITY_LUNA
                 Luna.Unity.Playable.InstallFullGame();
+#else
+                Application.OpenURL(Application.platform == RuntimePlatform.Android ? GOOGLE_PLAY : APP_STORE);
+#endif
                 return;
             }
-#endif
-            Debug.Log("[Luna] OpenStore: replaying the scene (the shipped ad opens the store here)");
+            Debug.Log("[Luna] OpenStore: replaying the scene");
             UnityEngine.SceneManagement.SceneManager.LoadScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex);
         }
 
