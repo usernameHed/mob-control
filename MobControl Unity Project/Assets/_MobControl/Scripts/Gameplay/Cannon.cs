@@ -63,6 +63,14 @@ namespace MobControl.Gameplay
         private float _lean;
         private float _wheelTurn;
         private float _pitch;
+        // the body on its springs (degrees, degrees per second): it rocks back on a shot, dips when braking, lifts when
+        // pulling away, leans through the hull's turn, then settles with a small bounce (Ugo, 2026-12-10)
+        private float _rockPitch;
+        private float _rockPitchSpeed;
+        private float _rockRoll;
+        private float _rockRollSpeed;
+        private float _forwardSpeed;
+        private float _lastHullYaw;
         private float _lastX;
         private Vector3 _baseScale;
         private float _shake;
@@ -147,6 +155,8 @@ namespace MobControl.Gameplay
         public void Kick()
         {
             _kick = 1f;
+            // the recoil lifts the barrel's nose, the springs bring it back down
+            _rockPitchSpeed -= 110f;
         }
 
         /// <summary>
@@ -161,6 +171,47 @@ namespace MobControl.Gameplay
             Vector3 side = yaw * new Vector3(0f, 0f, WheelHalf.y);
             first = centre - side;
             second = centre + side;
+        }
+
+        /// <summary>
+        /// The body on its springs: braking dips the nose, pulling away lifts it, the hull's turn leans it; each spring
+        /// is a little under-damped so it overshoots once before it settles, as a heavy toy on soft wheels.
+        /// </summary>
+        private void Rock(float dt, float forward)
+        {
+            if (dt <= 0f)
+            {
+                return;
+            }
+            dt = Mathf.Min(dt, 0.05f);
+            // a jump (placed for the intro, a level change) is not a drive or a turn
+            if (Mathf.Abs(forward) > 80f)
+            {
+                forward = _forwardSpeed;
+            }
+            if (Mathf.Abs(HullYaw - _lastHullYaw) > 30f)
+            {
+                _lastHullYaw = HullYaw;
+            }
+            // the drive's acceleration, smoothed: one frame's difference is too jumpy to lean on
+            float smoothed = Mathf.Lerp(_forwardSpeed, forward, 1f - Mathf.Exp(-dt * 20f));
+            float accel = (smoothed - _forwardSpeed) / dt;
+            _forwardSpeed = smoothed;
+            float yawRate = (HullYaw - _lastHullYaw) / dt;
+            _lastHullYaw = HullYaw;
+            // positive pitch tips the nose down: braking dips it, pulling away lifts it
+            float pitchTarget = Mathf.Clamp(-accel * 0.16f, -9f, 9f);
+            float rollTarget = Mathf.Clamp(yawRate * 0.025f, -8f, 8f);
+            Spring(ref _rockPitch, ref _rockPitchSpeed, pitchTarget, dt);
+            Spring(ref _rockRoll, ref _rockRollSpeed, rollTarget, dt);
+        }
+
+        private static void Spring(ref float angle, ref float speed, float target, float dt)
+        {
+            const float OMEGA = 12f;
+            const float DAMPING = 0.3f;
+            speed += (OMEGA * OMEGA * (target - angle) - 2f * DAMPING * OMEGA * speed) * dt;
+            angle += speed * dt;
         }
 
         public void Shake()
@@ -185,10 +236,13 @@ namespace MobControl.Gameplay
             Speed = speed;
             _lean = Mathf.Lerp(_lean, Mathf.Clamp(-speed * 2.2f, -14f, 14f), 1f - Mathf.Exp(-dt * 12f));
             _pitch = Mathf.Lerp(_pitch, -9f * k, 1f - Mathf.Exp(-dt * 30f));
-            transform.rotation = Quaternion.Euler(_pitch, _lean * 0.6f, _lean);
-            // the wheels roll: a turn of 2 pi radius per 2 pi radius of rail (radius about 0.45 m before scale)
             float forward = dt > 0f ? (DriveZ - _lastDriveZ) / dt : 0f;
             _lastDriveZ = DriveZ;
+            Rock(dt, forward);
+            // the turn's lean is about the hull's own length, so it turns with the hull
+            Vector3 hullLength = Quaternion.Euler(0f, HullYaw, 0f) * Vector3.right;
+            transform.rotation = Quaternion.AngleAxis(_rockRoll, hullLength) * Quaternion.Euler(_pitch + _rockPitch, _lean * 0.6f, _lean);
+            // the wheels roll: a turn of 2 pi radius per 2 pi radius of rail (radius about 0.45 m before scale)
             // turned along the lane, the wheels roll with the drive; across, with the rail
             float roll = HullYaw > 45f ? -forward : speed;
             _wheelTurn -= roll * dt / (0.45f * transform.localScale.x) * Mathf.Rad2Deg;
