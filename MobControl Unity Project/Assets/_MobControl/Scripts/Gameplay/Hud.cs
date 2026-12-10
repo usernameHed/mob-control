@@ -34,7 +34,7 @@ namespace MobControl.Gameplay
         [SerializeField] private Image _meterFillImage = null;
         [SerializeField] private Image _meterBolt = null;
         [SerializeField] private CanvasGroup _release = null;
-        // the game's "Release to shoot a Champion!" bubble with Dr. Normie: the first charge only, "RELEASE!" after
+        // an optional first-charge bubble (the game's Dr. Normie); left empty: "RELEASE!" every time (Ugo, 2026-12-10)
         [SerializeField] private CanvasGroup _releaseBubble = null;
         [SerializeField] private Text _banner = null;
         [SerializeField] private CanvasGroup _bannerGroup = null;
@@ -320,7 +320,7 @@ namespace MobControl.Gameplay
                 float p = gates[i].Punch;
                 float scale = 1f + 0.45f * p * p;
                 // a gate popping out of the level (Game.Drive) takes its number with it
-                bool shown = gates[i].gameObject.activeInHierarchy;
+                bool shown = gates[i].gameObject.activeInHierarchy && !gates[i].HasNumber;
                 if (label.gameObject.activeSelf != shown)
                 {
                     label.gameObject.SetActive(shown);

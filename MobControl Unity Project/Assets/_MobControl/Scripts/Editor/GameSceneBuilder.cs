@@ -820,6 +820,28 @@ namespace MobControl.EditorTools
             sheetRenderer.sharedMaterial = fence;
             sheetRenderer.shadowCastingMode = ShadowCastingMode.Off;
             sheetRenderer.receiveShadows = false;
+            // the number is printed on the gate, as in the game: soldiers passing in front of it hide part of it (a
+            // HUD label was drawn over them). Over the fence (queue after it), facing the camera like the picture.
+            MeshRenderer numberRenderer = null;
+            Texture2D numberPicture = AssetDatabase.LoadAssetAtPath<Texture2D>(ROOT + "/UI/GateLabel_x" + multiply + ".png");
+            if (numberPicture != null)
+            {
+                GameObject number = new GameObject("Number");
+                number.transform.SetParent(root.transform, false);
+                float numberWidth = width * 0.62f;
+                number.transform.position = at + facing * new Vector3(0f, height * 0.5f, -0.06f);
+                number.transform.rotation = facing;
+                number.transform.localScale = new Vector3(numberWidth, numberWidth * 0.5f, 1f);
+                number.AddComponent<MeshFilter>().sharedMesh = SceneryMeshes.Save(SceneryMeshes.Sheet());
+                numberRenderer = number.AddComponent<MeshRenderer>();
+                Material numberMaterial = Material("GateNumber_x" + multiply, Shader.Find("MobControl/Overlay"), Color.white);
+                numberMaterial.SetTexture("_MainTex", numberPicture);
+                numberMaterial.renderQueue = 3010;
+                EditorUtility.SetDirty(numberMaterial);
+                numberRenderer.sharedMaterial = numberMaterial;
+                numberRenderer.shadowCastingMode = ShadowCastingMode.Off;
+                numberRenderer.receiveShadows = false;
+            }
             Gate gate = root.AddComponent<Gate>();
             gate.Multiply = multiply;
             gate.HalfWidth = halfWidth;
@@ -828,6 +850,8 @@ namespace MobControl.EditorTools
             SerializedObject serialized = new SerializedObject(gate);
             serialized.FindProperty("_top").objectReferenceValue = sheetRenderer;
             serialized.FindProperty("_topColor").colorValue = Color.white;
+            serialized.FindProperty("_number").objectReferenceValue = numberRenderer;
+            serialized.FindProperty("_numberLabel").stringValue = "x" + multiply;
             serialized.ApplyModifiedPropertiesWithoutUndo();
             return (gate);
         }
@@ -1047,12 +1071,7 @@ namespace MobControl.EditorTools
             Projected(release.rectTransform);
             CanvasGroup releaseGroup = release.gameObject.AddComponent<CanvasGroup>();
             releaseGroup.blocksRaycasts = false;
-            // the first charge: Dr. Normie's bubble, cut from the game's own (stored 1024 x 512, drawn at its 740:324)
-            Image releaseBubble = Panel(canvasRect, "Release bubble", UiPicture("Hud_Bubble.png"), Color.white, Vector2.zero, new Vector2(640f, 280f));
-            Projected(releaseBubble.rectTransform);
-            CanvasGroup releaseBubbleGroup = releaseBubble.gameObject.AddComponent<CanvasGroup>();
-            releaseBubbleGroup.blocksRaycasts = false;
-            serialized.FindProperty("_releaseBubble").objectReferenceValue = releaseBubbleGroup;
+            // no Dr. Normie bubble on the first charge: "RELEASE!" every time reads better (Ugo, 2026-12-10)
             serialized.FindProperty("_meterBolt").objectReferenceValue = bolt;
             serialized.FindProperty("_meter").objectReferenceValue = meter.rectTransform;
             serialized.FindProperty("_meterFill").objectReferenceValue = fill.rectTransform;

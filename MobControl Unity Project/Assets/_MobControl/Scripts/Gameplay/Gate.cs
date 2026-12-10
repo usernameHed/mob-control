@@ -18,6 +18,12 @@ namespace MobControl.Gameplay
 
         [SerializeField] private Renderer _top = null;
         [SerializeField] private Color _topColor = new Color(0.32f, 0.72f, 1f);
+        // the number printed on the gate (soldiers pass in front of it); only right while the gate keeps the value it
+        // was built with: a value changed in the Playground falls back to the HUD's label
+        [SerializeField] private Renderer _number = null;
+        [SerializeField] private string _numberLabel = "";
+
+        public bool HasNumber { get; private set; }
 
         public GateDef Def;
         // 1 right after a crossing, back to 0 in a third of a second: the HUD pops the label with it
@@ -40,6 +46,11 @@ namespace MobControl.Gameplay
             _baseX = transform.position.x;
             Def = new GateDef(index, _baseX, transform.position.z, HalfWidth, Multiply, Add);
             Label = Multiply > 1 ? "x" + Multiply : "+" + Add;
+            HasNumber = _number != null && Label == _numberLabel;
+            if (_number != null)
+            {
+                _number.enabled = HasNumber;
+            }
             _material = new Material(_top.sharedMaterial);
             _top.sharedMaterial = _material;
             _baseColorId = Shader.PropertyToID("_BaseColor");
