@@ -64,6 +64,14 @@ about 300 lines, move the oldest entries word for word to `SESSION_HISTORY.md` (
 
 ---
 
+## 2026-12-10 (late night): cannon feel, coins, balance by play
+
+- Ugo, playing in the editor: tyre tracks no longer swing with the lean; cannon on springs (nose up pulling away, dip
+  braking, top dragged by the hull's turn, recoil per shot); intro drive faster mid-way than the camera; coins fly to
+  one point top left; light-blue shot flash; gulp burst at the pipe lip; review page: Select in the big view.
+- Balance he called "PERFECT": fire 2.0/s, champion 8 s, waves 25, front 48 (cap 64), 12 opening reds, spits 3 per
+  0.48 s. Bot wins ~42 s. Open: a new Build Develop + Unity Ads HTML for the deliverables.
+
 ## 2026-12-10 (evening 2): the gaps, prefabs, 3 more agents
 
 - Ugo: pipe, plants, cannon, dust, gates, walls, level 2 like the game's 2nd level, review page with only today vs the

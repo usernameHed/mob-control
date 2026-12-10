@@ -15,7 +15,7 @@ namespace MobControl.Gameplay
     public sealed class Game : MonoBehaviour
     {
         [LunaPlaygroundField("Shots per second", 1, "Gameplay")]
-        [SerializeField] private float _fireRate = 1.4f;
+        [SerializeField] private float _fireRate = 2f;
         [LunaPlaygroundField("Blue speed (m/s)", 2, "Gameplay")]
         [SerializeField] private float _blueSpeed = 3.8f;
         [LunaPlaygroundField("Red speed (m/s)", 3, "Gameplay")]
@@ -23,16 +23,16 @@ namespace MobControl.Gameplay
         [LunaPlaygroundField("Tower hit points", 4, "Gameplay")]
         [SerializeField] private int _towerHp = 240;
         [LunaPlaygroundField("Red soldiers per wave", 5, "Gameplay")]
-        [SerializeField] private int _waveSize = 14;
+        [SerializeField] private int _waveSize = 25;
         [LunaPlaygroundField("Seconds between waves", 6, "Gameplay")]
         [SerializeField] private float _waveInterval = 4.6f;
         [LunaPlaygroundField("Red soldiers already running at start", 7, "Gameplay")]
-        [SerializeField] private int _introRed = 6;
+        [SerializeField] private int _introRed = 12;
         // before the front fills, the tower spits a few soldiers at a time: the first seconds must not feel one-sided
         [LunaPlaygroundField("Tower trickle: seconds between spits, 0 = none", 32, "Gameplay")]
-        [SerializeField] private float _trickleInterval = 0.85f;
+        [SerializeField] private float _trickleInterval = 0.48f;
         [LunaPlaygroundField("Tower trickle: soldiers per spit", 33, "Gameplay")]
-        [SerializeField] private int _trickleSize = 2;
+        [SerializeField] private int _trickleSize = 3;
         // a big wave is announced: the tower winds up (anticipation) before it throws the wave out
         [LunaPlaygroundField("Wave wind-up (s)", 34, "Gameplay")]
         [SerializeField] private float _waveWindup = 0.6f;
@@ -54,7 +54,7 @@ namespace MobControl.Gameplay
         [LunaPlaygroundField("Giant speed (x a soldier's)", 31, "Gameplay")]
         [SerializeField] private float _giantPace = 0.5f;
         [LunaPlaygroundField("Champion charge (s of fire)", 10, "Gameplay")]
-        [SerializeField] private float _championCharge = 10f;
+        [SerializeField] private float _championCharge = 8f;
         [LunaPlaygroundField("Enemies through before defeat", 11, "Gameplay")]
         [SerializeField] private int _enemiesToLose = 20;
         // seconds at the start when reds reaching the cannon do not count toward losing
@@ -79,14 +79,14 @@ namespace MobControl.Gameplay
         [LunaPlaygroundField("The front fills at (s)", 25, "Gameplay")]
         [SerializeField] private float _frontAt = 10f;
         [LunaPlaygroundField("Red soldiers per wave at the front", 26, "Gameplay")]
-        [SerializeField] private int _frontWaveSize = 27;
+        [SerializeField] private int _frontWaveSize = 48;
         [LunaPlaygroundField("Seconds between waves at the front", 27, "Gameplay")]
         [SerializeField] private float _frontWaveInterval = 3.0f;
         // the line the front holds, just above the x2: the left and middle routes are walled, the pipe is not
         [LunaPlaygroundField("The front holds the line at z", 28, "Gameplay")]
         [SerializeField] private float _frontLineZ = 10.5f;
         [LunaPlaygroundField("Most reds in the front", 30, "Gameplay")]
-        [SerializeField] private int _frontMaxRed = 36;
+        [SerializeField] private int _frontMaxRed = 64;
         [LunaPlaygroundField("Force the end, a win, at (s after the first hold)", 13, "Gameplay")]
         [SerializeField] private float _autoEndAt = 48f;
         // while we test on phones the end card's tap replays the scene; the shipped ad opens the store

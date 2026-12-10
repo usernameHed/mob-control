@@ -3990,15 +3990,15 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: dec9499e099844594b65449857f9c713, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  _fireRate: 1.4
+  _fireRate: 2
   _blueSpeed: 3.8
   _redSpeed: 2.2
   _towerHp: 240
-  _waveSize: 14
+  _waveSize: 25
   _waveInterval: 4.6
-  _introRed: 6
-  _trickleInterval: 0.85
-  _trickleSize: 2
+  _introRed: 12
+  _trickleInterval: 0.48
+  _trickleSize: 3
   _waveWindup: 0.6
   _wallPace: 0.35
   _frontCreep: 0.35
@@ -4007,7 +4007,7 @@ MonoBehaviour:
   _championHp: 6
   _championDamage: 5
   _giantPace: 0.5
-  _championCharge: 10
+  _championCharge: 8
   _enemiesToLose: 20
   _loseGrace: 12
   _damageEarly: 0.3
@@ -4016,10 +4016,10 @@ MonoBehaviour:
   _turnAt: 32
   _towerLeftAtTurn: 3
   _frontAt: 10
-  _frontWaveSize: 27
+  _frontWaveSize: 48
   _frontWaveInterval: 3
   _frontLineZ: 10.5
-  _frontMaxRed: 36
+  _frontMaxRed: 64
   _autoEndAt: 48
   _replayOnEnd: 0
   _soldierSize: 1
