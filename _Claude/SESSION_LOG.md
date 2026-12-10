@@ -64,6 +64,13 @@ about 300 lines, move the oldest entries word for word to `SESSION_HISTORY.md` (
 
 ---
 
+## 2026-12-10 (late): Ugo's list after the graphics pass
+
+- Done (05050a9): Voodoo cannon back (agent's barrel/wheels reverted) with a `Hull` pivot turning chassis + wheels;
+  `GatePass_Soft.wav`; crowd frozen at the win, popped on the drive; champion x5 + `Tower.Smash` strobe; trickle all
+  game; tower turret (`Game_TowerTurret` mesh, `Tower.AimAt`, Puff kind 14 BOLT from `_BoltFrom`); tower z 20; x10 1.02.
+- Unity Ads 3.6 MB re-downloaded (Playworks "MobControl v2"). Bot wins ~37 s.
+
 ## 2026-12-10 (night): graphics pass from the game's full recording, 6 agents
 
 - Ugo: new audit on his 107 s recording, agents per element, keep only what beats the old look, then an FPS check.
