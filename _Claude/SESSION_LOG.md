@@ -67,6 +67,15 @@ about 300 lines, move the oldest entries word for word to `SESSION_HISTORY.md` (
 
 ---
 
+## 2026-12-10 (night 4): the submission, prepared not sent
+
+- Ugo: finish the assignment, prepare everything, do NOT send. Pedro's mail (4 Dec) asks for an upload on Ashby
+  (you.ashbyhq.com/voodoo/assignment/9527dd53-...), before Fri 11 Dec. Fresh Luna build, Playworks "MobControl v5"
+  (Unity Ads 3.45 MB, both store links in it), Playground zip checked from a clean unzip, 56 s video, answers PDF.
+- Ashby: 4 files + note attached, not submitted; project zip (10.6 MB) left to Ugo's drag. Gmail reply drafted.
+- Traps: `hud.sh control` during `rec.mjs` closed the recorded page at 8 s (record without it); google.mjs mangles
+  binary answers (PDF): fetch /device/google with raw bytes (/tmp/gdl.mjs).
+
 ## 2026-12-10 (night 3): old gate digits, new sound icon, hand edits kept
 
 - Ugo: put back the previous x2/x3/x10 digits; a better sound on/off icon; he moves and scales objects by hand: keep them.
