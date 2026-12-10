@@ -64,6 +64,12 @@ about 300 lines, move the oldest entries word for word to `SESSION_HISTORY.md` (
 
 ---
 
+## 2026-12-10: earlier messages and videos findable
+
+- Ugo: Claude could not find two videos sent in earlier messages. Every message + its files now kept in
+  `~/Library/Application Support/DashAsk/sent/` (`index.jsonl`, grep it), every run is told so (dashboard 0e01ed1).
+- Claude plugin's local chats get the same note (UnityEssentials 610ddef6, here in 16c7253). Older temp files were mostly gone.
+
 ## 2026-12-10: Claude window, replies
 
 - Ugo: a click on a reply's quote should go to its message; no Reply on a video's right-click.
