@@ -176,6 +176,7 @@ namespace MobControl.EditorTools
             Debug.Log("[Time] rest of scene " + clock.Elapsed.TotalSeconds.ToString("F1")); clock.Restart();
             BakeOcclusion(cannon, tower);
             Debug.Log("[Time] occlusion " + clock.Elapsed.TotalSeconds.ToString("F1")); clock.Restart();
+            Organise(cannon, tower, gates, nextGates);
             EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene(), SCENE);
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(SCENE, true) };
             AssetDatabase.SaveAssets();
@@ -812,10 +813,11 @@ namespace MobControl.EditorTools
             const float RADIUS = 0.6f;
             Vector3[] knots =
             {
-                new Vector3(0f, 0.72f, z0 + 6.4f), new Vector3(0f, 0.72f, z0 + 10.5f), new Vector3(0f, 0.9f, z0 + 14.6f),
-                new Vector3(0.8f, 1.2f, z0 + 16.6f), new Vector3(2.6f, 1.3f, z0 + 16.8f), new Vector3(3.7f, 1.1f, z0 + 14.8f),
-                new Vector3(3.6f, 0.95f, z0 + 12.4f), new Vector3(2.7f, 1.4f, z0 + 12.0f), new Vector3(1.8f, 2.1f, z0 + 14.4f),
-                new Vector3(1.0f, 1.8f, z0 + 17.8f), new Vector3(0.6f, 0.72f, z0 + 19.6f),
+                // a tall arch standing in the air (the game's reads as an upside-down U), then back up past it
+                new Vector3(0f, 0.72f, z0 + 6.4f), new Vector3(0f, 0.8f, z0 + 11f), new Vector3(0.1f, 2.4f, z0 + 14.6f),
+                new Vector3(1.2f, 3.8f, z0 + 15.8f), new Vector3(2.7f, 3.4f, z0 + 15.2f), new Vector3(3.3f, 1.9f, z0 + 13.6f),
+                new Vector3(3.2f, 1.0f, z0 + 12.2f), new Vector3(2.4f, 1.4f, z0 + 12.0f), new Vector3(1.6f, 2.6f, z0 + 15.0f),
+                new Vector3(0.9f, 2.0f, z0 + 18.2f), new Vector3(0.6f, 0.72f, z0 + 19.8f),
             };
             List<Vector3> path = new List<Vector3>();
             for (int k = 0; k < knots.Length - 1; k++)
@@ -966,7 +968,7 @@ namespace MobControl.EditorTools
                 GameObject number = new GameObject("Number");
                 number.transform.SetParent(root.transform, false);
                 // the game's numbers are small on the panel: about 30% of the gate's width for an x2 or x3
-                float numberWidth = width * 0.56f;
+                float numberWidth = width * 0.66f;
                 number.transform.position = at + facing * new Vector3(0f, height * 0.47f, -0.18f);
                 // lying back on the panel, as the game's print: foreshortened, not a sign facing the camera
                 number.transform.rotation = facing * Quaternion.Euler(22f, 0f, 0f);
@@ -1516,6 +1518,73 @@ namespace MobControl.EditorTools
         #endregion
 
         /// <summary>Gives a scaled cube the chamfered stone beam's mesh: a 0.12 m bevel whatever the beam's size.</summary>
+        private const string PREFABS = ROOT + "/Prefabs/";
+
+        /// <summary>
+        /// Tidies the generated scene for people opening it (Ugo, 2026-12-10): the reusable pieces saved as prefabs (the
+        /// cannon, the tower, one per gate, level 2) and every root under a named group. No cost at run time: a prefab is
+        /// an editor idea, the meshes and materials were already shared assets.
+        /// </summary>
+        private static void Organise(Cannon cannon, Tower tower, Gate[] gates, Gate[] nextGates)
+        {
+            Directory.CreateDirectory(PREFABS);
+            foreach (Gate gate in gates)
+            {
+                SavePrefab(gate.gameObject, gate.name.Replace(" ", "_"));
+            }
+            SavePrefab(cannon.gameObject, "Cannon");
+            SavePrefab(tower.gameObject, "Enemy_Tower");
+            GameObject next = GameObject.Find("Next Level");
+            if (next != null)
+            {
+                SavePrefab(next, "Level_2");
+            }
+            string[][] groups =
+            {
+                new[] { "Player", "Cannon" },
+                new[] { "Level 1", "Enemy Tower", "Walls", "Gate ", "Attraction Points", "Team walls" },
+                new[] { "Level 2", "Next Level" },
+                new[] { "World", "Scenery", "Main Camera", "Sun", "Render Quality" },
+                new[] { "Crowd", "Crowd " },
+                new[] { "Effects", "Bursts", "Tyre Tracks" },
+                new[] { "Interface", "HUD", "EventSystem" },
+                new[] { "Game", "Game", "Audio" },
+            };
+            foreach (GameObject root in EditorSceneManager.GetActiveScene().GetRootGameObjects())
+            {
+                foreach (string[] group in groups)
+                {
+                    bool match = false;
+                    for (int k = 1; k < group.Length; k++)
+                    {
+                        string key = group[k];
+                        match |= key.EndsWith(" ") ? root.name.StartsWith(key) : root.name == key;
+                    }
+                    if (!match || root.name == group[0] + " group")
+                    {
+                        continue;
+                    }
+                    GameObject parent = GameObject.Find("/" + group[0] + " group");
+                    if (parent == null)
+                    {
+                        parent = new GameObject(group[0] + " group");
+                    }
+                    root.transform.SetParent(parent.transform, true);
+                    break;
+                }
+            }
+        }
+
+        /// <summary>Saves a scene object as a prefab (its own file) and keeps the scene's copy linked to it.</summary>
+        private static void SavePrefab(GameObject source, string file)
+        {
+            if (PrefabUtility.IsPartOfPrefabInstance(source))
+            {
+                PrefabUtility.UnpackPrefabInstance(PrefabUtility.GetOutermostPrefabInstanceRoot(source), PrefabUnpackMode.Completely, InteractionMode.AutomatedAction);
+            }
+            PrefabUtility.SaveAsPrefabAssetAndConnect(source, PREFABS + file + ".prefab", InteractionMode.AutomatedAction);
+        }
+
         private const float BEAM_WIDTH = 0.95f;
 
         private static void Bevel(GameObject cube, float height, float width, float depth)
