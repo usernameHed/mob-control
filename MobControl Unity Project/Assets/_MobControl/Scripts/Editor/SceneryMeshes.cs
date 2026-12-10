@@ -425,6 +425,36 @@ namespace MobControl.EditorTools
             return (mesh);
         }
 
+        /// <summary>
+        /// Saves a mesh with its own normals, colours and sub-meshes, updating an existing asset of its name in place
+        /// (so objects already pointing at it keep it): for a mesh shared by several objects built in one run.
+        /// </summary>
+        public static Mesh SaveFull(Mesh mesh)
+        {
+            System.IO.Directory.CreateDirectory(FOLDER);
+            string path = FOLDER + mesh.name + ".asset";
+            Mesh existing = AssetDatabase.LoadAssetAtPath<Mesh>(path);
+            if (existing == null)
+            {
+                AssetDatabase.CreateAsset(mesh, path);
+                return (mesh);
+            }
+            existing.Clear();
+            existing.indexFormat = mesh.indexFormat;
+            existing.SetVertices(mesh.vertices);
+            existing.SetNormals(mesh.normals);
+            existing.SetColors(mesh.colors);
+            existing.subMeshCount = mesh.subMeshCount;
+            for (int s = 0; s < mesh.subMeshCount; s++)
+            {
+                existing.SetTriangles(mesh.GetTriangles(s), s);
+            }
+            existing.RecalculateBounds();
+            EditorUtility.SetDirty(existing);
+            Object.DestroyImmediate(mesh);
+            return (existing);
+        }
+
         /// <summary>Saves (or replaces) the mesh as an asset and returns the saved copy.</summary>
         public static Mesh Save(Mesh mesh)
         {

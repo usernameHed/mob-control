@@ -26188,16 +26188,6 @@
                         "script": "",
                         "ext": "",
                         "name": "*TyreTread"
-                    },
-                    {
-                        "maxWidth": 128,
-                        "maxHeight": 128,
-                        "format": "png32",
-                        "compression": "none",
-                        "quality": 100,
-                        "script": "",
-                        "ext": "",
-                        "name": "*PipeHole"
                     }
                 ]
             },

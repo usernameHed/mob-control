@@ -38,7 +38,7 @@ namespace MobControl.EditorTools
         private static readonly Color INK = new Color(0.13f, 0.11f, 0.20f);
         private static readonly Color BEAM = new Color(0.8f, 0.7f, 0.58f);
         private static readonly Color PIPE = new Color(0.40f, 0.94f, 0.19f);   // the game's pipe measures #59dd28 mid, #8dfe41 lit
-        private static readonly Color PIPE_END = new Color(0.07f, 0.09f, 0.14f);
+        private static readonly Color PIPE_END = new Color(0.17f, 0.19f, 0.23f);   // the bore: grey-blue where the sun reaches its floor, black deeper in
 
         [MenuItem("Mob Control/Setup/Build playable scene")]
         public static void Build()
@@ -49,7 +49,6 @@ namespace MobControl.EditorTools
             }
             EnsureSprite(ROOT + "/UI/MOC_Logo.png");
             EnsureTexture(ROOT + "/Art/Textures/GateBarrier.png");
-            EnsureTexture(ROOT + "/Art/Textures/PipeHole.png");
             // the baked occlusion reads the kit's meshes
             EnsureReadable(ROOT + "/Art/Models/Cannon_Classic.fbx");
             EnsureReadable(ROOT + "/Art/Models/Tower_Standard_MESH.fbx");
@@ -610,7 +609,7 @@ namespace MobControl.EditorTools
             wood.SetFloat("_ContactHeight", 0.45f);
             EditorUtility.SetDirty(wood);
             Material pipe = PipeMaterial(lit);
-            Material pipeEnd = PipeHoleMaterial();
+            Material pipeInside = PipeInsideMaterial(lit);
             GameObject root = new GameObject("Walls");
             List<Obstacle> obstacles = new List<Obstacle>();
 
@@ -647,25 +646,28 @@ namespace MobControl.EditorTools
             }
 
             // the pipe lies along the lane between the two right beams, open at both ends
-            // it rests on the sand: its lips (radius 0.71) must not sink into it
-            GameObject tube = Flat("Pipe", PrimitiveType.Cylinder, pipe, new Vector3(3.6f, 0.72f, 10.2f), new Vector3(1.2f, 3.7f, 1.2f));
-            tube.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+            // it rests on the sand: its collars (radius 0.8) must not sink into it
+            // an open tube (no caps: the mouths show its dark inside), along its local y like a cylinder primitive, so
+            // Obstacle.Pulse can swell its local x and z across it
+            const float PIPE_RADIUS = 0.6f;
+            const float PIPE_LENGTH = 7.4f;
+            Vector3 pipeCentre = new Vector3(3.6f, 0.72f, 10.2f);
+            GameObject tube = new GameObject("Pipe");
+            tube.transform.SetPositionAndRotation(pipeCentre, Quaternion.Euler(90f, 0f, 0f));
             tube.transform.SetParent(root.transform, true);
+            List<Vector3> straight = new List<Vector3> { new Vector3(0f, -PIPE_LENGTH * 0.5f, 0f), new Vector3(0f, PIPE_LENGTH * 0.5f, 0f) };
+            tube.AddComponent<MeshFilter>().sharedMesh = SceneryMeshes.Save(SweptTube("Pipe", straight, PIPE_RADIUS, 20));
+            tube.AddComponent<MeshRenderer>().sharedMaterial = pipe;
             List<Transform> mouth = new List<Transform>();
             for (int end = -1; end <= 1; end += 2)
             {
-                // a thicker lip at each mouth, as the game's pipe, and the dark inside
-                GameObject lip = Flat("Pipe lip", PrimitiveType.Cylinder, pipe, new Vector3(3.6f, 0.72f, 10.2f + end * 3.55f), new Vector3(1.42f, 0.16f, 1.42f));
-                lip.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
-                lip.transform.SetParent(root.transform, true);
-                GameObject ring = Flat("Pipe end", PrimitiveType.Cylinder, pipeEnd, new Vector3(3.6f, 0.72f, 10.2f + end * 3.72f), new Vector3(1.1f, 0.02f, 1.1f));
-                ring.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
-                ring.transform.SetParent(root.transform, true);
+                // the game's mouth: a thick rounded collar, wider than the tube, round a deep dark opening
+                Vector3 at = pipeCentre + new Vector3(0f, 0f, end * PIPE_LENGTH * 0.5f);
+                GameObject collar = PipeMouth(root.transform, end < 0 ? "Pipe mouth" : "Pipe exit", at, Vector3.forward * end, PIPE_RADIUS, pipe, pipeInside);
                 if (end < 0)
                 {
                     // the near mouth gulps each soldier going in (Obstacle.Gulp)
-                    mouth.Add(lip.transform);
-                    mouth.Add(ring.transform);
+                    mouth.Add(collar.transform);
                 }
             }
             SceneryBuilder.ContactShade(root.transform, "Pipe shade", new Vector3(3.5f, 0f, 10.2f), 1.3f, 7.6f, 0f);
@@ -778,12 +780,16 @@ namespace MobControl.EditorTools
             Shader lit = Shader.Find("MobControl/Toy");
             Material top = Material("PadTop", lit, PAD_TOP);
             Material rim = Material("PadRim", lit, PAD_RIM);
+            // the game's frame at 79 s mapped through our camera: the x2 pair in one column at x -2.65, the x3, the
+            // block and the x12 in one column at x 2.65, the beams parallel along the lane's edges
+            const float LEFT_COLUMN = -2.65f;
+            const float RIGHT_COLUMN = 2.65f;
             Gate[] gates =
             {
-                Pad("Next Gate x3", new Vector3(2.5f, 0f, z0 + 3.9f), 3, 1.7f, top, rim),
-                Pad("Next Gate x2 low", new Vector3(-2.6f, 0f, z0 + 6.5f), 2, 1.6f, top, rim),
-                Pad("Next Gate x2 high", new Vector3(-2.6f, 0f, z0 + 8.5f), 2, 1.6f, top, rim),
-                Pad("Next Gate x12", new Vector3(2.4f, 0f, z0 + 9.4f), 12, 1.6f, top, rim),
+                Pad("Next Gate x3", new Vector3(RIGHT_COLUMN, 0f, z0 + 4.2f), 3, 1.7f, top, rim),
+                Pad("Next Gate x2 low", new Vector3(LEFT_COLUMN, 0f, z0 + 6.6f), 2, 1.6f, top, rim),
+                Pad("Next Gate x2 high", new Vector3(LEFT_COLUMN, 0f, z0 + 8.5f), 2, 1.6f, top, rim),
+                Pad("Next Gate x12", new Vector3(RIGHT_COLUMN, 0f, z0 + 9.3f), 12, 1.6f, top, rim),
             };
             foreach (Gate gate in gates)
             {
@@ -791,21 +797,21 @@ namespace MobControl.EditorTools
             }
 
             Material wood = AssetDatabase.LoadAssetAtPath<Material>(MATERIALS + "Beam.mat");
-            Beam(root.transform, wood, new Vector3(-4.4f, 0f, z0 + 11.5f), BEAM_WIDTH, 12.2f, 0f);
-            Beam(root.transform, wood, new Vector3(4.4f, 0f, z0 + 11.5f), BEAM_WIDTH, 12.2f, 0f);
+            Beam(root.transform, wood, new Vector3(-4.6f, 0f, z0 + 12.55f), BEAM_WIDTH, 12.9f, 0f);
+            Beam(root.transform, wood, new Vector3(4.6f, 0f, z0 + 12.55f), BEAM_WIDTH, 12.9f, 0f);
 
-            // the red block guarding the x12: a red crate with its hit points on its face
+            // the red block guarding the x12: a red crate with its hit points on its face, the x12 right behind it
             Material red = Material("NextBlock", lit, new Color(0.93f, 0.2f, 0.27f));
-            GameObject block = Flat("Next Block", PrimitiveType.Cube, red, new Vector3(2.4f, 0.8f, z0 + 7.2f), new Vector3(3.0f, 1.6f, 1.1f));
-            Bevel(block, 1.6f, 3.0f, 1.1f);
+            GameObject block = Flat("Next Block", PrimitiveType.Cube, red, new Vector3(RIGHT_COLUMN, 0.8f, z0 + 7.6f), new Vector3(3.0f, 1.6f, 1.5f));
+            Bevel(block, 1.6f, 3.0f, 1.5f);
             block.transform.SetParent(root.transform, true);
-            SceneryBuilder.ContactShade(root.transform, "Block shade", new Vector3(2.35f, 0f, z0 + 7.25f), 3.0f, 1.1f, 0f);
+            SceneryBuilder.ContactShade(root.transform, "Block shade", new Vector3(RIGHT_COLUMN - 0.05f, 0f, z0 + 7.65f), 3.0f, 1.5f, 0f);
             Texture2D fifty = AssetDatabase.LoadAssetAtPath<Texture2D>(ROOT + "/UI/BlockLabel_50.png");
             if (fifty != null)
             {
                 GameObject label = new GameObject("Block number");
                 label.transform.SetParent(root.transform, false);
-                label.transform.position = new Vector3(2.4f, 0.85f, z0 + 6.6f);
+                label.transform.position = new Vector3(RIGHT_COLUMN, 0.85f, z0 + 6.8f);
                 // on the block's front face
                 label.transform.rotation = Quaternion.identity;
                 // taller than its picture: the camera sees the upright face foreshortened
@@ -819,72 +825,260 @@ namespace MobControl.EditorTools
                 labelRenderer.shadowCastingMode = ShadowCastingMode.Off;
             }
 
-            // the pipe: up the middle from its mouth, over to the right in a hairpin, back up across itself to the tower
+            // the pipe, the game's path in 3D (its frame at 79 s, several more as soldiers come out): a mouth on the sand
+            // at the bottom middle facing the camera, a straight tube climbing away up the lane to a tall apex, over to
+            // the right and down a long slant toward the camera, a hairpin on the sand, back up the lane on the ground
+            // along the right side, then a turn left to its far mouth, lifted a little and facing the camera
             Material pipe = PipeMaterial(lit);
-            Material pipeEnd = PipeHoleMaterial();
-            const float RADIUS = 0.6f;
-            Vector3[] knots =
-            {
-                // a tall arch standing in the air (the game's reads as an upside-down U), then back up past it
-                new Vector3(0f, 0.72f, z0 + 6.4f), new Vector3(0f, 0.8f, z0 + 11f), new Vector3(0.1f, 2.4f, z0 + 14.6f),
-                new Vector3(1.2f, 3.8f, z0 + 15.8f), new Vector3(2.7f, 3.4f, z0 + 15.2f), new Vector3(3.3f, 1.9f, z0 + 13.6f),
-                new Vector3(3.2f, 1.0f, z0 + 12.2f), new Vector3(2.4f, 1.4f, z0 + 12.0f), new Vector3(1.6f, 2.6f, z0 + 15.0f),
-                new Vector3(0.9f, 2.0f, z0 + 18.2f), new Vector3(0.6f, 0.72f, z0 + 19.8f),
-            };
-            List<Vector3> path = new List<Vector3>();
-            for (int k = 0; k < knots.Length - 1; k++)
-            {
-                for (int step = 0; step < 8; step++)
-                {
-                    path.Add(Vector3.Lerp(knots[k], knots[k + 1], step / 8f));
-                }
-            }
-            path.Add(knots[knots.Length - 1]);
-            for (int pass = 0; pass < 8; pass++)
-            {
-                for (int k = 1; k < path.Count - 1; k++)
-                {
-                    path[k] = path[k] * 0.5f + (path[k - 1] + path[k + 1]) * 0.25f;
-                }
-            }
+            Material pipeInside = PipeInsideMaterial(lit);
+            // a little fatter than level 1's: the game's second pipe measures ~10% wider on the same gates
+            const float RADIUS = 0.66f;
+            const float REST = 0.78f;   // the tube's centre when it lies on the sand
+            // straights and round bends, fitted so the path lands on the game's frame through our camera (its apex is
+            // 5 m up: from this camera that is what the game's hump needs)
+            TubePath route = new TubePath(new Vector3(0f, REST, z0 + 6.2f), Vector3.forward);
+            route.Straight(0.6f, 2);
+            route.Turn(new Vector3(0.06f, 0.6f, 0.7986f), 1.6f, 8);
+            route.Straight(6f, 8);
+            route.Turn(new Vector3(0.08f, -0.65f, -0.7557f), 1.3f, 16);
+            // down to the sand, where it bends onto the lane: the straight is as long as that takes
+            route.StraightDownTo(REST, Vector3.forward, 0.9f, 8);
+            route.Turn(Vector3.forward, 0.9f, 14);
+            route.Straight(7f, 8);
+            route.Turn(new Vector3(-0.93f, 0f, -0.37f), 1.3f, 12);
+            route.Straight(0.6f, 4);
+            // the far mouth lifts a little toward the camera, as the game's
+            route.Turn(new Vector3(-0.7f, 0.4f, -0.59f), 1.0f, 8);
+            route.Straight(0.4f, 2);
+            List<Vector3> path = route.Points;
             GameObject loop = new GameObject("Level 2 pipe");
             loop.transform.SetParent(root.transform, false);
             loop.AddComponent<MeshFilter>().sharedMesh = SceneryMeshes.Save(SweptTube("LoopPipe", path, RADIUS, 16));
             loop.AddComponent<MeshRenderer>().sharedMaterial = pipe;
-            Vector3[] mouths = { path[0], path[path.Count - 1] };
-            for (int m = 0; m < mouths.Length; m++)
-            {
-                Vector3 mouth = mouths[m];
-                GameObject lip = Flat("Pipe lip", PrimitiveType.Cylinder, pipe, mouth, new Vector3(1.42f, 0.16f, 1.42f));
-                lip.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
-                lip.transform.SetParent(root.transform, true);
-                GameObject hole = Flat("Pipe end", PrimitiveType.Cylinder, pipeEnd, mouth + new Vector3(0f, 0f, m == 0 ? -0.17f : 0.17f), new Vector3(1.1f, 0.02f, 1.1f));
-                hole.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
-                hole.transform.SetParent(root.transform, true);
-            }
-            SceneryBuilder.Decal(root.transform, "Pipe shade", "SoftRect.png", new Color(0.62f, 0.34f, 0.12f, 0.5f), new Vector3(1.4f, 0f, z0 + 13f), 4.4f, 13.5f, 0f);
+            // a collar at each end, facing along the path out of the tube
+            PipeMouth(root.transform, "Pipe mouth", path[0], (path[0] - path[1]).normalized, RADIUS, pipe, pipeInside);
+            PipeMouth(root.transform, "Pipe exit", path[path.Count - 1], (path[path.Count - 1] - path[path.Count - 2]).normalized, RADIUS, pipe, pipeInside);
+            SceneryBuilder.Decal(root.transform, "Pipe shade", "SoftRect.png", new Color(0.62f, 0.34f, 0.12f, 0.5f), new Vector3(1.6f, 0f, z0 + 13f), 4.6f, 13.5f, 0f);
 
-            // the next tower: the first one's look, nothing more (no hit points, nothing fires)
+            // the next tower: the first one's look, nothing more (no hit points, nothing fires); up on the left as the
+            // game's, clear of the pipe's far mouth
             GameObject tower = Object.Instantiate(firstTower.gameObject);
             tower.name = "Next Tower";
             Object.DestroyImmediate(tower.GetComponent<Tower>());
-            tower.transform.position = firstTower.transform.position + new Vector3(-1.5f, 0f, z0 + 0.8f);
+            tower.transform.position = new Vector3(-2.6f, firstTower.transform.position.y, z0 + 23.5f);
             tower.transform.SetParent(root.transform, true);
             SetStatic(loop);
             return (gates);
         }
 
-        /// <summary>A round tube along a path (rings facing along it), closed by nothing: its ends get lips.</summary>
+        /// <summary>
+        /// A tube's centre line drawn like a plumber bends pipe: straights and round bends of a set radius, each bend
+        /// turning the heading toward a new one in the plane of both. No kinks, no twist: every bend is a true arc.
+        /// </summary>
+        private sealed class TubePath
+        {
+            public readonly List<Vector3> Points = new List<Vector3>();
+            private Vector3 _at;
+            private Vector3 _heading;
+
+            public TubePath(Vector3 start, Vector3 heading)
+            {
+                _at = start;
+                _heading = heading.normalized;
+                Points.Add(start);
+            }
+
+            public void Straight(float length, int steps)
+            {
+                for (int s = 1; s <= steps; s++)
+                {
+                    Points.Add(_at + _heading * (length * s / steps));
+                }
+                _at = Points[Points.Count - 1];
+            }
+
+            public void Turn(Vector3 heading, float radius, int steps)
+            {
+                Vector3 to = heading.normalized;
+                float cos = Mathf.Clamp(Vector3.Dot(_heading, to), -1f, 1f);
+                float angle = Mathf.Acos(cos);
+                // the bend's inward axis: the part of the new heading square to the old one
+                Vector3 inward = (to - _heading * cos).normalized;
+                Vector3 from = _at;
+                for (int s = 1; s <= steps; s++)
+                {
+                    float t = angle * s / steps;
+                    Points.Add(from + inward * (radius * (1f - Mathf.Cos(t))) + _heading * (radius * Mathf.Sin(t)));
+                }
+                _at = Points[Points.Count - 1];
+                _heading = to;
+            }
+
+            /// <summary>
+            /// Goes straight, descending, exactly as far as needed so that the bend onto `nextHeading` (radius `radius`,
+            /// to be called next) ends at `height`.
+            /// </summary>
+            public void StraightDownTo(float height, Vector3 nextHeading, float radius, int steps)
+            {
+                Vector3 to = nextHeading.normalized;
+                float cos = Mathf.Clamp(Vector3.Dot(_heading, to), -1f, 1f);
+                float angle = Mathf.Acos(cos);
+                Vector3 inward = (to - _heading * cos).normalized;
+                float bendDrop = inward.y * radius * (1f - Mathf.Cos(angle)) + _heading.y * radius * Mathf.Sin(angle);
+                float length = (height - _at.y - bendDrop) / _heading.y;
+                if (length < 0.1f)
+                {
+                    Debug.LogWarning("[Builder] pipe path: no room to descend to " + height + " (needs " + length + ")");
+                    length = 0.1f;
+                }
+                Straight(length, steps);
+            }
+        }
+
+        /// <summary>
+        /// The pipe's mouth as the game's: a thick collar with rounded edges, wider than the tube, round a deep opening
+        /// whose inside darkens toward a black back. `outward` is the way the opening faces. The mesh runs along its
+        /// local y like a cylinder primitive, so Obstacle.Gulp can squeeze its local x and z.
+        /// </summary>
+        private static GameObject PipeMouth(Transform parent, string name, Vector3 at, Vector3 outward, float radius, Material pipe, Material inside)
+        {
+            const int SIDES = 24;
+            float outer = radius * 1.33f;
+            float hole = radius * 0.8f;
+            float front = radius * 0.22f;
+            float back = -radius * 0.5f;
+            float corner = radius * 0.13f;
+            // the collar's cross-section (r, y) with its normal, round the loop, corners as quarter arcs
+            List<Vector4> profile = new List<Vector4>();
+            Arc(profile, hole + corner, front - corner, corner, 180f, 90f);
+            Arc(profile, outer - corner, front - corner, corner, 90f, 0f);
+            Arc(profile, outer - corner, back + corner, corner, 0f, -90f);
+            Arc(profile, hole + corner, back + corner, corner, -90f, -180f);
+            List<Vector3> vertices = new List<Vector3>();
+            List<Vector3> normals = new List<Vector3>();
+            List<Color> colours = new List<Color>();
+            List<int> collar = new List<int>();
+            List<int> dark = new List<int>();
+            Revolve(profile, SIDES, 1f, vertices, normals, colours, collar, false);
+            // the inside: the tube's bore from the collar's rounded inner edge to a black back, a little way in; the
+            // occlusion (vertex colour r, read by the Toy shader) fades it to black, its floor keeps a touch of light
+            List<Vector4> bore = new List<Vector4>
+            {
+                new Vector4(hole, front - corner, 1f, 0f), new Vector4(hole, back, 0.55f, 0f),
+                new Vector4(hole, back - radius * 0.9f, 0.14f, 0f), new Vector4(hole * 0.98f, back - radius * 2.2f, 0f, 0f),
+                new Vector4(0f, back - radius * 2.2f, 0f, 0f),
+            };
+            Revolve(bore, SIDES, -1f, vertices, normals, colours, dark, true);
+            Mesh mesh = new Mesh();
+            mesh.name = "PipeMouth";
+            mesh.SetVertices(vertices);
+            mesh.SetNormals(normals);
+            mesh.SetColors(colours);
+            mesh.subMeshCount = 2;
+            mesh.SetTriangles(collar, 0);
+            mesh.SetTriangles(dark, 1);
+            mesh.RecalculateBounds();
+            GameObject mouth = new GameObject(name);
+            mouth.transform.SetParent(parent, false);
+            mouth.transform.SetPositionAndRotation(at, Quaternion.FromToRotation(Vector3.up, outward));
+            // one asset for every mouth of that radius, updated in place so the earlier mouths keep it
+            mesh.name = "PipeMouth_" + Mathf.RoundToInt(radius * 100f);
+            mouth.AddComponent<MeshFilter>().sharedMesh = SceneryMeshes.SaveFull(mesh);
+            MeshRenderer renderer = mouth.AddComponent<MeshRenderer>();
+            renderer.sharedMaterials = new Material[] { pipe, inside };
+            return (mouth);
+        }
+
+        /// <summary>Quarter arc of a profile: (r, y, nr, ny) points round (cr, cy), from one angle to the other.</summary>
+        private static void Arc(List<Vector4> profile, float cr, float cy, float radius, float fromDegrees, float toDegrees)
+        {
+            const int STEPS = 4;
+            for (int s = 0; s <= STEPS; s++)
+            {
+                float a = Mathf.Lerp(fromDegrees, toDegrees, s / (float)STEPS) * Mathf.Deg2Rad;
+                Vector2 n = new Vector2(Mathf.Cos(a), Mathf.Sin(a));
+                profile.Add(new Vector4(cr + n.x * radius, cy + n.y * radius, n.x, n.y));
+            }
+        }
+
+        /// <summary>
+        /// Turns a profile (r, y, nr, ny) round the y axis into a surface. `facing` 1 keeps the profile's normal, -1
+        /// flips it (a bore seen from inside). With `shaded`, the profile's z is the occlusion (vertex colour r).
+        /// </summary>
+        private static void Revolve(List<Vector4> profile, int sides, float facing, List<Vector3> vertices, List<Vector3> normals, List<Color> colours, List<int> triangles, bool shaded)
+        {
+            int first = vertices.Count;
+            for (int p = 0; p < profile.Count; p++)
+            {
+                Vector4 point = profile[p];
+                Vector2 n = shaded ? ProfileNormal(profile, p) : new Vector2(point.z, point.w);
+                for (int s = 0; s <= sides; s++)
+                {
+                    float a = s * Mathf.PI * 2f / sides;
+                    Vector3 radial = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
+                    vertices.Add(radial * point.x + Vector3.up * point.y);
+                    normals.Add((radial * n.x + Vector3.up * n.y).normalized * facing);
+                    float ao = shaded ? point.z : 1f;
+                    colours.Add(new Color(ao, ao, ao, 1f).linear);
+                }
+            }
+            int ring = sides + 1;
+            for (int p = 0; p < profile.Count - 1; p++)
+            {
+                for (int s = 0; s < sides; s++)
+                {
+                    int a0 = first + p * ring + s;
+                    int b0 = a0 + ring;
+                    // wound to face the way the normal points, whichever way the profile runs
+                    Vector3 geometric = Vector3.Cross(vertices[b0] - vertices[a0], vertices[b0 + 1] - vertices[a0]);
+                    bool flip = Vector3.Dot(geometric, normals[a0] + normals[b0] + normals[b0 + 1]) < 0f;
+                    Quad(triangles, a0, b0, b0 + 1, a0 + 1, flip);
+                }
+            }
+        }
+
+        private static void Quad(List<int> triangles, int a, int b, int c, int d, bool flip)
+        {
+            if (flip)
+            {
+                triangles.Add(a); triangles.Add(c); triangles.Add(b);
+                triangles.Add(a); triangles.Add(d); triangles.Add(c);
+                return;
+            }
+            triangles.Add(a); triangles.Add(b); triangles.Add(c);
+            triangles.Add(a); triangles.Add(c); triangles.Add(d);
+        }
+
+        /// <summary>The outward normal of a profile at a point: square to the line through its neighbours.</summary>
+        private static Vector2 ProfileNormal(List<Vector4> profile, int p)
+        {
+            Vector4 before = profile[Mathf.Max(p - 1, 0)];
+            Vector4 after = profile[Mathf.Min(p + 1, profile.Count - 1)];
+            Vector2 along = new Vector2(after.x - before.x, after.y - before.y).normalized;
+            // the profile runs downward along the bore: the outward normal is to its right (away from the axis)
+            return (new Vector2(-along.y, along.x));
+        }
+
+        /// <summary>
+        /// A round tube along a path (rings facing along it), open at both ends: they get collars (PipeMouth). The
+        /// rings' frame is carried along the path (parallel transport), so a bend in any direction keeps the tube
+        /// smooth and untwisted.
+        /// </summary>
         private static Mesh SweptTube(string name, List<Vector3> path, float radius, int sides)
         {
             List<Vector3> vertices = new List<Vector3>();
             List<Vector3> normals = new List<Vector3>();
             List<int> triangles = new List<int>();
+            Vector3 side = Vector3.right;
             for (int p = 0; p < path.Count; p++)
             {
                 Vector3 forward = (path[Mathf.Min(p + 1, path.Count - 1)] - path[Mathf.Max(p - 1, 0)]).normalized;
-                // the lane's sideways axis, square to the path: the loop stands in the y-z plane, so it never lines up
-                Vector3 side = Vector3.ProjectOnPlane(Vector3.right, forward).normalized;
+                if (p == 0)
+                {
+                    // the first ring's sideways axis: the lane's, or anything square to the path when it runs along x
+                    side = Mathf.Abs(forward.x) < 0.9f ? Vector3.right : Vector3.up;
+                }
+                side = Vector3.ProjectOnPlane(side, forward).normalized;
                 Vector3 up = Vector3.Cross(forward, side);
                 for (int s = 0; s < sides; s++)
                 {
@@ -900,12 +1094,10 @@ namespace MobControl.EditorTools
                     for (int s = 0; s < sides; s++)
                     {
                         int s1 = (s + 1) % sides;
-                        triangles.Add(a0 + s);
-                        triangles.Add(b0 + s);
-                        triangles.Add(b0 + s1);
-                        triangles.Add(a0 + s);
-                        triangles.Add(b0 + s1);
-                        triangles.Add(a0 + s1);
+                        // wound to face outward whichever way the frame turned out (a path along y flips its handedness)
+                        Vector3 geometric = Vector3.Cross(vertices[b0 + s] - vertices[a0 + s], vertices[b0 + s1] - vertices[a0 + s]);
+                        bool flip = Vector3.Dot(geometric, normals[a0 + s] + normals[b0 + s] + normals[b0 + s1]) < 0f;
+                        Quad(triangles, a0 + s, b0 + s, b0 + s1, a0 + s1, flip);
                     }
                 }
             }
@@ -1121,26 +1313,30 @@ namespace MobControl.EditorTools
         private static Material PipeMaterial(Shader lit)
         {
             Material pipe = Material("Pipe", lit, PIPE);
-            // strong contrast across it, as the game's: a bright shine down its lit side, a deep green on the other
-            pipe.SetFloat("_Gloss", 0.8f);
-            pipe.SetFloat("_Shine", 0.75f);
-            pipe.SetFloat("_Fresnel", 0.2f);
+            // strong contrast across it, as the game's: a saturated lime down its lit side (#85fe3f, never white: the
+            // game's pipe is matte, no hard shine), a deep green on the other
+            pipe.SetFloat("_Gloss", 0.3f);
+            pipe.SetFloat("_Shine", 0f);
+            pipe.SetFloat("_Fresnel", 0.12f);
             pipe.SetColor("_ShadeColor", new Color(0.18f, 0.36f, 0.22f));
             EditorUtility.SetDirty(pipe);
             return (pipe);
         }
 
         /// <summary>
-        /// The pipe's opening: a baked picture (PipeHole.png: dark at the top, the inside floor lit warm grey at the
-        /// bottom, an inner shadow round the rim) instead of flat black, unlit, as the game's.
+        /// The pipe's bore behind each mouth: a dark grey-blue that the sun still shades (its floor a touch lighter than
+        /// its ceiling, as the game's), going black with the baked occlusion toward the back. No shine, no rim.
         /// </summary>
-        private static Material PipeHoleMaterial()
+        private static Material PipeInsideMaterial(Shader lit)
         {
-            Material hole = Material("PipeEnd", Shader.Find("MobControl/Overlay"), Color.white);
-            hole.SetTexture("_MainTex", AssetDatabase.LoadAssetAtPath<Texture2D>(ROOT + "/Art/Textures/PipeHole.png"));
-            hole.renderQueue = 3005;
-            EditorUtility.SetDirty(hole);
-            return (hole);
+            Material inside = Material("PipeInside", lit, PIPE_END);
+            inside.SetFloat("_Gloss", 0f);
+            inside.SetFloat("_Shine", 0f);
+            inside.SetFloat("_Fresnel", 0f);
+            inside.SetFloat("_Contact", 0f);
+            inside.SetColor("_ShadeColor", new Color(0.3f, 0.32f, 0.4f));
+            EditorUtility.SetDirty(inside);
+            return (inside);
         }
 
         private static PuffRenderer BuildPuffs()
