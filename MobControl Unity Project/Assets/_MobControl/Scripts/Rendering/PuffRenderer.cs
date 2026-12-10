@@ -35,6 +35,9 @@ namespace MobControl.Rendering
         public const int DUST = 13;
         // the tower turret's shot at a blue soldier near it: flies from BoltFrom to its target
         public const int BOLT = 14;
+        // tyre marks on the sand: along the lane while driving (TRACK), across it while rolling on the rail (TRACK_ACROSS)
+        public const int TRACK = 15;
+        public const int TRACK_ACROSS = 16;
         private const int QUADS = 7;
 
         [SerializeField] private Material _material = null;

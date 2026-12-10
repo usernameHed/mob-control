@@ -528,6 +528,12 @@ namespace MobControl.Gameplay
                 float back = _cannon.Speed > 0f ? -0.75f : 0.75f;
                 _puffs.Burst(_cannon.X + back * 0.6f, -0.3f + (Random.value - 0.5f) * 0.3f, PuffRenderer.DUST, _time);
             }
+            // and its tyres print the sand as it rolls, as the game's (Ugo, 2026-12-10)
+            if (Mathf.Abs(_cannon.Speed) > 0.8f && _fxTime >= _trackAt)
+            {
+                _trackAt = _fxTime + 0.05f;
+                _puffs.Burst(_cannon.X, 0f, PuffRenderer.TRACK_ACROSS, _fxTime);
+            }
 
             // between the front's start and the turn the reds hold their line; at the turn the wall charges
             _sim.RedHoldZ = _time >= _frontAt && !_turned ? _frontLineZ : float.MinValue;
@@ -1078,6 +1084,7 @@ namespace MobControl.Gameplay
         private float _driveTo;
         private float _driveStartX;
         private float _dustAt;
+        private float _trackAt;
 
         /// <summary>The soldiers left on the level pop away with it, a few a frame, each in a small puff.</summary>
         private void PopCrowd()
@@ -1174,6 +1181,11 @@ namespace MobControl.Gameplay
                 // one burst draws both wheels' lines
                 _dustAt = t + 0.06f;
                 _puffs.Burst(_cannon.X, _cannon.DriveZ - 0.5f, PuffRenderer.DUST, _fxTime);
+            }
+            if (speed > 1f && _fxTime >= _trackAt)
+            {
+                _trackAt = _fxTime + 0.03f;
+                _puffs.Burst(_cannon.X, _cannon.DriveZ - 0.1f, PuffRenderer.TRACK, _fxTime);
             }
             if (t < start + 2.25f)
             {
