@@ -211,6 +211,9 @@ land on the same project.
   alpha channel on small colour tables (Palette_Tower.png.meta), a luna.json override does not change the format.
 - **Shader code Luna cannot convert is dropped silently** (soldiers drew magenta): `step(a, b) * step(c, d)` broke it,
   plain arithmetic works. Check every shader change in a Luna build.
+- **Double-sided meshes get striped in Luna**: its mesh export merges vertices at the same spot (`linkCloseVertices`),
+  so a leaf's front and back faces share normals and shade in stripes. Mesh override `"name": "*Leaf"` with
+  `linkCloseVertices: false` fixed the palms.
 - Colour space is Linear: colours picked from the game's screen must go through `Color.linear` before vertex colours
   or shader constants, or they come out pale.
 - A new texture imported as Sprite defaults to **Multiple**: set `spriteImportMode = Single` or `LoadAssetAtPath<Sprite>` is null.

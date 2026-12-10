@@ -26231,7 +26231,15 @@
                     "simplificationPercentage": 30,
                     "linkCloseVertices": true
                 },
-                "overrides": []
+                "overrides": [
+                    {
+                        "halfPrecision": false,
+                        "useSimplification": false,
+                        "simplificationPercentage": 30,
+                        "linkCloseVertices": false,
+                        "name": "*Leaf"
+                    }
+                ]
             },
             "animations": {
                 "default": {
