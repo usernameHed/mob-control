@@ -173,9 +173,9 @@ Shader "MobControl/Crowd"
                 soldier = lerp(soldier, lightColour, smoothstep(0.82, 0.97, key));
                 soldier = lerp(shadeColour, soldier, lerp(0.5, 1.0, saturate(input.ao * 1.3)));
                 half3 lit = lerp(soldier, champ, input.giant);
-                // just shot, as the game's: it leaves the barrel glowing yellow, turns orange, then back to its own colour
-                // (#ffd728 then #fa9628, linear); no white phase, the halo round it is the Puff muzzle's
-                half3 hot = lerp(half3(0.95, 0.3, 0.02), half3(1.0, 0.68, 0.02), saturate((saturate(input.flash) - 0.45) * 4.0));
+                // just shot: it leaves the barrel a pale ice blue, turns light sky blue, then back to its own colour (Ugo,
+                // 2026-12-10: the game's yellow then orange read too close to the reds); linear values
+                half3 hot = lerp(half3(0.22, 0.62, 1.0), half3(0.42, 0.8, 1.0), saturate((saturate(input.flash) - 0.45) * 4.0));
                 hot = hot * (0.8 + 0.4 * light) + spot;
                 // a gate's clone keeps the old pop: gold for an instant, then white, then its own colour
                 half cloneFlash = saturate(-input.flash);
