@@ -972,8 +972,9 @@ namespace MobControl.EditorTools
                 GameObject number = new GameObject("Number");
                 number.transform.SetParent(root.transform, false);
                 // the game's numbers are small on the panel: about 30% of the gate's width for an x2 or x3
-                float numberWidth = width * 0.66f;
-                number.transform.position = at + facing * new Vector3(0f, height * 0.47f, -0.18f);
+                float numberWidth = width * 0.5f;
+                // centred a little high on the panel: the game's number never touches the white foot line
+                number.transform.position = at + facing * new Vector3(0f, height * 0.5f, -0.18f);
                 // lying back on the panel, as the game's print: foreshortened, not a sign facing the camera
                 number.transform.rotation = facing * Quaternion.Euler(22f, 0f, 0f);
                 number.transform.localScale = new Vector3(numberWidth, numberWidth * 0.5f, 1f);
