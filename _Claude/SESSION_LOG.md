@@ -70,6 +70,12 @@ about 300 lines, move the oldest entries word for word to `SESSION_HISTORY.md` (
   `~/Library/Application Support/DashAsk/sent/` (`index.jsonl`, grep it), every run is told so (dashboard 0e01ed1).
 - Claude plugin's local chats get the same note (UnityEssentials 610ddef6, here in 16c7253). Older temp files were mostly gone.
 
+## 2026-12-10: Claude window, videos over 95 MB
+
+- Ugo: let me drop videos bigger than 90 MB. Done (UE 1e3d8b9d, here fd36a1f): up to 1 GB, sent in 50 MB pieces like the
+  web page (worker/uploads.ts already took them), 10 min a piece (a piece took ~145 s here: the old 120 s cap failed it).
+  Tested on the live dashboard with curl: 120 MB in 3 pieces, read back identical.
+
 ## 2026-12-10: Claude window, replies
 
 - Ugo: a click on a reply's quote should go to its message; no Reply on a video's right-click.
