@@ -69,6 +69,9 @@ namespace MobControl.Gameplay
         private float _rockPitchSpeed;
         private float _rockRoll;
         private float _rockRollSpeed;
+        // the top (barrel and body) dragged round by the hull's turn, then swinging back to face up the lane
+        private float _rockYaw;
+        private float _rockYawSpeed;
         private float _forwardSpeed;
         private float _lastHullYaw;
         private float _lastX;
@@ -204,6 +207,8 @@ namespace MobControl.Gameplay
             float rollTarget = Mathf.Clamp(yawRate * 0.025f, -8f, 8f);
             Spring(ref _rockPitch, ref _rockPitchSpeed, pitchTarget, dt);
             Spring(ref _rockRoll, ref _rockRollSpeed, rollTarget, dt);
+            // carried along by the hull (less than it turns), back to straight once it stops, with a little overshoot
+            Spring(ref _rockYaw, ref _rockYawSpeed, Mathf.Clamp(yawRate * 0.07f, -28f, 28f), dt);
         }
 
         private static void Spring(ref float angle, ref float speed, float target, float dt)
@@ -241,7 +246,7 @@ namespace MobControl.Gameplay
             Rock(dt, forward);
             // the turn's lean is about the hull's own length, so it turns with the hull
             Vector3 hullLength = Quaternion.Euler(0f, HullYaw, 0f) * Vector3.right;
-            transform.rotation = Quaternion.AngleAxis(_rockRoll, hullLength) * Quaternion.Euler(_pitch + _rockPitch, _lean * 0.6f, _lean);
+            transform.rotation = Quaternion.AngleAxis(_rockRoll, hullLength) * Quaternion.Euler(_pitch + _rockPitch, _lean * 0.6f + _rockYaw, _lean);
             // it rocks on its wheels, not round its middle: nose up on the back wheels, nose down on the front ones
             float axle = HullYaw > 45f ? WheelHalf.x : WheelHalf.y;
             Vector3 pivot = new Vector3(0f, 0f, _rockPitch < 0f ? -axle : axle);
@@ -256,7 +261,8 @@ namespace MobControl.Gameplay
             }
             if (_hull != null)
             {
-                _hull.localRotation = Quaternion.Euler(0f, HullYaw, 0f);
+                // the whole cannon carries the top's swing: the hull takes it back off, so only the top swings
+                _hull.localRotation = Quaternion.Euler(0f, HullYaw - _rockYaw, 0f);
             }
             // charged: the cannon turns gold at once in a white flash, as in the game, and glows
             if (Charged != _isGold && _goldTexture != null)
