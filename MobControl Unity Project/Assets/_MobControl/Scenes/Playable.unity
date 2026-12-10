@@ -3994,10 +3994,10 @@ MonoBehaviour:
   _blueSpeed: 3.8
   _redSpeed: 2.2
   _towerHp: 240
-  _waveSize: 11
+  _waveSize: 14
   _waveInterval: 4.6
   _introRed: 6
-  _trickleInterval: 1.1
+  _trickleInterval: 0.85
   _trickleSize: 2
   _waveWindup: 0.6
   _wallPace: 0.35
@@ -4016,10 +4016,10 @@ MonoBehaviour:
   _turnAt: 32
   _towerLeftAtTurn: 3
   _frontAt: 10
-  _frontWaveSize: 22
+  _frontWaveSize: 27
   _frontWaveInterval: 3
   _frontLineZ: 10.5
-  _frontMaxRed: 30
+  _frontMaxRed: 36
   _autoEndAt: 48
   _replayOnEnd: 0
   _soldierSize: 1
