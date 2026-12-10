@@ -34,6 +34,8 @@ namespace MobControl.Gameplay
         public float HullYaw;
         // half the wheel spacing, metres: x across the axles, y front to back
         public Vector2 WheelHalf;
+        // the middle of the wheels from the cannon's pivot, on the hull's own axes (scaled)
+        private Vector3 _wheelMid;
         private float _lastDriveZ;
         // where a shot appears, in front of the barrel
         public const float MUZZLE_Z = 1.6f;
@@ -87,7 +89,13 @@ namespace MobControl.Gameplay
             {
                 Vector3 p = Vector3.Scale(_wheels[i].localPosition, _baseScale);
                 WheelHalf = new Vector2(Mathf.Max(WheelHalf.x, Mathf.Abs(p.x)), Mathf.Max(WheelHalf.y, Mathf.Abs(p.z)));
+                _wheelMid += p / _wheels.Length;
             }
+            if (_hull != null)
+            {
+                _wheelMid += Vector3.Scale(_hull.localPosition, _baseScale);
+            }
+            _wheelMid.y = 0f;
             _target = X;
             _baseColorId = Shader.PropertyToID("_BaseColor");
             _baseMapId = Shader.PropertyToID("_BaseMap");
@@ -142,34 +150,17 @@ namespace MobControl.Gameplay
         }
 
         /// <summary>
-        /// Where the two tyre tracks are laid (world, on the ground): the middle of each side's wheels, the sides being
-        /// left and right while the hull drives along the lane, front and back while it rolls across on the rail.
+        /// Where the two tyre tracks are laid (world, on the ground): either side of the wheels, left and right while the
+        /// hull drives along the lane, front and back while it rolls across on the rail. Taken from where the cannon
+        /// travels, not from the wheels: the lean into a drag and the shot's recoil would swing the strips (Ugo, 2026-12-10).
         /// </summary>
         public void TrackPoints(out Vector3 first, out Vector3 second)
         {
-            Vector3 centre = transform.position;
-            Vector3 a = Vector3.zero;
-            Vector3 b = Vector3.zero;
-            int na = 0;
-            int nb = 0;
-            bool along = HullYaw > 45f;
-            for (int i = 0; i < _wheels.Length; i++)
-            {
-                Vector3 p = _wheels[i].position;
-                bool firstSide = along ? p.x < centre.x : p.z < centre.z;
-                if (firstSide)
-                {
-                    a += p;
-                    na++;
-                }
-                else
-                {
-                    b += p;
-                    nb++;
-                }
-            }
-            first = na > 0 ? a / na : centre;
-            second = nb > 0 ? b / nb : centre;
+            Quaternion yaw = Quaternion.Euler(0f, HullYaw, 0f);
+            Vector3 centre = new Vector3(X, 0f, DriveZ) + yaw * _wheelMid;
+            Vector3 side = yaw * new Vector3(0f, 0f, WheelHalf.y);
+            first = centre - side;
+            second = centre + side;
         }
 
         public void Shake()
