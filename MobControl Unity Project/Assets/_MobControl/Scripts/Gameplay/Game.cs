@@ -757,6 +757,7 @@ namespace MobControl.Gameplay
         [SerializeField] private float _turretReach = 7f;
         private float _turretAt;
         private int _boltTarget = -1;
+        private float _boltTargetSpawn;
         private float _boltHitAt;
 
         private void Turret()
@@ -767,7 +768,9 @@ namespace MobControl.Gameplay
                 int i = _boltTarget;
                 _boltTarget = -1;
                 CrowdState s = _state;
-                if (s.Team[i] == CrowdState.BLUE && s.Tunnel[i] <= 0f)
+                // the same soldier, not a fresh one spawned into the slot after the target died mid-flight (it killed
+                // soldiers straight out of the cannon, Ugo 2026-12-10)
+                if (s.Team[i] == CrowdState.BLUE && s.Tunnel[i] <= 0f && s.Spawn[i] == _boltTargetSpawn)
                 {
                     _puffs.Burst(s.X[i], s.Z[i], PuffRenderer.CANCEL, _fxTime);
                     s.Hp[i] -= 1f;
@@ -814,6 +817,7 @@ namespace MobControl.Gameplay
             _puffs.Burst(state.X[target], state.Z[target], PuffRenderer.BOLT, _fxTime);
             _tower.Fired();
             _boltTarget = target;
+            _boltTargetSpawn = state.Spawn[target];
             // the fireball's flight (Puff.shader BOLT_FLIGHT): the soldier dies as it lands
             _boltHitAt = _time + 0.4f;
         }
