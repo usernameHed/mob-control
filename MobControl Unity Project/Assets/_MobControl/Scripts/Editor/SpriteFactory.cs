@@ -80,7 +80,7 @@ namespace MobControl.EditorTools
         {
             const int size = 128;
             const int samples = 4;
-            const float outline = 0.04f;
+            const float outline = 0.035f;
             Color navy = new Color(0.07f, 0.11f, 0.33f);
             Texture2D texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
             Color[] pixels = new Color[size * size];
@@ -118,8 +118,10 @@ namespace MobControl.EditorTools
         /// <summary>Signed distance to the speaker glyph (negative inside), in the icon's -0.5..0.5 square.</summary>
         private static float SpeakerGlyph(float u, float v, bool off)
         {
-            const float scale = 0.8f;
-            u = u * scale + (off ? 0.03f : 0f);
+            // the waves stand clear of the cone: at phone size (about 30 px) the outlines of the first wave and the cone
+            // ran together (Ugo, 2026-12-10)
+            const float scale = 0.9f;
+            u = u * scale + 0.04f;
             v *= scale;
             float body = RoundBox(u + 0.25f, v, 0.075f, 0.1f, 0.035f);
             // the cone: a trapezoid widening to the right, its corners rounded by an inset
@@ -135,15 +137,15 @@ namespace MobControl.EditorTools
             float d = Mathf.Min(body, cone);
             if (off)
             {
-                const float cx = 0.25f;
+                const float cx = 0.26f;
                 const float arm = 0.1f;
                 float cross = Mathf.Min(Segment(u, v, cx - arm, -arm, cx + arm, arm), Segment(u, v, cx - arm, arm, cx + arm, -arm)) - 0.045f;
                 d = Mathf.Min(d, cross);
             }
             else
             {
-                d = Mathf.Min(d, Arc(u, v, 0.02f, 0.15f, 0.042f, 0.85f));
-                d = Mathf.Min(d, Arc(u, v, 0.02f, 0.29f, 0.042f, 0.85f));
+                d = Mathf.Min(d, Arc(u, v, 0.08f, 0.15f, 0.04f, 0.8f));
+                d = Mathf.Min(d, Arc(u, v, 0.08f, 0.28f, 0.04f, 0.8f));
             }
             return (d / scale);
         }
