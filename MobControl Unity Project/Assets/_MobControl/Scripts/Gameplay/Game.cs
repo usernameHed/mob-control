@@ -117,6 +117,11 @@ namespace MobControl.Gameplay
         [SerializeField] private Cannon _cannon = null;
         [SerializeField] private Tower _tower = null;
         [SerializeField] private Gate[] _gates = new Gate[0];
+        // the next level, built ahead on the lane: after a win the cannon drives there and the ad ends on its call to play
+        [SerializeField] private Gate[] _nextGates = new Gate[0];
+        [SerializeField] private float _nextLevelZ = 40f;
+        [LunaPlaygroundField("Intro: the cannon drives in from (m back), 0 = none", 38, "Gameplay")]
+        [SerializeField] private float _introDistance = 16f;
         [SerializeField] private Obstacle[] _obstacles = new Obstacle[0];
         [SerializeField] private AttractionPoint[] _points = new AttractionPoint[0];
         // every TeamWall under this object is read at start: add one by duplicating a child
@@ -149,7 +154,7 @@ namespace MobControl.Gameplay
         private int _shots;
         private const float POP_TIME = 0.18f;
 
-        private enum Phase { Playing, Finishing, Ended }
+        private enum Phase { Intro, Playing, Finishing, Driving, Ended }
 
         private CrowdState _state;
         private CrowdSim _sim;
@@ -291,8 +296,28 @@ namespace MobControl.Gameplay
             _cannon.LaneHalfWidth = LANE_HALF_WIDTH - 0.8f;
             _tower.Init(_towerHp);
             _hud.Init(_towerHp, _showFps);
-            _hud.SetGateLabels(_gates);
+            _labelGates = new Gate[_gates.Length + _nextGates.Length];
+            for (int i = 0; i < _gates.Length; i++)
+            {
+                _labelGates[i] = _gates[i];
+            }
+            for (int i = 0; i < _nextGates.Length; i++)
+            {
+                _nextGates[i].Init(20 + i);
+                _labelGates[_gates.Length + i] = _nextGates[i];
+            }
+            _hud.SetGateLabels(_labelGates);
             _cameraBase = _camera.transform.position;
+            if (_introDistance > 0f)
+            {
+                // the game's arrival: the cannon drives in from the lane behind, then the hand shows how to play
+                _phase = Phase.Intro;
+                StartDrive(-_introDistance, 0f);
+                _cannon.DriveZ = -_introDistance;
+                _cameraZ = -_introDistance;
+                _hud.SuspendTutorial();
+                _hud.SetMeterVisible(false);
+            }
             _drawCrowd = DevSwitches.Get("crowd", 1f) > 0.5f;
             _drawPuffs = DevSwitches.Get("puffs", 1f) > 0.5f;
             _runSim = DevSwitches.Get("sim", 1f) > 0.5f;
@@ -347,7 +372,8 @@ namespace MobControl.Gameplay
                     LunaBridge.OpenStore(_replayOnEnd);
                 }
                 Draw();
-                _hud.Tick(dt, _gates, _tower, _cannon.transform.position, _charge / _championCharge, false);
+                _fxTime += dt;
+                _hud.Tick(dt, _labelGates, _tower, _cannon.transform.position, _charge / _championCharge, false);
                 return;
             }
 
@@ -355,7 +381,12 @@ namespace MobControl.Gameplay
             {
                 _cannon.IgnoreUntilRelease = true;
             }
-            if (_phase == Phase.Playing)
+            _fxTime += dt;
+            if (_phase == Phase.Intro || _phase == Phase.Driving)
+            {
+                Drive(dt);
+            }
+            else if (_phase == Phase.Playing)
             {
                 Play(dt);
             }
@@ -379,9 +410,9 @@ namespace MobControl.Gameplay
                 }
             }
 
-            for (int i = 0; i < _gates.Length; i++)
+            for (int i = 0; i < _labelGates.Length; i++)
             {
-                _gates[i].Tick(dt);
+                _labelGates[i].Tick(dt);
             }
 
             if (_tunnel != null)
@@ -401,7 +432,7 @@ namespace MobControl.Gameplay
                 _puffs.Burst(chimney.x + (Random.value - 0.5f) * 0.6f, chimney.z, PuffRenderer.SMOKE, _time);
             }
             Draw();
-            _hud.Tick(dt, _gates, _tower, _cannon.transform.position, _charge / _championCharge, _charged);
+            _hud.Tick(dt, _labelGates, _tower, _cannon.transform.position, _charge / _championCharge, _charged);
             _hud.SetTowerHp(_tower.Hp);
             if (_fps != null)
             {
@@ -411,12 +442,14 @@ namespace MobControl.Gameplay
 
         private void LateUpdate()
         {
+            Vector3 shake = Vector3.zero;
             if (_shake > 0f)
             {
                 _shake = Mathf.Max(0f, _shake - Time.deltaTime * 3f);
                 float s = _shake * _shake * 0.35f;
-                _camera.transform.position = _cameraBase + new Vector3(Mathf.Sin(Time.time * 47f) * s, Mathf.Sin(Time.time * 39f) * s, 0f);
+                shake = new Vector3(Mathf.Sin(Time.time * 47f) * s, Mathf.Sin(Time.time * 39f) * s, 0f);
             }
+            _camera.transform.position = _cameraBase + new Vector3(0f, 0f, _cameraZ) + shake;
         }
 
         private void Play(float dt)
@@ -917,7 +950,17 @@ namespace MobControl.Gameplay
             float wait = _won ? 1.8f : 1.4f;
             if (_finishTimer >= wait)
             {
-                End();
+                if (_won && _nextLevelZ > 0f)
+                {
+                    // on to the next level, as the game does: the cannon drives there, the camera after it
+                    _phase = Phase.Driving;
+                    StartDrive(0f, _nextLevelZ);
+                    _hud.SetMeterVisible(false);
+                }
+                else
+                {
+                    End();
+                }
             }
         }
 
@@ -931,6 +974,73 @@ namespace MobControl.Gameplay
             _audio.SetMuted(!_audio.Muted);
             _hud.SetMuted(_audio.Muted);
             return (true);
+        }
+
+        private Gate[] _labelGates = new Gate[0];
+        // an effects clock that never waits (puffs during the intro, before the game's clock starts)
+        private float _fxTime;
+        private float _cameraZ;
+        private float _driveClock;
+        private float _driveFrom;
+        private float _driveTo;
+        private float _driveStartX;
+        private float _dustAt;
+
+        private void StartDrive(float from, float to)
+        {
+            _driveClock = 0f;
+            _driveFrom = from;
+            _driveTo = to;
+            _driveStartX = _cannon.X;
+            _dustAt = 0f;
+        }
+
+        // smootherstep: eases in and out with no jerk at either end
+        private static float Ease(float t)
+        {
+            t = Mathf.Clamp01(t);
+            return (t * t * t * (t * (t * 6f - 15f) + 10f));
+        }
+
+        /// <summary>
+        /// The game's drive between levels (from its footage): the cannon rolls to the middle of its rail, drives off
+        /// ahead of the camera (it climbs the screen), the camera eases after it and the cannon settles back on its rail
+        /// at the bottom, two trails of dust behind its wheels.
+        /// </summary>
+        private void Drive(float dt)
+        {
+            _driveClock += dt;
+            float t = _driveClock;
+            _cannon.X = Mathf.Lerp(_driveStartX, 0f, Ease(t / 0.45f));
+            float before = _cannon.DriveZ;
+            _cannon.DriveZ = Mathf.Lerp(_driveFrom, _driveTo, Ease((t - 0.35f) / 1.6f));
+            _cameraZ = Mathf.Lerp(_driveFrom, _driveTo, Ease((t - 0.35f) / 2.15f));
+            float speed = (_cannon.DriveZ - before) / Mathf.Max(dt, 0.0001f);
+            if (speed > 1.5f && t >= _dustAt)
+            {
+                _dustAt = t + 0.045f;
+                _puffs.Burst(_cannon.X - 0.42f, _cannon.DriveZ - 0.5f, PuffRenderer.SMOKE, _fxTime);
+                _puffs.Burst(_cannon.X + 0.42f, _cannon.DriveZ - 0.5f, PuffRenderer.SMOKE, _fxTime);
+            }
+            if (t < 2.6f)
+            {
+                return;
+            }
+            _cannon.DriveZ = _driveTo;
+            _cameraZ = _driveTo;
+            if (_phase == Phase.Intro)
+            {
+                _phase = Phase.Playing;
+                _hud.ShowTutorial();
+                _hud.SetMeterVisible(true);
+                return;
+            }
+            // arrived: the next level waits, the hand shows how to play it, a tap opens the store
+            _phase = Phase.Ended;
+            _blockTapUntil = Time.unscaledTime + 0.6f;
+            _hud.ShowNextLevel();
+            LunaBridge.EndCardShown();
+            LunaBridge.GameEnded();
         }
 
         private void End()
@@ -952,7 +1062,7 @@ namespace MobControl.Gameplay
             CrowdState s = _state;
             int count = s.Count;
             float now = _time;
-            _puffs.Now = now;
+            _puffs.Now = _fxTime;
             _blue.Clear();
             _red.Clear();
             if (_champions != null)

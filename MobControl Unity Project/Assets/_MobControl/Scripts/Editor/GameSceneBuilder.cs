@@ -27,6 +27,8 @@ namespace MobControl.EditorTools
 
         public const float LANE_HALF_WIDTH = 5f;
         public const float TOWER_Z = 19.2f;
+        // the next level, ahead on the lane: the cannon drives there after a win (Game.Drive), the ad ends on it
+        public const float NEXT_LEVEL_Z = 40f;
 
         private static readonly Color SAND = new Color(0.98f, 0.84f, 0.50f);
         private static readonly Color WATER = new Color(0.46f, 0.90f, 0.86f);
@@ -71,6 +73,8 @@ namespace MobControl.EditorTools
             Tower tower = BuildTower();
             Gate[] gates = BuildGates();
             Obstacle[] obstacles = BuildWalls();
+            // after the walls: it reuses their beam material
+            Gate[] nextGates = BuildNextLevel(tower);
             AttractionPoint[] points = BuildPoints();
             Transform teamWalls = BuildTeamWalls();
             CrowdGpuRenderer blue = BuildCrowd("Crowd Blue", "Crowd_Blue", new Color(0.2f, 0.55f, 1f), false, 512);
@@ -90,7 +94,7 @@ namespace MobControl.EditorTools
             PuffRenderer puffs = BuildPuffs();
             GameAudio audio = BuildAudio();
             FpsCounter fps;
-            Hud hud = BuildHud(camera, gates.Length, font, out fps);
+            Hud hud = BuildHud(camera, gates.Length + nextGates.Length, font, out fps);
 
             GameObject gameObject = new GameObject("Game");
             Game game = gameObject.AddComponent<Game>();
@@ -102,6 +106,13 @@ namespace MobControl.EditorTools
             serialized.FindProperty("_puffs").objectReferenceValue = puffs;
             serialized.FindProperty("_cannon").objectReferenceValue = cannon;
             serialized.FindProperty("_tower").objectReferenceValue = tower;
+            SerializedProperty nextList = serialized.FindProperty("_nextGates");
+            nextList.arraySize = nextGates.Length;
+            for (int i = 0; i < nextGates.Length; i++)
+            {
+                nextList.GetArrayElementAtIndex(i).objectReferenceValue = nextGates[i];
+            }
+            serialized.FindProperty("_nextLevelZ").floatValue = NEXT_LEVEL_Z;
             SerializedProperty gateList = serialized.FindProperty("_gates");
             gateList.arraySize = gates.Length;
             for (int i = 0; i < gates.Length; i++)
@@ -592,6 +603,143 @@ namespace MobControl.EditorTools
             return (obstacle);
         }
 
+        /// <summary>
+        /// Level 2, NEXT_LEVEL_Z ahead: an x3 then x2 on the left, a green pipe doing a full loop in the air on the right
+        /// between two beams, a tower like the first one. Nothing plays there: the cannon arrives, the hand shows how to
+        /// play it and a tap opens the store.
+        /// </summary>
+        private static Gate[] BuildNextLevel(Tower firstTower)
+        {
+            float z0 = NEXT_LEVEL_Z;
+            GameObject root = new GameObject("Next Level");
+            Shader lit = Shader.Find("MobControl/Toy");
+            Material top = Material("PadTop", lit, PAD_TOP);
+            Material rim = Material("PadRim", lit, PAD_RIM);
+            Gate[] gates =
+            {
+                Pad("Next Gate x3", new Vector3(-1.1f, 0f, z0 + 3.8f), 3, 1.6f, top, rim),
+                Pad("Next Gate x2", new Vector3(-1.05f, 0f, z0 + 7.4f), 2, 1.5f, top, rim),
+            };
+            foreach (Gate gate in gates)
+            {
+                gate.transform.SetParent(root.transform, true);
+            }
+
+            Material wood = AssetDatabase.LoadAssetAtPath<Material>(MATERIALS + "Beam.mat");
+            Beam(root.transform, wood, new Vector3(0.85f, 0f, z0 + 9.0f), 0.9f, 8.0f, 0f);
+            Beam(root.transform, wood, new Vector3(-3.4f, 0f, z0 + 11.5f), 0.9f, 4.4f, -18f);
+
+            // the loop: one turn of a corkscrew standing in the plane the camera faces (its view is pitched 53 degrees),
+            // so it reads as a full ring on screen, in along the lane at the bottom, out further on; the joins are
+            // rounded by smoothing the path
+            Material pipe = Material("Pipe", lit, PIPE);
+            Material pipeEnd = Material("PipeEnd", lit, PIPE_END);
+            const float RADIUS = 0.6f;
+            const float LOOP = 1.9f;
+            Vector3 up = Quaternion.Euler(CAMERA_PITCH, 0f, 0f) * Vector3.up;
+            Vector3 bottom = new Vector3(3.2f, 0.72f, z0 + 7.2f);
+            Vector3 centre = bottom + up * LOOP;
+            List<Vector3> path = new List<Vector3>();
+            for (int k = 0; k <= 10; k++)
+            {
+                path.Add(new Vector3(bottom.x, 0.72f, z0 + 3.6f + (bottom.z - z0 - 3.6f) * k / 10f));
+            }
+            const float ADVANCE = 2.6f;
+            for (int k = 1; k <= 72; k++)
+            {
+                float a = -Mathf.PI * 0.5f + k / 72f * Mathf.PI * 2f;
+                path.Add(centre + Vector3.right * (Mathf.Cos(a) * LOOP) + up * (Mathf.Sin(a) * LOOP) + Vector3.forward * (ADVANCE * k / 72f));
+            }
+            Vector3 last = path[path.Count - 1];
+            for (int k = 1; k <= 10; k++)
+            {
+                path.Add(new Vector3(last.x, 0.72f, last.z + 3.4f * k / 10f));
+            }
+            for (int pass = 0; pass < 6; pass++)
+            {
+                for (int k = 1; k < path.Count - 1; k++)
+                {
+                    path[k] = path[k] * 0.5f + (path[k - 1] + path[k + 1]) * 0.25f;
+                }
+            }
+            float centreZ = centre.z;
+            GameObject loop = new GameObject("Loop pipe");
+            loop.transform.SetParent(root.transform, false);
+            loop.AddComponent<MeshFilter>().sharedMesh = SceneryMeshes.Save(SweptTube("LoopPipe", path, RADIUS, 16));
+            loop.AddComponent<MeshRenderer>().sharedMaterial = pipe;
+            Vector3[] mouths = { path[0], path[path.Count - 1] };
+            foreach (Vector3 mouth in mouths)
+            {
+                GameObject lip = Flat("Pipe lip", PrimitiveType.Cylinder, pipe, mouth, new Vector3(1.42f, 0.16f, 1.42f));
+                lip.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+                lip.transform.SetParent(root.transform, true);
+                GameObject hole = Flat("Pipe end", PrimitiveType.Cylinder, pipeEnd, mouth + new Vector3(0f, 0f, mouth.z < centreZ ? -0.17f : 0.17f), new Vector3(1.0f, 0.02f, 1.0f));
+                hole.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+                hole.transform.SetParent(root.transform, true);
+            }
+            SceneryBuilder.Decal(root.transform, "Loop shade", "SoftRect.png", new Color(0.62f, 0.34f, 0.12f, 0.5f), new Vector3(3.2f, 0f, centreZ), 4.6f, 10.4f, 0f);
+
+            // the next tower: the first one's look, nothing more (no hit points, nothing fires)
+            GameObject tower = Object.Instantiate(firstTower.gameObject);
+            tower.name = "Next Tower";
+            Object.DestroyImmediate(tower.GetComponent<Tower>());
+            tower.transform.position = firstTower.transform.position + new Vector3(0f, 0f, z0);
+            tower.transform.SetParent(root.transform, true);
+            SetStatic(loop);
+            return (gates);
+        }
+
+        /// <summary>A round tube along a path (rings facing along it), closed by nothing: its ends get lips.</summary>
+        private static Mesh SweptTube(string name, List<Vector3> path, float radius, int sides)
+        {
+            List<Vector3> vertices = new List<Vector3>();
+            List<Vector3> normals = new List<Vector3>();
+            List<int> triangles = new List<int>();
+            for (int p = 0; p < path.Count; p++)
+            {
+                Vector3 forward = (path[Mathf.Min(p + 1, path.Count - 1)] - path[Mathf.Max(p - 1, 0)]).normalized;
+                // the lane's sideways axis, square to the path: the loop stands in the y-z plane, so it never lines up
+                Vector3 side = Vector3.ProjectOnPlane(Vector3.right, forward).normalized;
+                Vector3 up = Vector3.Cross(forward, side);
+                for (int s = 0; s < sides; s++)
+                {
+                    float a = s * Mathf.PI * 2f / sides;
+                    Vector3 n = side * Mathf.Cos(a) + up * Mathf.Sin(a);
+                    vertices.Add(path[p] + n * radius);
+                    normals.Add(n);
+                }
+                if (p > 0)
+                {
+                    int a0 = (p - 1) * sides;
+                    int b0 = p * sides;
+                    for (int s = 0; s < sides; s++)
+                    {
+                        int s1 = (s + 1) % sides;
+                        triangles.Add(a0 + s);
+                        triangles.Add(b0 + s);
+                        triangles.Add(b0 + s1);
+                        triangles.Add(a0 + s);
+                        triangles.Add(b0 + s1);
+                        triangles.Add(a0 + s1);
+                    }
+                }
+            }
+            Mesh mesh = new Mesh();
+            mesh.name = name;
+            mesh.SetVertices(vertices);
+            mesh.SetNormals(normals);
+            // the Toy shader reads its baked shading from vertex colours: none would draw it black
+            Color[] colours = new Color[vertices.Count];
+            for (int c = 0; c < colours.Length; c++)
+            {
+                colours[c] = Color.white;
+            }
+            mesh.colors = colours;
+            mesh.SetTriangles(triangles, 0);
+            mesh.RecalculateBounds();
+            return (mesh);
+        }
+
         private static Gate[] BuildGates()
         {
             Shader lit = Shader.Find("MobControl/Toy");
@@ -893,6 +1041,12 @@ namespace MobControl.EditorTools
             // the glove presses over the band, as the game's
             handImage.transform.SetAsLastSibling();
             serialized.FindProperty("_tutorial").objectReferenceValue = tutorialGroup;
+            // the last screen after a win: the game's logo over the next level, the tutorial hand under it
+            Image nextLogo = Panel(canvasRect, "Next level logo", logo, Color.white, new Vector2(0f, 430f), new Vector2(700f, 375f));
+            nextLogo.preserveAspect = true;
+            nextLogo.raycastTarget = false;
+            nextLogo.gameObject.SetActive(false);
+            serialized.FindProperty("_nextLogo").objectReferenceValue = nextLogo.rectTransform;
             serialized.FindProperty("_hand").objectReferenceValue = handImage.rectTransform;
             serialized.FindProperty("_ring").objectReferenceValue = ringImage.rectTransform;
             serialized.FindProperty("_ringImage").objectReferenceValue = ringImage;

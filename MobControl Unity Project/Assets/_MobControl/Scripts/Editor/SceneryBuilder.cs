@@ -136,7 +136,7 @@ namespace MobControl.EditorTools
             sand.SetFloat("_Smoothness", 0.08f);
             GameObject beach = new GameObject("Beach");
             beach.transform.SetParent(root, false);
-            beach.AddComponent<MeshFilter>().sharedMesh = SceneryMeshes.Save(SceneryMeshes.Beach(-18f, 66f, 1.5f));
+            beach.AddComponent<MeshFilter>().sharedMesh = SceneryMeshes.Save(SceneryMeshes.Beach(-40f, 112f, 1.5f));
             MeshRenderer beachRenderer = beach.AddComponent<MeshRenderer>();
             beachRenderer.sharedMaterial = sand;
             beachRenderer.shadowCastingMode = ShadowCastingMode.Off;
@@ -144,11 +144,11 @@ namespace MobControl.EditorTools
             // the sand darkens toward both shores (one long decal), then a warm orange slope at its edge: the game's lane
             // reads as a raised strip of sand, its edges shaded orange down to the water
             Material shade = OverlayMaterial("BeachShade", overlay, "BeachShade.png", new Color(0.55f, 0.36f, 0.16f, 1f));
-            Add("BeachShade", shade, s_quad, Matrix4x4.TRS(new Vector3(0f, 0.012f, 24f), Quaternion.identity, new Vector3(15.5f, 1f, 90f)));
+            Add("BeachShade", shade, s_quad, Matrix4x4.TRS(new Vector3(0f, 0.012f, 36f), Quaternion.identity, new Vector3(15.5f, 1f, 152f)));
             Material wet = OverlayMaterial("WetSand", overlay, null, new Color(0.8f, 0.42f, 0.16f, 1f));
             for (int side = -1; side <= 1; side += 2)
             {
-                Add("WetSand", wet, SceneryMeshes.Save(SceneryMeshes.ShoreBand("Wet" + (side < 0 ? "L" : "R"), side, -18f, 66f, 1f, -1.1f, 0.2f, 0f, 0.42f, 0.62f)), Matrix4x4.Translate(new Vector3(0f, 0.013f, 0f)));
+                Add("WetSand", wet, SceneryMeshes.Save(SceneryMeshes.ShoreBand("Wet" + (side < 0 ? "L" : "R"), side, -40f, 112f, 1f, -1.1f, 0.2f, 0f, 0.42f, 0.62f)), Matrix4x4.Translate(new Vector3(0f, 0.013f, 0f)));
             }
 
             // a soft pale aqua foam on the water side only (the game shows no white line on its sand), and a fainter
@@ -156,8 +156,8 @@ namespace MobControl.EditorTools
             Material foam = OverlayMaterial("Foam", overlay, null, new Color(0.88f, 1f, 0.96f, 1f));
             for (int side = -1; side <= 1; side += 2)
             {
-                Add("Foam", foam, SceneryMeshes.Save(SceneryMeshes.ShoreBand("Foam" + (side < 0 ? "L" : "R"), side, -18f, 66f, 1f, 0.15f, 0.95f, 0f, 0.5f, 0f)), Matrix4x4.Translate(new Vector3(0f, 0.015f, 0f)));
-                Add("Foam", foam, SceneryMeshes.Save(SceneryMeshes.ShoreBand("Wave" + (side < 0 ? "L" : "R"), side, -18f, 66f, 1f, 1.35f, 2.0f, 0f, 0.25f, 0f)), Matrix4x4.Translate(new Vector3(0f, 0.015f, 0f)));
+                Add("Foam", foam, SceneryMeshes.Save(SceneryMeshes.ShoreBand("Foam" + (side < 0 ? "L" : "R"), side, -40f, 112f, 1f, 0.15f, 0.95f, 0f, 0.5f, 0f)), Matrix4x4.Translate(new Vector3(0f, 0.015f, 0f)));
+                Add("Foam", foam, SceneryMeshes.Save(SceneryMeshes.ShoreBand("Wave" + (side < 0 ? "L" : "R"), side, -40f, 112f, 1f, 1.35f, 2.0f, 0f, 0.25f, 0f)), Matrix4x4.Translate(new Vector3(0f, 0.015f, 0f)));
             }
         }
 
@@ -172,6 +172,11 @@ namespace MobControl.EditorTools
             Add("Rail", rail, s_sphere, Matrix4x4.TRS(new Vector3(half, 0.13f, 0f), Quaternion.identity, Vector3.one * 0.26f));
             Matrix4x4 far = Matrix4x4.TRS(new Vector3(0f, 0.015f, towerZ + 8.8f), Quaternion.identity, new Vector3(laneHalfWidth * 2f - 0.3f, 0.03f, 0.14f));
             Add("Rail", rail, s_cylinder, near);
+            // the next level's rail, where the cannon stops after its drive (GameSceneBuilder.NEXT_LEVEL_Z)
+            float next = GameSceneBuilder.NEXT_LEVEL_Z;
+            Add("Rail", rail, s_cylinder, Matrix4x4.Translate(new Vector3(0f, 0f, next)) * near);
+            Add("Rail", rail, s_sphere, Matrix4x4.TRS(new Vector3(-half, 0.13f, next), Quaternion.identity, Vector3.one * 0.26f));
+            Add("Rail", rail, s_sphere, Matrix4x4.TRS(new Vector3(half, 0.13f, next), Quaternion.identity, Vector3.one * 0.26f));
             Add("Rail", rail, PrimitiveMesh(PrimitiveType.Cube), far);
         }
 
@@ -187,7 +192,11 @@ namespace MobControl.EditorTools
             {
                 { -1f, -4.6f, -0.2f, 0.35f, 0.8f }, { 1f, -5.2f, -0.2f, 0.30f, 0.8f }, { -1f, 5.5f, 0.1f, 0.3f, 0.72f }, { 1f, 21f, -0.8f, 0.25f, 1.0f },
                 { -1f, 28.7f, 0.3f, 0.2f, 1.1f }, { 1f, 29.5f, 0.2f, 0.2f, 1.05f }, { -1f, 38f, 0.8f, 0.15f, 1.2f }, { 1f, 40f, 0.6f, 0.15f, 1.15f },
-                { 1f, 1.5f, 0.3f, 0.3f, 0.7f }, { -1f, 19f, 0.6f, 0.2f, 0.8f }
+                { 1f, 1.5f, 0.3f, 0.3f, 0.7f }, { -1f, 19f, 0.6f, 0.2f, 0.8f },
+                // the drive in from behind, and the next level (GameSceneBuilder.NEXT_LEVEL_Z ahead)
+                { -1f, -14f, -0.2f, 0.3f, 0.85f }, { 1f, -11f, -0.1f, 0.3f, 0.8f }, { -1f, 35.6f, -0.2f, 0.35f, 0.8f },
+                { 1f, 35f, -0.2f, 0.3f, 0.8f }, { -1f, 45.5f, 0.1f, 0.3f, 0.72f }, { 1f, 61f, -0.8f, 0.25f, 1.0f },
+                { -1f, 59f, 0.6f, 0.2f, 0.8f }, { 1f, 41.5f, 0.3f, 0.3f, 0.7f }
             };
             for (int i = 0; i < spots.GetLength(0); i++)
             {

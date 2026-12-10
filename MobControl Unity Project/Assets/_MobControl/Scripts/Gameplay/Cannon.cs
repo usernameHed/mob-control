@@ -26,6 +26,8 @@ namespace MobControl.Gameplay
         public bool Held;
         public bool Charged;
         public bool TouchedOnce;
+        // how far along the lane it has driven (the level intro, the drive to the next level): added to its depth
+        public float DriveZ;
         // where a shot appears, in front of the barrel
         public const float MUZZLE_Z = 1.6f;
 
@@ -132,7 +134,7 @@ namespace MobControl.Gameplay
             float wobble = Mathf.Sin(Time.time * 40f) * _shake * 0.25f;
             // on each shot it jumps back a hand's width and comes back, squashed then stretched
             float k = _kick * _kick;
-            transform.position = new Vector3(X + wobble, 0f, -0.32f * k);
+            transform.position = new Vector3(X + wobble, 0f, -0.32f * k + DriveZ);
             transform.localScale = new Vector3(_baseScale.x * (1f + 0.12f * k), _baseScale.y * (1f - 0.10f * k), _baseScale.z * (1f - 0.12f * k));
             // it leans into the drag, as the game's cannon rolling on its rail, and rocks back on each shot
             float speed = dt > 0f ? (X - _lastX) / dt : 0f;

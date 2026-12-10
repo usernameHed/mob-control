@@ -107,7 +107,8 @@ namespace MobControl.Rendering
             int i = _next;
             puffs[i].x = x;
             puffs[i].y = z;
-            puffs[i].z = now;
+            // the renderer's own clock (Game sets Now every frame, even while the game clock waits for the first hold)
+            puffs[i].z = Now;
             puffs[i].w = kind;
             _next = (i + 1) % SLOTS;
             _dirty = true;

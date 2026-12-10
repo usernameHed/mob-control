@@ -26,6 +26,9 @@ namespace MobControl.Gameplay
         [SerializeField] private Image _ringImage = null;
         [SerializeField] private Image _swish = null;
         [SerializeField] private CanvasGroup _tutorial = null;
+        // the next level's call to play: the game's logo over the tutorial hand (the ad's last screen after a win)
+        [SerializeField] private RectTransform _nextLogo = null;
+        private float _nextTime = -1f;
         [SerializeField] private RectTransform _meter = null;
         [SerializeField] private RectTransform _meterFill = null;
         [SerializeField] private Image _meterFillImage = null;
@@ -154,6 +157,42 @@ namespace MobControl.Gameplay
             _tutorialShown = false;
         }
 
+        /// <summary>Gone at once (the cannon is still driving in); ShowTutorial brings it back.</summary>
+        public void SuspendTutorial()
+        {
+            _tutorialShown = false;
+            _tutorialAlpha = 0f;
+            _tutorial.alpha = 0f;
+        }
+
+        public void ShowTutorial()
+        {
+            _tutorialShown = true;
+            _tutorialClock = 0f;
+            _tutorial.gameObject.SetActive(true);
+        }
+
+        public void SetMeterVisible(bool visible)
+        {
+            _meter.gameObject.SetActive(visible);
+        }
+
+        /// <summary>The last screen after a win: the next level waits, the hand shows how to play it, the logo on top.</summary>
+        public void ShowNextLevel()
+        {
+            _endShown = true;
+            _bannerTime = -1f;
+            _bannerGroup.alpha = 0f;
+            _meter.gameObject.SetActive(false);
+            _release.alpha = 0f;
+            ShowTutorial();
+            if (_nextLogo != null)
+            {
+                _nextLogo.gameObject.SetActive(true);
+                _nextTime = 0f;
+            }
+        }
+
         public void ShowBanner(string text, Color colour)
         {
             _banner.text = text;
@@ -236,6 +275,7 @@ namespace MobControl.Gameplay
             TickTutorial(dt, cannon);
             TickBanner(dt);
             TickEndCard(dt);
+            TickNextLogo(dt);
         }
 
         private void TickTutorial(float dt, Vector2 cannon)
@@ -250,6 +290,8 @@ namespace MobControl.Gameplay
                 }
                 return;
             }
+            _tutorialAlpha = Mathf.MoveTowards(_tutorialAlpha, 1f, dt * 4f);
+            _tutorial.alpha = _tutorialAlpha;
             // the hand presses on the cannon and slides left and right: hold, and drag
             _tutorialClock += dt;
             float t = _tutorialClock;
@@ -301,6 +343,19 @@ namespace MobControl.Gameplay
             float scale = inT * overshoot;
             _banner.rectTransform.localScale = new Vector3(scale, scale, 1f);
             _bannerGroup.alpha = _bannerTime > 2.2f ? Mathf.Clamp01(1f - (_bannerTime - 2.2f) / 0.5f) : inT;
+        }
+
+        private void TickNextLogo(float dt)
+        {
+            if (_nextTime < 0f || _nextLogo == null)
+            {
+                return;
+            }
+            // pops in with an overshoot, then breathes
+            _nextTime += dt;
+            float k = Mathf.Clamp01(_nextTime / 0.35f);
+            float pop = k < 1f ? k * (1f + 0.3f * Mathf.Sin(k * Mathf.PI)) : 1f + 0.04f * Mathf.Sin((_nextTime - 0.35f) * 4f);
+            _nextLogo.localScale = new Vector3(pop, pop, 1f);
         }
 
         private void TickEndCard(float dt)

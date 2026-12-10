@@ -22,10 +22,11 @@ namespace MobControl.EditorTools
             return (width + 0.25f * Mathf.Sin(z * 0.31f + phase) + 0.12f * Mathf.Sin(z * 0.87f + phase * 2f));
         }
 
-        private static readonly float[] SHORE_Z = { -20f, -6f, 0f, 4f, 9f, 13f, 17f, 22f, 26f, 30f, 36f, 70f };
+        // past z 36 the next level repeats the first one's shape, NEXT_LEVEL_Z (40) further
+        private static readonly float[] SHORE_Z = { -20f, -6f, 0f, 4f, 9f, 13f, 17f, 22f, 26f, 30f, 36f, 40f, 44f, 49f, 53f, 57f, 62f, 66f, 70f, 76f, 120f };
         // half-widths measured on the game's frame (sand edge through the camera): 5.4 at the cannon, 6.1 along the walls,
         // 4.5 past the tower
-        private static readonly float[] SHORE_W = { 6.0f, 5.6f, 5.5f, 5.9f, 6.15f, 6.0f, 5.9f, 5.4f, 4.8f, 4.5f, 4.4f, 4.4f };
+        private static readonly float[] SHORE_W = { 6.0f, 5.6f, 5.5f, 5.9f, 6.15f, 6.0f, 5.9f, 5.4f, 4.8f, 4.5f, 4.4f, 5.5f, 5.9f, 6.15f, 6.0f, 5.9f, 5.4f, 4.8f, 4.5f, 4.4f, 4.4f };
 
         private static float Table(float z, float[] zs, float[] ws)
         {
