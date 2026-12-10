@@ -534,7 +534,8 @@ namespace MobControl.Gameplay
                 // the faster it rolls, the thicker the dust (Ugo, 2026-12-10)
                 _smokeAt = _time + Mathf.Clamp(0.3f / Mathf.Abs(_cannon.Speed), 0.025f, 0.11f);
                 float back = _cannon.Speed > 0f ? -0.75f : 0.75f;
-                _puffs.Burst(_cannon.X + back * 0.6f, -0.3f + (Random.value - 0.5f) * 0.3f, PuffRenderer.DUST, _time);
+                _puffs.WheelHalf = _cannon.WheelHalf;
+                _puffs.Burst(_cannon.X + back * 0.6f, 0f, PuffRenderer.DUST, _time);
             }
 
 
@@ -1186,6 +1187,7 @@ namespace MobControl.Gameplay
                 while (_cannon.DriveZ - _dustZ >= PuffRenderer.DRIVE_DUST_STEP)
                 {
                     _dustZ += PuffRenderer.DRIVE_DUST_STEP;
+                    _puffs.WheelHalf = _cannon.WheelHalf;
                     _puffs.Burst(_cannon.X, _dustZ - 0.5f, PuffRenderer.DRIVE_DUST, _fxTime);
                 }
             }

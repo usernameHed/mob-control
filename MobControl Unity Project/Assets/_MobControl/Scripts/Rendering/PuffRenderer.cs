@@ -57,6 +57,8 @@ namespace MobControl.Rendering
         public float Now;
         // the tower turret's muzzle: kind BOLT flies from here
         public Vector3 BoltFrom;
+        // half the cannon's wheel spacing (x across, y front to back): the dust lines start behind each wheel
+        public Vector2 WheelHalf = new Vector2(0.5f, 0.5f);
 
         private void Awake()
         {
@@ -152,6 +154,7 @@ namespace MobControl.Rendering
         {
             _instance.SetFloat(_nowId, Now);
             _instance.SetVector("_BoltFrom", BoltFrom);
+            _instance.SetVector("_WheelHalf", WheelHalf);
             if (_dirty)
             {
                 _instance.SetVectorArray(_puffsId, _puffs);

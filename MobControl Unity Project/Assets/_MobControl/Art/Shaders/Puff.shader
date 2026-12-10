@@ -31,6 +31,8 @@ Shader "MobControl/Puff"
             float _Now;
             // where the tower's turret bolts leave from (kind 14 flies from here to its x, z)
             float4 _BoltFrom;
+            // half the cannon's wheel spacing: x across its axles, y front to back (Cannon.WheelHalf)
+            float4 _WheelHalf;
             float _Life;
             sampler2D _MainTex;
             // the turret's fireball: its flight (Game.Turret lands the hit after the same time), then the impact
@@ -153,7 +155,7 @@ Shader "MobControl/Puff"
                 fly = coin > 0.5 ? spread * (0.5 + 1.4 * frac(petal * 0.618 + input.which.x * 0.37)) : fly;
                 rise = coin > 0.5 ? 2.2 : rise;
                 // wheel dust, as the game's: two lines of small slate-grey balls behind the wheels (1-3 left, 4-6 right)
-                float side = petal < 3.5 ? -0.42 : 0.42;
+                float side = petal < 3.5 ? -1.0 : 1.0;
                 float row = fmod(petal - 1.0, 3.0);
                 size = dust > 0.5 ? isPetal * (0.21 + 0.06 * eased) * (1.0 - t * t * t) * (0.8 + 0.2 * row) : size;
                 rise = dust > 0.5 ? 0.2 + 0.2 * eased : rise;
@@ -168,9 +170,10 @@ Shader "MobControl/Puff"
                 float3 centre = float3(puff.x, rise, puff.y) + (right * cos(angle) + up * sin(angle)) * fly;
                 centre += coin * (right * -7.0 + up * 9.0) * away;
                 float jitter = frac(sin(input.which.x * 12.9898 + petal * 78.233) * 43758.5453);
-                centre = dust > 0.5 ? float3(puff.x + side + (jitter - 0.5) * 0.16, rise, puff.y - row * 0.2 - jitter * 0.1) : centre;
+                // on the rail it rolls sideways: one line behind its front wheels, one behind its back wheels, along the rail
+                centre = dust > 0.5 ? float3(puff.x + (row - 1.0) * 0.22 + (jitter - 0.5) * 0.16, rise, puff.y + side * _WheelHalf.y + (jitter - 0.5) * 0.08) : centre;
                 // three balls a side spread over the burst's 1.2 m of road (PuffRenderer.DRIVE_DUST_STEP): touching lines
-                centre = drive > 0.5 ? float3(puff.x + side + (jitter - 0.5) * 0.26, rise, puff.y - row * 0.4 - jitter * 0.12) : centre;
+                centre = drive > 0.5 ? float3(puff.x + side * _WheelHalf.x + (jitter - 0.5) * 0.2, rise, puff.y - row * 0.4 - jitter * 0.12) : centre;
                 // the turret's fireball, as the game's: a big red ball with a white heart (0) flying in an arc, red flame
                 // tongues trailing behind (1-4); where it lands an orange flash (5) and a red jagged burst (6)
                 float flightAge = _Now - puff.z;

@@ -129,7 +129,9 @@ namespace MobControl.Rendering
                     int v = first + k * 2;
                     if (k >= count)
                     {
-                        _vertices[v] = _vertices[v + 1] = Vector3.zero;
+                        // unused: folded onto the newest point (at the origin they drew a streak from the cannon to it)
+                        Vector3 newest = _points[line][(_head[line] + POINTS - 1) % POINTS];
+                        _vertices[v] = _vertices[v + 1] = newest;
                         continue;
                     }
                     int i = (start + k) % POINTS;

@@ -31,7 +31,8 @@ namespace MobControl.EditorTools
         // the sea sits below the sand: the beach's edge is a raised bank sloping down to it, as the game's
         private const float WATER_Y = -0.32f;
         private static readonly Color RAIL = new Color(0.78f, 0.88f, 0.96f);
-        private static readonly Color SHADOW = new Color(0.35f, 0.25f, 0.12f, 0.5f);
+        // deeper than before: the game's fake shadows under props read clearly (Ugo, 2026-12-10)
+        private static readonly Color SHADOW = new Color(0.3f, 0.17f, 0.06f, 0.78f);
         // the game's scatter: little petals of red, yellow, purple and pink on the sand
         private static readonly Color[] PEBBLES =
         {
@@ -415,6 +416,16 @@ namespace MobControl.EditorTools
         }
 
         /// <summary>A flat decal on the ground made outside the scenery's batches (the shade under a wall or pad).</summary>
+        /// <summary>
+        /// The game's fake occlusion round an object standing on the sand: a soft wide shade and a tight dark band
+        /// hugging its foot (two decals, the same cheap overlay).
+        /// </summary>
+        public static void ContactShade(Transform parent, string name, Vector3 at, float width, float depth, float turn)
+        {
+            Decal(parent, name, "SoftRect.png", new Color(0.5f, 0.27f, 0.09f, 0.5f), at, width + 0.9f, depth + 0.9f, turn);
+            Decal(parent, name + " contact", "SoftRect.png", new Color(0.34f, 0.17f, 0.05f, 0.85f), at, width + 0.22f, depth + 0.22f, turn);
+        }
+
         public static GameObject Decal(Transform parent, string name, string texture, Color colour, Vector3 at, float width, float depth, float turn)
         {
             GameObject decal = new GameObject(name);

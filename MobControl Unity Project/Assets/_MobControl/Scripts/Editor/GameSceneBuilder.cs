@@ -559,6 +559,8 @@ namespace MobControl.EditorTools
             GameObject tower = new GameObject("Enemy Tower");
             tower.transform.position = new Vector3(0f, 0f, TOWER_Z + 0.6f);
             tower.transform.localScale = TOWER_SCALE;
+            // the game's tower sits in a dark ring of fake occlusion on the sand
+            SceneryBuilder.ContactShade(tower.transform, "Tower shade", tower.transform.position + new Vector3(-0.1f, 0f, 0.05f), 1.7f, 1.8f, 0f);
             // a touch over white: the game's tower red is brighter (#fb364b on its lit faces) than the shading leaves ours
             Material towerMaterial = Material("Tower", Shader.Find("MobControl/Toy"), new Color(1.12f, 1.12f, 1.12f));
             towerMaterial.SetTexture("_BaseMap", towerPalette);
@@ -607,14 +609,15 @@ namespace MobControl.EditorTools
             // every beam one width, as the game's (Ugo, 2026-12-10: ours varied)
             obstacles.Add(Beam(root.transform, wood, new Vector3(2.25f, 0f, 10.1f), BEAM_WIDTH, 7.4f, 0f));
             obstacles.Add(Beam(root.transform, wood, new Vector3(4.95f, 0f, 10.3f), BEAM_WIDTH, 7f, 0f));
-            obstacles.Add(Beam(root.transform, wood, new Vector3(-2.8f, 0f, 10.25f), BEAM_WIDTH, 7.3f, 0f));
+            // the left beam runs from the slanted one's top end to the turned one's end: the L and the slant meet it
+            obstacles.Add(Beam(root.transform, wood, new Vector3(-2.8f, 0f, 10.6f), BEAM_WIDTH, 8.0f, 0f));
             // the short beam across the top of the left one is turned: its footprint is a row of boxes along it
-            Obstacle turned = Beam(root.transform, wood, new Vector3(-3.85f, 0f, 15.1f), 2.9f, BEAM_WIDTH, 24f);
+            Obstacle turned = Beam(root.transform, wood, new Vector3(-4.12f, 0f, 15.19f), 2.9f, BEAM_WIDTH, 24f);
             Object.DestroyImmediate(turned);
-            AlongBeam(root.transform, obstacles, new Vector3(-3.85f, 0f, 15.1f), 2.9f, 24f);
+            AlongBeam(root.transform, obstacles, new Vector3(-4.12f, 0f, 15.19f), 2.9f, 24f);
             // the slanted beam: one renderer, five boxes under it for the crowd
             Vector3 from = new Vector3(-6.2f, 0f, 3.8f);
-            Vector3 to = new Vector3(-2.5f, 0f, 6.7f);
+            Vector3 to = new Vector3(-2.8f, 0f, 6.6f);
             Vector3 middle = (from + to) * 0.5f;
             float length = Vector3.Distance(from, to);
             float angle = -Mathf.Atan2(to.z - from.z, to.x - from.x) * Mathf.Rad2Deg;
@@ -622,7 +625,7 @@ namespace MobControl.EditorTools
             Bevel(slanted, 0.6f, length, BEAM_WIDTH);
             slanted.transform.rotation = Quaternion.Euler(0f, angle, 0f);
             slanted.transform.SetParent(root.transform, true);
-            SceneryBuilder.Decal(root.transform, "Beam shade", "SoftRect.png", new Color(0.62f, 0.34f, 0.12f, 0.5f), middle + new Vector3(-0.22f, 0f, 0.06f), length + 0.9f, 1.7f, angle);
+            SceneryBuilder.ContactShade(root.transform, "Beam shade", middle + new Vector3(-0.08f, 0f, 0.03f), length, BEAM_WIDTH, angle);
             for (int k = 0; k < 5; k++)
             {
                 Vector3 at = Vector3.Lerp(from, to, (k + 0.5f) / 5f);
@@ -657,7 +660,7 @@ namespace MobControl.EditorTools
                     mouth.Add(ring.transform);
                 }
             }
-            SceneryBuilder.Decal(root.transform, "Pipe shade", "SoftRect.png", new Color(0.62f, 0.34f, 0.12f, 0.5f), new Vector3(3.38f, 0f, 10.26f), 2.2f, 8.2f, 0f);
+            SceneryBuilder.ContactShade(root.transform, "Pipe shade", new Vector3(3.5f, 0f, 10.2f), 1.3f, 7.6f, 0f);
             // the pipe is a passage: soldiers going its way run through it and come out the other end
             Obstacle tubeBox = tube.AddComponent<Obstacle>();
             // the whole corridor between its two beams: in through the mouth, or round it, never stuck beside it
@@ -746,7 +749,7 @@ namespace MobControl.EditorTools
             Bevel(beam, 0.6f, width, depth);
             beam.transform.rotation = Quaternion.Euler(0f, turn, 0f);
             beam.transform.SetParent(parent, true);
-            SceneryBuilder.Decal(parent, "Beam shade", "SoftRect.png", new Color(0.62f, 0.34f, 0.12f, 0.5f), at + new Vector3(-0.22f, 0f, 0.06f), width + 0.9f, depth + 0.8f, turn);
+            SceneryBuilder.ContactShade(parent, "Beam shade", at + new Vector3(-0.08f, 0f, 0.03f), width, depth, turn);
             Obstacle obstacle = beam.AddComponent<Obstacle>();
             obstacle.HalfWidth = width * 0.5f;
             obstacle.HalfDepth = depth * 0.5f;
@@ -788,6 +791,7 @@ namespace MobControl.EditorTools
             GameObject block = Flat("Next Block", PrimitiveType.Cube, red, new Vector3(2.4f, 0.8f, z0 + 7.2f), new Vector3(3.0f, 1.6f, 1.1f));
             Bevel(block, 1.6f, 3.0f, 1.1f);
             block.transform.SetParent(root.transform, true);
+            SceneryBuilder.ContactShade(root.transform, "Block shade", new Vector3(2.35f, 0f, z0 + 7.25f), 3.0f, 1.1f, 0f);
             Texture2D fifty = AssetDatabase.LoadAssetAtPath<Texture2D>(ROOT + "/UI/BlockLabel_50.png");
             if (fifty != null)
             {
@@ -943,7 +947,7 @@ namespace MobControl.EditorTools
             // the game's own gate (GateBarrier.png, redrawn clean from its footage): 1558 x 599 before the power-of-two stretch
             float height = width * 599f / 1558f;
             Quaternion facing = Quaternion.Euler(CAMERA_PITCH, 0f, 0f);
-            SceneryBuilder.Decal(root.transform, "Pad shade", "SoftRect.png", new Color(0.62f, 0.34f, 0.12f, 0.45f), at + new Vector3(-0.1f, 0f, 0.2f), width + 0.4f, 1.2f, 0f);
+            SceneryBuilder.ContactShade(root.transform, "Pad shade", at + new Vector3(-0.05f, 0f, 0.12f), width, 0.35f, 0f);
             GameObject sheet = new GameObject("Top");
             sheet.transform.SetParent(root.transform, false);
             // its foot on the sand at the gate's line, the picture rising toward the camera's up
@@ -1243,7 +1247,8 @@ namespace MobControl.EditorTools
             Image pill = Panel(canvasRect, "Tower HP", null, Color.black, Vector2.zero, new Vector2(150f, 54f));
             pill.enabled = false;
             Projected(pill.rectTransform);
-            Text hp = Label(pill.rectTransform, "Text", font, 40, Color.white, "3.0K", new Vector2(0f, 1f), new Vector2(150f, 54f));
+            // a little smaller than the sign: the digits must not touch its edges (Ugo, 2026-12-10)
+            Text hp = Label(pill.rectTransform, "Text", font, 33, Color.white, "3.0K", new Vector2(0f, 1f), new Vector2(150f, 54f));
             hp.GetComponent<Outline>().enabled = false;
             serialized.FindProperty("_towerPill").objectReferenceValue = pill.rectTransform;
             serialized.FindProperty("_towerLabel").objectReferenceValue = hp;

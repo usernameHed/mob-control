@@ -32,6 +32,8 @@ namespace MobControl.Gameplay
         public float DriveZ;
         // the hull's turn (degrees): 0 on the rail (wheels roll sideways), 90 driving along the lane, as the game's tank
         public float HullYaw;
+        // half the wheel spacing, metres: x across the axles, y front to back
+        public Vector2 WheelHalf;
         private float _lastDriveZ;
         // where a shot appears, in front of the barrel
         public const float MUZZLE_Z = 1.6f;
@@ -72,6 +74,12 @@ namespace MobControl.Gameplay
                 _body[i].sharedMaterial = _material;
             }
             _baseScale = transform.localScale;
+            // the wheels' spread, measured once on the hull's own axes (it may start turned for the intro drive)
+            for (int i = 0; i < _wheels.Length; i++)
+            {
+                Vector3 p = Vector3.Scale(_wheels[i].localPosition, _baseScale);
+                WheelHalf = new Vector2(Mathf.Max(WheelHalf.x, Mathf.Abs(p.x)), Mathf.Max(WheelHalf.y, Mathf.Abs(p.z)));
+            }
             _target = X;
             _baseColorId = Shader.PropertyToID("_BaseColor");
             _baseMapId = Shader.PropertyToID("_BaseMap");
