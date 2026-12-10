@@ -2,6 +2,35 @@
 
 Oldest entries of `SESSION_LOG.md`, moved word for word (not loaded at start: grep it).
 
+## 2026-12-04: baked light, soldier pairs, a scene error
+
+- Ugo: more fake baked shadow and AO on every mesh (the soldier had none); soldier pairs in the audit; can I build myself.
+- Done (376e5f9): `AoBaker` + `Toy.shader` on every prop, soldier AO in `SoldierMeshData.Ao` + Crowd.shader; Game skips
+  deleted points (his scene lost "Through the x10": NRE every frame); builder drops that point too. Soldier pairs on the page.
+- Not possible: Luna's `LunaCLI.Export` idles in batch and in a GUI editor (and quits the editor when done): Build Develop stays his.
+- Open: soldiers still flat vs the game (bright cyan-white top, pink shade on red, arms/legs); new tower and cannon meshes.
+
+## 2026-12-04: audit vs the game, Ugo's list
+
+- Ugo: per-feature comparison GIFs from his editor video vs the reference (+ tutorial hand); cannon/tower/soldier/
+  walls 3D; reds out of the pipe; slower fire; attraction points with gizmos; stuck soldiers; walls offset; wheels,
+  smoke, squish; hide UI outside Play; clickable links.
+- Done (88df2e6, d37e6f3): all of it (see "Where things stand"); audit on the review page (`_Claude/brief/reference/audit/`).
+- Open: Dr. Normie bubble, game's tower model and cannon skin (not in the kit), FPS tests need a new Build Develop.
+
+## 2026-12-04: iterate every feature in play loops
+
+- Ugo: iterate one by one on every feature, look and game feel, test a lot in play mode, then a build for performance.
+- Done: record rig in the clone (`_Probe`, not in git); ~40 loops; four commits (see "Where things stand").
+- Trap: `loop.sh` with BUILD=0 must not copy the project's scene over the clone's (fixed): serialized values lag.
+- Open: performance pass on the phone (FPS plate), RAM warning, size check.
+
+## 2026-12-04: Claude window video viewer
+
+- Ugo: the viewer's open-in-browser did nothing on a video, no download. Done (UnityEssentials 42c387f1, copied here):
+  ↗ opens the downloaded copy in its app, new ↓ saves a copy. Not yet copied to Burst / Tankistador.
+- Then: pressing Play stopped a recording (domain reload). Mac recordings now carry on across it (SessionState).
+
 ## 2026-12-04: a broken build, then the beach
 
 - Ugo's Build Develop was black: the open scene had reloaded before the new materials were imported (missing refs
