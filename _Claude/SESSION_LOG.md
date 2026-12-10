@@ -76,6 +76,14 @@ about 300 lines, move the oldest entries word for word to `SESSION_HISTORY.md` (
 - Done (UnityEssentials a95a163f, here 16c7253): quote click jumps to the nearest earlier message starting with those
   words (or holding that file); pictures and videos get Reply (quoted as "Video: name"). Compiled in a clone, not clicked yet.
 
+## 2026-12-10 (evening): the drive between levels, level 2, Playworks
+
+- Ugo: the game's level transition (his recording, first 3 s) at the start and after the win; invent a level 2 with a
+  360 pipe, end on the logo + hand to the store; a more human bot; make the Playworks App with Chrome.
+- Done (5c2faee): `Game.Drive` (cannon leads, camera eases after, dust), intro then hand; after the win a drive to
+  `NEXT_LEVEL_Z` 40 (corkscrew loop facing the camera, x3/x2, a tower), logo + hand, tap = store. Playworks App 44879
+  (luna.json `applicationID`), `jake project:deploy` uploaded; Unity Ads HTML 3.1 MB in Deliverables (not run locally: blank without the ad container).
+
 ## 2026-12-10 (afternoon): Ugo's long list, then a close win
 
 - Ugo: sharper barrier and shadows, game-like palms, soldiers and champion, the game's hand, tower spits + winds up its
