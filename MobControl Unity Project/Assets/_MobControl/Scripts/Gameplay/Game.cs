@@ -612,13 +612,13 @@ namespace MobControl.Gameplay
             // shot out faster than they run, then they settle to the run speed
             float hp = kind == CrowdState.GIANT ? _championHp : 1f;
             float size = kind == CrowdState.GIANT ? GIANT_SIZE : 1f;
-            int i = _sim.Spawn(CrowdState.BLUE, kind, x, Cannon.MUZZLE_Z, _blueSpeed * 1.8f, hp, size, _time);
+            int i = _sim.Spawn(CrowdState.BLUE, kind, x, _cannon.MuzzleZ, _blueSpeed * 1.8f, hp, size, _time);
             if (i < 0)
             {
                 return;
             }
             _cannon.Kick();
-            _puffs.Burst(_cannon.X, Cannon.MUZZLE_Z - 0.55f, PuffRenderer.MUZZLE, _time);
+            _puffs.Burst(_cannon.X, _cannon.MuzzleZ - 0.55f, PuffRenderer.MUZZLE, _time);
             _audio.Shot();
         }
 
@@ -627,7 +627,7 @@ namespace MobControl.Gameplay
             _charged = false;
             _charge = 0f;
             Shoot(CrowdState.GIANT);
-            _puffs.Burst(_cannon.X, Cannon.MUZZLE_Z + 0.5f, PuffRenderer.SHOT, _time);
+            _puffs.Burst(_cannon.X, _cannon.MuzzleZ + 0.5f, PuffRenderer.SHOT, _time);
             _audio.Champion();
             _shake = 0.6f;
         }

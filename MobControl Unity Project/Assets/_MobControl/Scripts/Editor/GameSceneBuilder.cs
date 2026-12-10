@@ -305,6 +305,7 @@ namespace MobControl.EditorTools
             EditorUtility.SetDirty(cannonMaterial);
             List<Renderer> body = new List<Renderer>();
             Transform[] wheels = new Transform[0];
+            Transform barrel = null;
             foreach (Renderer renderer in cannon.GetComponentsInChildren<Renderer>())
             {
                 // the kit's flat quad for a shadow picture that is not in the kit: the scenery adds its own
@@ -324,6 +325,7 @@ namespace MobControl.EditorTools
                 if (renderer.name == "3D_CannonSimple_MESH.001")
                 {
                     StraightenBarrel(cannon.transform, renderer);
+                    barrel = renderer.transform;
                 }
                 renderer.sharedMaterial = cannonMaterial;
                 body.Add(renderer);
@@ -362,6 +364,7 @@ namespace MobControl.EditorTools
             serialized.FindProperty("_goldTexture").objectReferenceValue = AssetDatabase.LoadAssetAtPath<Texture2D>(ROOT + "/Art/Textures/Cannon_Gold.png");
             serialized.FindProperty("_glow").objectReferenceValue = glowRenderer;
             serialized.FindProperty("_hull").objectReferenceValue = hull.transform;
+            serialized.FindProperty("_barrel").objectReferenceValue = barrel;
             SerializedProperty wheelList = serialized.FindProperty("_wheels");
             wheelList.arraySize = wheels.Length;
             for (int i = 0; i < wheels.Length; i++)
@@ -460,7 +463,8 @@ namespace MobControl.EditorTools
         // as sunk into the chassis (Ugo, 2026-12-10)
         private const float BREECH_LENGTH = 1.3f;
         private const float BARREL_DROP = -0.04f;
-        private const float BARREL_FORWARD = 0.16f;
+        // 0.16 from the match against the game, plus the 0.4 Ugo moved the barrel to in the scene (2026-12-10)
+        private const float BARREL_FORWARD = 0.56f;
 
         /// <summary>
         /// One wheel mesh per corner, in the cannon's own space, centred on its hub and turned a quarter round the

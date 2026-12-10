@@ -37,6 +37,14 @@ namespace MobControl.Gameplay
         private float _lastDriveZ;
         // where a shot appears, in front of the barrel
         public const float MUZZLE_Z = 1.6f;
+        // the barrel mesh: the shots and the flash follow it when it is moved in the scene (Ugo moved it, 2026-12-10)
+        [SerializeField] private Transform _barrel = null;
+
+        /// <summary>Where the soldiers come out: the barrel's mouth, in world z.</summary>
+        public float MuzzleZ
+        {
+            get { return (MUZZLE_Z + (_barrel != null ? _barrel.localPosition.z * transform.localScale.z : 0f)); }
+        }
 
         // a test can play instead of a finger (the editor dry run)
         public static bool AutoHold;

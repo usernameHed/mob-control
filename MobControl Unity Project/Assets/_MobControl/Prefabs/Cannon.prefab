@@ -142,6 +142,7 @@ MonoBehaviour:
   DriveZ: 0
   HullYaw: 0
   WheelHalf: {x: 0, y: 0}
+  _barrel: {fileID: 8286251346212926568}
   IgnoreUntilRelease: 0
 --- !u!1 &1085262717020817793
 GameObject:
