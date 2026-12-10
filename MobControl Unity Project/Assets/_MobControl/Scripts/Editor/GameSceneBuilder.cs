@@ -1224,12 +1224,11 @@ namespace MobControl.EditorTools
             {
                 GameObject number = new GameObject("Number");
                 number.transform.SetParent(root.transform, false);
-                // the game's digits stand two thirds of the panel's height (their white, the outline on top): the
-                // picture's digits fill 70% of its height, so the sheet is 0.56 of the gate's width, half as tall (checked on a frame)
-                float numberWidth = width * 0.56f;
-                // mid-panel, a touch left of its middle (the game's label centre sits near the middle of the panel
-                // and 3% left: measured on its recording, 52-82 s, checked on our 4 s frame)
-                number.transform.position = at + facing * new Vector3(-0.035f * width, height * 0.5f, -0.18f);
+                // the game's numbers are small on the panel: Ugo's choice (2026-12-10), the earlier labels at their
+                // earlier size, kept when the gates were widened (half of the old 0.88 x2/x3 width, 1.02 for the x10)
+                float numberWidth = (halfWidth * 2f + 0.3f) * (multiply == 10 ? 0.51f : 0.44f);
+                // centred a little high on the panel: the game's number never touches the white foot line
+                number.transform.position = at + facing * new Vector3(0f, height * 0.5f, -0.18f);
                 // lying back on the panel, as the game's print: foreshortened, not a sign facing the camera
                 number.transform.rotation = facing * Quaternion.Euler(22f, 0f, 0f);
                 number.transform.localScale = new Vector3(numberWidth, numberWidth * 0.5f, 1f);
