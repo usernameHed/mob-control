@@ -17,18 +17,25 @@ namespace MobControl.EditorTools
 
         private static readonly Color TRUNK = new Color(0.78f, 0.58f, 0.35f);
         private static readonly Color TRUNK_RING = new Color(0.56f, 0.37f, 0.21f);
-        private static readonly Color LEAF = new Color(0.64f, 0.84f, 0.26f);
+        // the leaves' greens are in their vertices (SceneryMeshes.Leaf)
+        private static readonly Color LEAF = Color.white;
         private static readonly Color CROWN = new Color(0.45f, 0.30f, 0.18f);
-        private static readonly Color ROCK_TAN = new Color(0.88f, 0.74f, 0.53f);
-        private static readonly Color ROCK_PURPLE = new Color(0.66f, 0.58f, 0.82f);
-        private static readonly Color ROCK_BLUE = new Color(0.55f, 0.62f, 0.78f);
-        private static readonly Color CLAY = new Color(0.86f, 0.50f, 0.33f);
+        // the game's rocks: purple-lavender (#6f5a8f to #a88cc4) under a cap of green moss
+        private static readonly Color ROCK_PURPLE = new Color(0.64f, 0.50f, 0.84f);
+        private static readonly Color MOSS = new Color(0.50f, 0.78f, 0.22f);
+        // the game's tube corals in the corners: orange (#e07a3a) and lilac, their mouths dark
+        private static readonly Color CORAL_ORANGE = new Color(0.95f, 0.50f, 0.24f);
+        private static readonly Color CORAL_LILAC = new Color(0.66f, 0.62f, 0.95f);
+        private static readonly Color CORAL_MOUTH = new Color(0.36f, 0.18f, 0.14f);
         private const float BANK_HEIGHT = 1.0f;
+        // the sea sits below the sand: the beach's edge is a raised bank sloping down to it, as the game's
+        private const float WATER_Y = -0.32f;
         private static readonly Color RAIL = new Color(0.78f, 0.88f, 0.96f);
         private static readonly Color SHADOW = new Color(0.35f, 0.25f, 0.12f, 0.5f);
+        // the game's scatter: little petals of red, yellow, purple and pink on the sand
         private static readonly Color[] PEBBLES =
         {
-            new Color(0.99f, 0.58f, 0.26f), new Color(0.99f, 0.48f, 0.62f), new Color(1f, 1f, 1f), new Color(0.56f, 0.82f, 1f)
+            new Color(0.88f, 0.33f, 0.23f), new Color(0.98f, 0.78f, 0.15f), new Color(0.50f, 0.36f, 0.68f), new Color(0.96f, 0.45f, 0.62f)
         };
 
         /// <summary>One list of pieces per material, combined into one mesh at the end.</summary>
@@ -53,7 +60,7 @@ namespace MobControl.EditorTools
             s_cylinder = PrimitiveMesh(PrimitiveType.Cylinder);
             s_sphere = PrimitiveMesh(PrimitiveType.Sphere);
             s_quad = SceneryMeshes.Save(QuadMesh());
-            s_leaf = SceneryMeshes.Save(SceneryMeshes.Leaf(2.3f, 1.15f));
+            s_leaf = SceneryMeshes.Save(SceneryMeshes.Leaf(2.3f, 1.5f));
             s_rocks = new[] { SceneryMeshes.Save(SceneryMeshes.Rock(1, 2)), SceneryMeshes.Save(SceneryMeshes.Rock(2, 2)), SceneryMeshes.Save(SceneryMeshes.Rock(3, 2)) };
             s_pebble = SceneryMeshes.Save(SceneryMeshes.Rock(9, 1));
 
@@ -67,7 +74,7 @@ namespace MobControl.EditorTools
             Random.InitState(2026);
             Palms();
             Rocks();
-            Pots();
+            Corals();
             Pebbles(laneHalfWidth);
             // the tower's own soft shadow, a little toward the camera as the sun is behind it
             Shadow(new Vector3(-0.6f, 0f, towerZ + 0.5f), 5.2f, 4.2f);
@@ -119,7 +126,7 @@ namespace MobControl.EditorTools
             GameObject sea = GameObject.CreatePrimitive(PrimitiveType.Plane);
             sea.name = "Water";
             sea.transform.SetParent(root, false);
-            sea.transform.position = new Vector3(0f, -0.08f, 22f);
+            sea.transform.position = new Vector3(0f, WATER_Y, 36f);
             sea.transform.localScale = new Vector3(20f, 1f, 20f);
             Object.DestroyImmediate(sea.GetComponent<Collider>());
             MeshRenderer seaRenderer = sea.GetComponent<MeshRenderer>();
@@ -151,13 +158,20 @@ namespace MobControl.EditorTools
                 Add("WetSand", wet, SceneryMeshes.Save(SceneryMeshes.ShoreBand("Wet" + (side < 0 ? "L" : "R"), side, -40f, 112f, 1f, -1.1f, 0.2f, 0f, 0.42f, 0.62f)), Matrix4x4.Translate(new Vector3(0f, 0.013f, 0f)));
             }
 
-            // a soft pale aqua foam on the water side only (the game shows no white line on its sand), and a fainter
-            // wave line a little offshore
-            Material foam = OverlayMaterial("Foam", overlay, null, new Color(0.88f, 1f, 0.96f, 1f));
+            // the game's edge, seen from above: the sand bank slopes down in a deeper orange, a band of white foam lies
+            // on the water at its foot, then the shallows are mint green, paling out to the open sea (one overlay mesh)
+            Material shore = OverlayMaterial("Foam", overlay, null, Color.white);
+            float[] offsets = { -0.12f, 0.16f, 0.17f, 0.42f, 0.66f, 0.7f, 1.6f, 4.0f };
+            float[] heights = { 0f, WATER_Y + 0.02f, WATER_Y + 0.02f, WATER_Y + 0.02f, WATER_Y + 0.02f, WATER_Y + 0.01f, WATER_Y + 0.01f, WATER_Y + 0.01f };
+            Color[] colours =
+            {
+                new Color(0.93f, 0.60f, 0.30f, 1f), new Color(0.80f, 0.47f, 0.22f, 1f),
+                new Color(0.93f, 0.99f, 0.98f, 0.95f), new Color(0.93f, 0.99f, 0.98f, 0.9f), new Color(0.90f, 0.99f, 0.97f, 0f),
+                new Color(0.42f, 0.80f, 0.62f, 0.55f), new Color(0.45f, 0.82f, 0.66f, 0.4f), new Color(0.6f, 0.88f, 0.8f, 0f)
+            };
             for (int side = -1; side <= 1; side += 2)
             {
-                Add("Foam", foam, SceneryMeshes.Save(SceneryMeshes.ShoreBand("Foam" + (side < 0 ? "L" : "R"), side, -40f, 112f, 1f, 0.15f, 0.95f, 0f, 0.5f, 0f)), Matrix4x4.Translate(new Vector3(0f, 0.015f, 0f)));
-                Add("Foam", foam, SceneryMeshes.Save(SceneryMeshes.ShoreBand("Wave" + (side < 0 ? "L" : "R"), side, -40f, 112f, 1f, 1.35f, 2.0f, 0f, 0.25f, 0f)), Matrix4x4.Translate(new Vector3(0f, 0.015f, 0f)));
+                Add("Foam", shore, SceneryMeshes.Save(SceneryMeshes.ShoreStrip("Shore" + (side < 0 ? "L" : "R"), side, -40f, 112f, 1f, offsets, heights, colours)), Matrix4x4.identity);
             }
         }
 
@@ -196,7 +210,12 @@ namespace MobControl.EditorTools
                 // the drive in from behind, and the next level (GameSceneBuilder.NEXT_LEVEL_Z ahead)
                 { -1f, -14f, -0.2f, 0.3f, 0.85f }, { 1f, -11f, -0.1f, 0.3f, 0.8f }, { -1f, 35.6f, -0.2f, 0.35f, 0.8f },
                 { 1f, 35f, -0.2f, 0.3f, 0.8f }, { -1f, 45.5f, 0.1f, 0.3f, 0.72f }, { 1f, 61f, -0.8f, 0.25f, 1.0f },
-                { -1f, 59f, 0.6f, 0.2f, 0.8f }, { 1f, 41.5f, 0.3f, 0.3f, 0.7f }
+                { -1f, 59f, 0.6f, 0.2f, 0.8f }, { 1f, 41.5f, 0.3f, 0.3f, 0.7f },
+                { -1f, 68.7f, 0.3f, 0.2f, 1.1f }, { 1f, 69.5f, 0.2f, 0.2f, 1.05f },
+                { -1f, -24f, 0.2f, 0.3f, 0.9f }, { 1f, -21f, 0.1f, 0.3f, 0.85f }, { -1f, -33f, 0.1f, 0.3f, 0.85f }, { 1f, -31f, 0.3f, 0.3f, 0.9f },
+                // on the banks in the top corners, as the game's packed corners (level 1, then level 2)
+                { -1f, 23.5f, 1.4f, 0.25f, 0.85f }, { 1f, 25.5f, 1.6f, 0.25f, 0.9f },
+                { -1f, 63.5f, 1.4f, 0.25f, 0.85f }, { 1f, 65.5f, 1.6f, 0.25f, 0.9f }
             };
             for (int i = 0; i < spots.GetLength(0); i++)
             {
@@ -205,13 +224,16 @@ namespace MobControl.EditorTools
                 float lean = spots[i, 3] * (x < 0f ? 1f : -1f);
                 float size = spots[i, 4];
                 Vector3 at = new Vector3(x, 0f, z);
+                at.y = GroundY(at);
+                // a trunk standing in the water starts at the water, so it does not float
                 Vector3 top = at;
                 float radius = 0.19f * size;
                 int segments = 6;
                 for (int s = 0; s < segments; s++)
                 {
-                    float height = 0.46f * size;
-                    Vector3 next = top + new Vector3(lean * height * 0.45f, height, 0f);
+                    float height = 0.48f * size;
+                    // the game's trunks curve: they lean more the higher they go
+                    Vector3 next = top + new Vector3(lean * height * (0.2f + s * 0.12f), height, 0f);
                     Vector3 middle = (top + next) * 0.5f;
                     Quaternion tilt = Quaternion.FromToRotation(Vector3.up, next - top);
                     float r = radius * (1f - s * 0.07f);
@@ -220,87 +242,128 @@ namespace MobControl.EditorTools
                     top = next;
                 }
                 Add("Crown", crown, s_sphere, Matrix4x4.TRS(top, Quaternion.identity, Vector3.one * radius * 2.4f));
-                int leaves = 7;
+                // two rings of broad fronds: a lower drooping one and a shorter upper one, a full rounded canopy
+                int leaves = 9;
                 float turn0 = Random.Range(0f, 360f);
                 for (int l = 0; l < leaves; l++)
                 {
-                    float turn = turn0 + l * 360f / leaves + Random.Range(-8f, 8f);
-                    float droop = Random.Range(-4f, 14f);
+                    bool upper = l >= 6;
+                    float turn = turn0 + (upper ? (l - 6) * 120f + 60f : l * 60f) + Random.Range(-10f, 10f);
+                    float droop = upper ? Random.Range(-18f, -6f) : Random.Range(6f, 20f);
                     Quaternion rotation = Quaternion.Euler(0f, turn, 0f) * Quaternion.Euler(0f, 0f, -droop);
-                    float scale = size * Random.Range(0.92f, 1.08f);
-                    Add("Leaf", leaf, s_leaf, Matrix4x4.TRS(top + Vector3.up * 0.05f, rotation, Vector3.one * scale));
+                    float scale = size * (upper ? 0.72f : 1f) * Random.Range(0.92f, 1.08f);
+                    Add("Leaf", leaf, s_leaf, Matrix4x4.TRS(top + Vector3.up * (upper ? 0.12f : 0.05f), rotation, Vector3.one * scale));
                 }
                 Shadow(at + new Vector3(lean * 0.3f - 0.3f, 0f, 0.1f), 1.4f * size, 1.1f * size);
             }
         }
 
-        /// <summary>The game's grassy banks in the top corners, beside the tower: a sandy cliff, a green top.</summary>
+        /// <summary>The raised banks in the top corners, beside the tower (level 1 and level 2).</summary>
         private static void Islands()
         {
-            // the game's: blocky tan cliffs about a metre high (measured #b59f7d sides, #c7b794 top), rocks, pots and a
-            // palm on each; no grass
+            // the game's: blocky tan cliffs about a metre high (measured #b59f7d sides, #c7b794 top) carrying purple
+            // mossy rocks, tube corals and palms
             Material cliff = PlainMaterial("IslandCliff", new Color(0.84f, 0.72f, 0.54f));
             Mesh[] cliffs = { SceneryMeshes.Save(SceneryMeshes.Cliff(7, 1)), SceneryMeshes.Save(SceneryMeshes.Cliff(8, 2)) };
             // (x, z, width, depth, turn)
             // the screen edge is about x 6.3 at the tower's depth: the cliffs straddle the shore so they show
             float[,] spots = { { -6.5f, 21f, 4.6f, 7f, 15f }, { 6.8f, 22f, 4.6f, 6.5f, -12f }, { -7.2f, 27.5f, 4.5f, 5.5f, 0f }, { 7.4f, 28.5f, 4.5f, 5.5f, 0f } };
-            for (int i = 0; i < spots.GetLength(0); i++)
+            for (int level = 0; level < 2; level++)
             {
-                Vector3 at = new Vector3(spots[i, 0], 0f, spots[i, 1]);
-                Quaternion turn = Quaternion.Euler(0f, spots[i, 4], 0f);
-                Add("IslandCliff", cliff, cliffs[i % cliffs.Length], Matrix4x4.TRS(at - Vector3.up * 0.05f, turn, new Vector3(spots[i, 2], BANK_HEIGHT + 0.05f, spots[i, 3])));
-                Shadow(at + new Vector3(-0.9f, 0f, 0.4f), spots[i, 2] * 1.4f, spots[i, 3] * 1.3f);
+                float shift = level * GameSceneBuilder.NEXT_LEVEL_Z;
+                for (int i = 0; i < spots.GetLength(0); i++)
+                {
+                    Vector3 at = new Vector3(spots[i, 0], 0f, spots[i, 1] + shift);
+                    Quaternion turn = Quaternion.Euler(0f, spots[i, 4], 0f);
+                    // its foot in the sea, below the water line
+                    float foot = WATER_Y - 0.05f;
+                    Add("IslandCliff", cliff, cliffs[i % cliffs.Length], Matrix4x4.TRS(new Vector3(at.x, foot, at.z), turn, new Vector3(spots[i, 2], BANK_HEIGHT - foot, spots[i, 3])));
+                    Shadow(at + new Vector3(-0.9f, 0f, 0.4f), spots[i, 2] * 1.4f, spots[i, 3] * 1.3f);
+                }
             }
         }
 
         private static void Rocks()
         {
-            Material tan = PlainMaterial("RockTan", ROCK_TAN);
             Material purple = PlainMaterial("RockPurple", ROCK_PURPLE);
-            Material blue = PlainMaterial("RockBlue", ROCK_BLUE);
-            // (x, z, size, purple)
+            Material moss = PlainMaterial("Moss", MOSS);
+            // (x, z, size); the ones on the banks repeat on level 2
             float[,] spots =
             {
-                { -6.4f, 22.6f, 1.1f, 2f }, { -7.4f, 24.2f, 0.8f, 2f }, { -7.0f, 26.6f, 1.2f, 0f }, { 7.0f, 24f, 0.8f, 1f }, { 7.8f, 25.3f, 0.6f, 1f },
-                { 6.8f, 20.5f, 0.9f, 0f }, { 7.6f, 27.6f, 0.6f, 2f }, { -7.5f, 33f, 1.4f, 0f }, { 7.6f, 33f, 1.2f, 0f },
-                { -8f, 42f, 1.6f, 0f }, { 8.2f, 45f, 1.5f, 0f }, { -6.2f, 29.5f, 0.6f, 1f }, { 6.6f, 30.5f, 0.7f, 2f }
+                { -6.4f, 22.6f, 1.1f }, { -7.4f, 24.2f, 0.8f }, { -7.0f, 26.6f, 1.2f }, { 7.0f, 24f, 0.8f }, { 7.8f, 25.3f, 0.6f },
+                { 6.8f, 20.5f, 0.9f }, { 7.6f, 27.6f, 0.6f }, { -6.2f, 29.5f, 0.6f }, { 6.6f, 30.5f, 0.7f },
+                { -7.5f, 33f, 1.4f }, { 7.6f, 33f, 1.2f }, { -8f, 42f, 1.6f }, { 8.2f, 45f, 1.5f }
             };
-            for (int i = 0; i < spots.GetLength(0); i++)
+            const int banked = 9;
+            for (int level = 0; level < 2; level++)
             {
-                Vector3 at = new Vector3(spots[i, 0], 0f, spots[i, 1]);
-                float size = spots[i, 2];
-                Mesh mesh = s_rocks[i % s_rocks.Length];
-                Quaternion turn = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f);
-                int kind = (int)spots[i, 3];
-                string batch = kind == 0 ? "RockTan" : kind == 1 ? "RockPurple" : "RockBlue";
-                Material material = kind == 0 ? tan : kind == 1 ? purple : blue;
-                Add(batch, material, mesh, Matrix4x4.TRS(at + Vector3.up * (size * 0.22f + OnBank(at)), turn, new Vector3(size, size * 0.8f, size * 0.9f)));
-                Shadow(at + new Vector3(-0.25f * size, 0f, 0.08f * size), size * 2.4f, size * 2.1f);
+                int count = level == 0 ? spots.GetLength(0) : banked;
+                for (int i = 0; i < count; i++)
+                {
+                    Vector3 at = new Vector3(spots[i, 0], 0f, spots[i, 1] + level * GameSceneBuilder.NEXT_LEVEL_Z);
+                    at.y = GroundY(at);
+                    float size = spots[i, 2];
+                    Quaternion turn = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f);
+                    Add("RockPurple", purple, s_rocks[i % s_rocks.Length], Matrix4x4.TRS(at + Vector3.up * (size * 0.22f), turn, new Vector3(size, size * 0.8f, size * 0.9f)));
+                    // a cap of moss over its top, as the game's green-topped rocks
+                    Quaternion capTurn = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f);
+                    Add("Moss", moss, s_rocks[(i + 1) % s_rocks.Length], Matrix4x4.TRS(at + Vector3.up * (size * 0.22f + size * 0.66f), capTurn, new Vector3(size * 0.86f, size * 0.24f, size * 0.8f)));
+                    Shadow(at + new Vector3(-0.25f * size, 0f, 0.08f * size), size * 2.4f, size * 2.1f);
+                }
             }
         }
 
-        /// <summary>The height of the grassy bank under a point (0 off the banks).</summary>
-        private static float OnBank(Vector3 at)
+        /// <summary>The ground's height under a point: the bank's top on the corner banks, the sea past the shore, else the sand.</summary>
+        private static float GroundY(Vector3 at)
         {
-            return (Mathf.Abs(at.x) > 5.0f && at.z > 18f && at.z < 31f ? BANK_HEIGHT : 0f);
+            float z = at.z;
+            bool level2 = z > 50f;
+            float local = level2 ? z - GameSceneBuilder.NEXT_LEVEL_Z : z;
+            if (Mathf.Abs(at.x) > 5.0f && local > 18f && local < 31f)
+            {
+                return (BANK_HEIGHT);
+            }
+            float side = at.x < 0f ? -1f : 1f;
+            return (Mathf.Abs(at.x) > SceneryMeshes.Shore(z, side) + 0.5f ? WATER_Y : 0f);
         }
 
-        private static void Pots()
+        /// <summary>Clumps of tube corals on the banks, orange and lilac, each tube with a dark mouth, as the game's corners.</summary>
+        private static void Corals()
         {
-            Material clay = PlainMaterial("Clay", CLAY);
-            float[,] spots = { { -6.9f, 21.4f, 0.55f }, { -7.6f, 22.5f, 0.45f }, { -6.3f, 22.4f, 0.4f }, { 7.2f, 27.0f, 0.5f }, { 8.0f, 28.0f, 0.4f } };
-            for (int i = 0; i < spots.GetLength(0); i++)
+            Material orange = PlainMaterial("CoralOrange", CORAL_ORANGE);
+            Material lilac = PlainMaterial("CoralLilac", CORAL_LILAC);
+            Material mouth = PlainMaterial("Crown", CROWN);
+            mouth.SetColor("_BaseColor", CROWN);
+            // (x, z, size, 0 orange / 1 lilac)
+            float[,] spots = { { -6.9f, 21.6f, 1f, 0f }, { -6.0f, 23.3f, 0.8f, 1f }, { 6.6f, 22.8f, 0.9f, 1f }, { 7.2f, 27.0f, 1f, 1f }, { -6.9f, 27.8f, 0.8f, 0f }, { 6.3f, 25.6f, 0.7f, 0f } };
+            for (int level = 0; level < 2; level++)
             {
-                Vector3 at = new Vector3(spots[i, 0], 0f, spots[i, 1]);
-                float size = spots[i, 2];
-                at.y = OnBank(at);
-                Add("Clay", clay, s_sphere, Matrix4x4.TRS(at + Vector3.up * size * 0.5f, Quaternion.identity, new Vector3(size, size * 0.95f, size)));
-                Add("Clay", clay, s_cylinder, Matrix4x4.TRS(at + Vector3.up * size * 0.98f, Quaternion.identity, new Vector3(size * 0.62f, size * 0.05f, size * 0.62f)));
-                Shadow(at + new Vector3(-0.2f * size, 0f, 0.05f * size), size * 2.3f, size * 2f);
+                for (int i = 0; i < spots.GetLength(0); i++)
+                {
+                    Vector3 centre = new Vector3(spots[i, 0], 0f, spots[i, 1] + level * GameSceneBuilder.NEXT_LEVEL_Z);
+                    centre.y = GroundY(centre);
+                    float size = spots[i, 2];
+                    bool isOrange = spots[i, 3] < 0.5f;
+                    int tubes = 4;
+                    for (int t = 0; t < tubes; t++)
+                    {
+                        float angle = t * 90f + Random.Range(-25f, 25f);
+                        Vector3 out_ = Quaternion.Euler(0f, angle, 0f) * Vector3.forward;
+                        Vector3 foot = centre + out_ * (t == 0 ? 0f : 0.22f * size);
+                        float height = size * (t == 0 ? 0.95f : Random.Range(0.45f, 0.75f));
+                        float r = size * Random.Range(0.11f, 0.14f);
+                        // tubes splay out from the clump's middle
+                        Quaternion tilt = Quaternion.AngleAxis(t == 0 ? 6f : Random.Range(14f, 26f), Vector3.Cross(Vector3.up, out_));
+                        Vector3 up = tilt * Vector3.up;
+                        Add(isOrange ? "CoralOrange" : "CoralLilac", isOrange ? orange : lilac, s_cylinder, Matrix4x4.TRS(foot + up * height * 0.5f, tilt, new Vector3(r * 2f, height * 0.5f, r * 2f)));
+                        Add("Crown", mouth, s_cylinder, Matrix4x4.TRS(foot + up * (height + 0.005f), tilt, new Vector3(r * 1.35f, 0.012f, r * 1.35f)));
+                    }
+                    Shadow(centre + new Vector3(-0.2f * size, 0f, 0.05f * size), size * 1.6f, size * 1.4f);
+                }
             }
         }
 
-        /// <summary>Little coloured stones on the sand, denser near the shore, a few on the lane's edges.</summary>
+        /// <summary>Little coloured petals on the sand, denser near the shore, a few on the lane's edges.</summary>
         private static void Pebbles(float laneHalfWidth)
         {
             Material[] materials = new Material[PEBBLES.Length];
@@ -308,16 +371,17 @@ namespace MobControl.EditorTools
             {
                 materials[i] = PlainMaterial("Pebble" + i, PEBBLES[i]);
             }
-            for (int i = 0; i < 46; i++)
+            for (int i = 0; i < 80; i++)
             {
-                float z = Random.Range(-7f, 46f);
+                float z = Random.Range(-35f, 85f);
                 float side = Random.value < 0.5f ? -1f : 1f;
                 float shore = SceneryMeshes.Shore(z, side);
                 // two thirds beside the lane, one third on its edges
                 float x = i % 3 == 0 ? Random.Range(laneHalfWidth - 1.3f, laneHalfWidth - 0.2f) : Random.Range(laneHalfWidth + 0.3f, shore - 0.4f);
-                float size = Random.Range(0.1f, 0.2f);
+                float size = Random.Range(0.12f, 0.22f);
                 int colour = Random.Range(0, PEBBLES.Length);
-                Add("Pebble" + colour, materials[colour], s_pebble, Matrix4x4.TRS(new Vector3(side * x, 0f, z), Quaternion.Euler(0f, Random.Range(0f, 360f), 0f), new Vector3(size, size * 0.55f, size * 0.85f)));
+                // flat, as petals lying on the sand
+                Add("Pebble" + colour, materials[colour], s_pebble, Matrix4x4.TRS(new Vector3(side * x, 0f, z), Quaternion.Euler(0f, Random.Range(0f, 360f), 0f), new Vector3(size, size * 0.3f, size * 0.85f)));
             }
         }
 

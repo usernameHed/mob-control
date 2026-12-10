@@ -13,6 +13,7 @@ Shader "MobControl/Crowd"
         _LightColor ("Lit top", Color) = (0.2, 0.85, 1, 1)
         _AccentColor ("Accent (champion's bands, hair)", Color) = (0.12, 0.42, 1, 1)
         _AccentShade ("Accent shaded side", Color) = (0.04, 0.14, 0.55, 1)
+        _HeadColor ("Champion's head", Color) = (1, 0.72, 0.86, 1)
         _GiantColor ("Giant colour", Color) = (1, 0.78, 0.15, 1)
         _GiantShadeColor ("Giant shaded side", Color) = (0.8, 0.45, 0.05, 1)
         _GiantLightColor ("Giant lit top", Color) = (1, 0.98, 0.75, 1)
@@ -45,6 +46,7 @@ Shader "MobControl/Crowd"
             half4 _LightColor;
             half4 _AccentColor;
             half4 _AccentShade;
+            half4 _HeadColor;
             half4 _GiantColor;
             half4 _GiantShadeColor;
             half4 _GiantLightColor;
@@ -77,7 +79,7 @@ Shader "MobControl/Crowd"
                 half height : TEXCOORD4;
                 // 1 on a giant: the champion's colours instead of the team's
                 half giant : TEXCOORD5;
-                // 1 on the champion's blue parts
+                // 1 on the champion's blue parts, 0.5 on its pink head
                 half accent : TEXCOORD6;
             };
 
@@ -124,7 +126,9 @@ Shader "MobControl/Crowd"
                 half3 n = normalize(input.normal);
                 // the game's glossy toy: a three-colour ramp (deep shade, team colour, bright cool top) over the
                 // light, so the hue turns as it brightens instead of washing to white
-                half3 toCamera = -UNITY_MATRIX_V[2].xyz;
+                // the view matrix's third row is the camera's backward axis in world space: toward the camera. (It was
+                // negated, which put every visible surface on the "outline" and blended 60% of it into the shade.)
+                half3 toCamera = UNITY_MATRIX_V[2].xyz;
                 // the game's: most of the body in the deep shade, the team colour on the lit side, the bright top only
                 // where the surface faces the sky
                 half light = saturate(dot(n, sun.direction));
@@ -132,11 +136,16 @@ Shader "MobControl/Crowd"
                 half3 baseColour = lerp(_BaseColor.rgb, _GiantColor.rgb, input.giant);
                 half3 shadeColour = lerp(_ShadeColor.rgb, _GiantShadeColor.rgb, input.giant);
                 half3 lightColour = lerp(_LightColor.rgb, _GiantLightColor.rgb, input.giant);
-                half3 lit = lerp(shadeColour, baseColour, smoothstep(0.05, 0.6, light + up * 0.4));
-                lit = lerp(lit, lightColour, smoothstep(0.4, 0.9, max(up, light * 0.8)));
+                // the game's soldiers sit mostly in their team colour, the deep shade only under and away from the sun
+                half3 lit = lerp(shadeColour, baseColour, smoothstep(-0.1, 0.45, light + up * 0.45));
+                lit = lerp(lit, lightColour, smoothstep(0.5, 0.95, max(up, light * 0.8)));
+                // the game's soldier heads catch a small near-white sheen on their crown (#eef6fc on the blue): a spot,
+                // not the whole top, or the crowd seen from above turns pale
+                lit = lerp(lit, half3(0.94, 0.97, 1.0), smoothstep(0.93, 1.0, up) * step(0.72, input.height) * (1.0 - input.giant) * 0.45);
                 // baked: occlusion (arms against the body, under the head) and a darker bottom near the sand, pulling
                 // toward the shade colour rather than black
-                half ao = lerp(0.55, 1.0, saturate(input.ao)) * lerp(0.75, 1.0, saturate(input.height * 1.8));
+                // light enough that the bulk of a soldier stays its team colour (the game's median is its base colour)
+                half ao = lerp(0.72, 1.0, saturate(input.ao * 1.3)) * lerp(0.88, 1.0, saturate(input.height * 1.8));
                 lit = lerp(shadeColour * 0.8, lit, ao);
                 // the shine: a tight white spot toward the sun, and a thin bright rim on the top edges
                 half3 halfway = normalize(sun.direction + toCamera);
@@ -152,8 +161,12 @@ Shader "MobControl/Crowd"
                 half3 gold = half3(1.0, 0.8, 0.25) * (0.75 + 0.35 * light);
                 half early = saturate((input.flash - 0.6) * 4.0);
                 // the champion's wristbands and hair: their own glossy blue, over the yellow's rim and shine
-                half3 accent = lerp(_AccentShade.rgb, _AccentColor.rgb, smoothstep(0.05, 0.7, light + up * 0.4)) + spot * 0.6;
-                lit = lerp(lit, accent, input.accent);
+                half ramp = smoothstep(0.05, 0.7, light + up * 0.4);
+                half3 accent = lerp(_AccentShade.rgb, _AccentColor.rgb, ramp) + spot * 0.6;
+                half3 head = lerp(_HeadColor.rgb * half3(0.7, 0.6, 0.85), _HeadColor.rgb, ramp) + spot;
+                // plain arithmetic, no step pair: two steps multiplied made a shader Luna's WebGL export dropped
+                lit = lerp(lit, accent, saturate(input.accent * 4.0 - 3.0));
+                lit = lerp(lit, head, saturate(1.0 - abs(input.accent - 0.5) * 4.0));
                 lit = lerp(lit, half3(1.0, 1.0, 1.0), saturate(input.flash / 0.6) * 0.85);
                 lit = lerp(lit, gold, early);
                 half3 colour = lerp(lit, _ShadowColor.rgb, input.shade);

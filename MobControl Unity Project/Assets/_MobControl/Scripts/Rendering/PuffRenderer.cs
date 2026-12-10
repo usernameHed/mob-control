@@ -3,13 +3,16 @@ using UnityEngine;
 namespace MobControl.Rendering
 {
     /// <summary>
-    /// The game's bursts (MobControl/Puff shader): 64 slots of 7 quads built once; starting a burst writes one float4
+    /// The game's bursts (MobControl/Puff shader): 96 slots of 7 quads built once; starting a burst writes one float4
     /// (x, z, time, kind) into the next slot, and each frame sends the time. The shader animates and fades them: no
     /// particle system, no per-particle work in JavaScript.
     /// </summary>
     public sealed class PuffRenderer : MonoBehaviour
     {
-        public const int SLOTS = 64;
+        public const int SLOTS = 96;
+        // the last slots belong to the tower's explosion and coins: the win also pops every red at once, and those
+        // bursts would otherwise reuse the explosion's slots before it is over
+        private const int BIG_SLOTS = 16;
         public const int CANCEL = 0;
         public const int TOWER = 1;
         public const int CONFETTI = 2;
@@ -25,6 +28,11 @@ namespace MobControl.Rendering
         public const int LAUNCH = 9;
         // into the pipe: blue sparks drawn into its mouth, a little blue ball shrinking away inside
         public const int GULP = 10;
+        // the tower's end: a fireball with debris and dark smoke (EXPLODE), seven gold coins flying to the counter (COIN)
+        public const int EXPLODE = 11;
+        public const int COIN = 12;
+        // the drive's dust: two lines of slate-grey balls behind the wheels, from one burst
+        public const int DUST = 13;
         private const int QUADS = 7;
 
         [SerializeField] private Material _material = null;
@@ -32,6 +40,7 @@ namespace MobControl.Rendering
         private Material _instance;
         private Vector4[] _puffs;
         private int _next;
+        private int _nextBig;
         private int _puffsId;
         private int _nowId;
         private bool _dirty;
@@ -103,14 +112,30 @@ namespace MobControl.Rendering
 
         public void Burst(float x, float z, int kind, float now)
         {
+            BurstLater(x, z, kind, 0f);
+        }
+
+        /// <summary>A burst that starts `delay` seconds from now (the shader draws nothing before): a sequence is
+        /// written in one go, no timers.</summary>
+        public void BurstLater(float x, float z, int kind, float delay)
+        {
             Vector4[] puffs = _puffs;
-            int i = _next;
+            int i;
+            if (kind == EXPLODE || kind == COIN)
+            {
+                i = SLOTS - BIG_SLOTS + _nextBig;
+                _nextBig = (_nextBig + 1) % BIG_SLOTS;
+            }
+            else
+            {
+                i = _next;
+                _next = (i + 1) % (SLOTS - BIG_SLOTS);
+            }
             puffs[i].x = x;
             puffs[i].y = z;
             // the renderer's own clock (Game sets Now every frame, even while the game clock waits for the first hold)
-            puffs[i].z = Now;
+            puffs[i].z = Now + delay;
             puffs[i].w = kind;
-            _next = (i + 1) % SLOTS;
             _dirty = true;
         }
 

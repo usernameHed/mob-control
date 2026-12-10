@@ -302,12 +302,17 @@ namespace MobControl.EditorTools
                     renderer.gameObject.SetActive(false);
                     continue;
                 }
+                if (renderer.name == "3D_CannonSimple_MESH.001")
+                {
+                    StraightenBarrel(cannon.transform, renderer);
+                }
                 renderer.sharedMaterial = cannonMaterial;
                 body.Add(renderer);
             }
             Cannon component = cannon.AddComponent<Cannon>();
             // the gold glow under the charged cannon: our soft disc, gold, shown by the cannon when charged
-            Material glowMaterial = Material("ChargeGlow", Shader.Find("MobControl/Overlay"), new Color(1f, 0.96f, 0.6f, 0.95f));
+            // the game's disc under the charged cannon is a translucent warm yellow, not a pale cream
+            Material glowMaterial = Material("ChargeGlow", Shader.Find("MobControl/Overlay"), new Color(1f, 0.84f, 0.25f, 0.8f));
             glowMaterial.SetTexture("_MainTex", AssetDatabase.LoadAssetAtPath<Texture2D>(ROOT + "/Art/Textures/SoftShadow.png"));
             GameObject glow = new GameObject("Charge Glow");
             glow.transform.SetParent(cannon.transform, false);
@@ -338,6 +343,82 @@ namespace MobControl.EditorTools
             serialized.ApplyModifiedPropertiesWithoutUndo();
             return (component);
         }
+
+        /// <summary>
+        /// The kit's barrel flares into a bell at its mouth; the game's is a straight, shorter tube with a thin lip on a
+        /// fatter round breech, raised a little. The barrel lies along the cannon's z (axis at y 1.31): the breech and
+        /// band grow, past the band every ring is pulled in to the tube's radius (the mouth rings alike, so the lip
+        /// stays a lip), the tube is shortened, then the whole barrel tilts up round its trunnions.
+        /// </summary>
+        private static void StraightenBarrel(Transform cannon, Renderer renderer)
+        {
+            MeshFilter filter = renderer.GetComponent<MeshFilter>();
+            Mesh mesh = Object.Instantiate(filter.sharedMesh);
+            mesh.name = "CannonBarrel_Straight";
+            Vector3[] vertices = mesh.vertices;
+            Vector3[] normals = mesh.normals;
+            Transform part = renderer.transform;
+            Vector3 pivot = new Vector3(0f, BARREL_AXIS_Y, -0.1f);
+            Quaternion tilt = Quaternion.Euler(-BARREL_TILT, 0f, 0f);
+            for (int v = 0; v < vertices.Length; v++)
+            {
+                Vector3 p = cannon.InverseTransformPoint(part.TransformPoint(vertices[v]));
+                Vector3 n = cannon.InverseTransformDirection(part.TransformDirection(normals[v]));
+                Vector2 radial = new Vector2(p.x, p.y - BARREL_AXIS_Y);
+                float r = Mathf.Max(0.0001f, radial.magnitude);
+                float scale;
+                float z = p.z;
+                if (p.z < 0.32f)
+                {
+                    // the ball grows more than the band, so it bulges past it as the game's
+                    scale = Mathf.Lerp(BAND_GROW, BREECH_GROW, Mathf.Clamp01((-0.3f - p.z) / 0.3f));
+                    // the shoulder past the band keeps its size, so it does not swell into a vase
+                    scale = Mathf.Lerp(scale, 1f, Mathf.Clamp01((p.z - 0.15f) / 0.17f));
+                    // the game's band is a narrow ring where the breech meets the tube
+                    z = p.z * BAND_LENGTH;
+                    if (p.z < -0.3f)
+                    {
+                        // the round back grows in length too, so it stays round
+                        z = -0.3f * BAND_LENGTH + (p.z + 0.3f) * BREECH_GROW;
+                    }
+                }
+                else
+                {
+                    z = 0.32f * BAND_LENGTH + (p.z - 0.32f) * TUBE_LENGTH;
+                    if (p.z > 0.95f)
+                    {
+                        // the mouth: outer lip 0.73 -> 0.41, the bore 0.49 -> 0.27
+                        scale = MOUTH_SHRINK;
+                    }
+                    else
+                    {
+                        // fades in over the first rings so the band's edge keeps its shape
+                        float t = Mathf.Clamp01((p.z - 0.32f) / 0.2f);
+                        scale = Mathf.Lerp(r, Mathf.Min(r, TUBE_RADIUS + Mathf.Max(0f, p.z - 0.84f) * 0.3f), t) / r;
+                        Vector3 outward = new Vector3(radial.x / r, radial.y / r, 0f);
+                        n = outward * (Vector3.Dot(n, outward) >= 0f ? 1f : -1f);
+                    }
+                }
+                p = pivot + tilt * (new Vector3(radial.x * scale, BARREL_AXIS_Y + radial.y * scale, z) - pivot);
+                vertices[v] = part.InverseTransformPoint(cannon.TransformPoint(p));
+                normals[v] = part.InverseTransformDirection(cannon.TransformDirection(tilt * n)).normalized;
+            }
+            mesh.vertices = vertices;
+            mesh.normals = normals;
+            mesh.RecalculateBounds();
+            filter.sharedMesh = SceneryMeshes.SaveCopy(mesh);
+        }
+
+        // the barrel against the game's (audit 3): its axis height in the kit's model, the breech's growth, the tube's
+        // radius, the mouth's shrink, the tube's length kept, the raise in degrees
+        private const float BARREL_AXIS_Y = 1.31f;
+        private const float BREECH_GROW = 1.3f;
+        private const float BAND_GROW = 1.18f;
+        private const float TUBE_RADIUS = 0.37f;
+        private const float MOUTH_SHRINK = 0.56f;
+        private const float TUBE_LENGTH = 0.9f;
+        private const float BAND_LENGTH = 0.6f;
+        private const float BARREL_TILT = 30f;
 
         /// <summary>
         /// One wheel mesh per corner, in the cannon's own space, centred on its hub and turned a quarter round the
@@ -377,14 +458,20 @@ namespace MobControl.EditorTools
                         max = Vector3.Max(max, local[triangles[t + k]]);
                     }
                 }
-                Vector3 hub = (min + max) * 0.5f;
-                Quaternion quarter = Quaternion.Euler(0f, 90f, 0f);
+                Vector3 original = (min + max) * 0.5f;
+                Vector3 hub = original;
+                // the game's wheels are fatter and nearly touch front to back: grown, the hub lifted so the tyre
+                // still stands on the sand, and pulled in toward the middle
+                hub = new Vector3(hub.x, hub.y * WHEEL_GROW, hub.z - sz * WHEEL_PULL_IN);
+                Vector3 grow = new Vector3(WHEEL_GROW, WHEEL_GROW, WHEEL_WIDEN);
+                // both rear hubs face the camera, as the game's: the left wheels turn the other way
+                Quaternion quarter = Quaternion.Euler(0f, sx > 0f ? 90f : -90f, 0f);
                 List<Vector3> wheelVertices = new List<Vector3>();
                 List<Vector2> wheelUvs = new List<Vector2>();
                 List<int> wheelTriangles = new List<int>();
                 for (int k = 0; k < picked.Count; k++)
                 {
-                    wheelVertices.Add(quarter * (local[picked[k]] - hub));
+                    wheelVertices.Add(Vector3.Scale(quarter * (local[picked[k]] - original), grow));
                     wheelUvs.Add(uvs.Length > 0 ? uvs[picked[k]] : Vector2.zero);
                     wheelTriangles.Add(k);
                 }
@@ -406,6 +493,11 @@ namespace MobControl.EditorTools
             }
             return (wheels);
         }
+
+        // the wheels against the game's (audit 3): diameter, tyre width (along the axle), metres pulled toward the middle
+        private const float WHEEL_GROW = 1.22f;
+        private const float WHEEL_WIDEN = 1.45f;
+        private const float WHEEL_PULL_IN = 0.12f;
 
         // the new models' sizes on the lane, matched against the game's frame
         // the camera's pitch (ReferenceLayout): billboards face it with this
@@ -434,7 +526,8 @@ namespace MobControl.EditorTools
             GameObject tower = new GameObject("Enemy Tower");
             tower.transform.position = new Vector3(0f, 0f, TOWER_Z + 0.6f);
             tower.transform.localScale = TOWER_SCALE;
-            Material towerMaterial = Material("Tower", Shader.Find("MobControl/Toy"), Color.white);
+            // a touch over white: the game's tower red is brighter (#fb364b on its lit faces) than the shading leaves ours
+            Material towerMaterial = Material("Tower", Shader.Find("MobControl/Toy"), new Color(1.12f, 1.12f, 1.12f));
             towerMaterial.SetTexture("_BaseMap", towerPalette);
             towerMaterial.SetFloat("_Gloss", 0.35f);
             EditorUtility.SetDirty(towerMaterial);
@@ -779,7 +872,8 @@ namespace MobControl.EditorTools
             // the game's gate is its own picture, cut from the footage (GateBarrier.png): our camera is the game's, so a
             // quad facing it shows the gate with the right perspective baked in. Width in metres from the game's
             // frame: 3.3 m of screen for the x2 and x3 (halfWidth is the gameplay width, a little less than the picture)
-            // the picture a little narrower than the gameplay span: Ugo found them a bit big (2026-12-10)
+            // 12% narrower than the gameplay span at Ugo's request (2026-12-10), though the game's x2 and x3 measure
+            // about 13% wider on screen (audit 3): say so before widening them again
             float width = (halfWidth * 2f + 0.3f) * 0.88f;
             float height = width * 308f / 928f;
             Quaternion facing = Quaternion.Euler(CAMERA_PITCH, 0f, 0f);
@@ -1006,7 +1100,13 @@ namespace MobControl.EditorTools
             // the champion meter beside the cannon: a white capsule, dark inside, a lightning bolt over the fill
             Image meter = Panel(canvasRect, "Meter", rounded, Color.white, Vector2.zero, new Vector2(66f, 214f));
             Projected(meter.rectTransform);
-            Image inside = Panel(meter.rectTransform, "Inside", rounded, new Color(0.16f, 0.14f, 0.24f, 1f), Vector2.zero, new Vector2(48f, 196f));
+            // the game's capsule wears a dark outer line round its white rim: it reads on pale sand
+            Image meterEdge = Panel(meter.rectTransform, "Edge", rounded, new Color(0.10f, 0.08f, 0.18f, 1f), Vector2.zero, new Vector2(76f, 224f));
+            meterEdge.transform.SetAsFirstSibling();
+            Image meterRim = Panel(meter.rectTransform, "Rim", rounded, Color.white, Vector2.zero, new Vector2(66f, 214f));
+            meterRim.transform.SetSiblingIndex(1);
+            meter.color = new Color(1f, 1f, 1f, 0f);
+            Image inside = Panel(meter.rectTransform, "Inside", rounded, new Color(0.17f, 0.18f, 0.23f, 1f), Vector2.zero, new Vector2(48f, 196f));
             Image fill = Panel(meter.rectTransform, "Fill", rounded, new Color(0.35f, 0.75f, 1f), new Vector2(0f, 12f), new Vector2(40f, 190f));
             fill.rectTransform.anchorMin = new Vector2(0.5f, 0f);
             fill.rectTransform.anchorMax = new Vector2(0.5f, 0f);
@@ -1014,10 +1114,18 @@ namespace MobControl.EditorTools
             Image bolt = Panel(meter.rectTransform, "Bolt", AssetDatabase.LoadAssetAtPath<Sprite>(ROOT + "/UI/Bolt.png"), new Color(0.14f, 0.12f, 0.22f, 0.9f), new Vector2(0f, -10f), new Vector2(46f, 46f));
             bolt.raycastTarget = false;
             inside.raycastTarget = false;
-            Text release = Label(canvasRect, "Release", font, 40, new Color(1f, 0.85f, 0.2f), "RELEASE!", Vector2.zero, new Vector2(300f, 60f));
-            release.rectTransform.SetParent(meter.rectTransform, false);
-            release.rectTransform.anchoredPosition = new Vector2(0f, 140f);
+            // "RELEASE!" baked in the game's gold with its navy outline, over the cannon (stored 512 x 128)
+            Image release = Panel(canvasRect, "Release", UiPicture("Hud_Release.png"), Color.white, Vector2.zero, new Vector2(340f, 85f));
+            Projected(release.rectTransform);
             CanvasGroup releaseGroup = release.gameObject.AddComponent<CanvasGroup>();
+            releaseGroup.blocksRaycasts = false;
+            // the first charge: Dr. Normie's bubble, cut from the game's own (stored 1024 x 512, drawn at its 740:324)
+            Image releaseBubble = Panel(canvasRect, "Release bubble", UiPicture("Hud_Bubble.png"), Color.white, Vector2.zero, new Vector2(640f, 280f));
+            Projected(releaseBubble.rectTransform);
+            CanvasGroup releaseBubbleGroup = releaseBubble.gameObject.AddComponent<CanvasGroup>();
+            releaseBubbleGroup.blocksRaycasts = false;
+            serialized.FindProperty("_releaseBubble").objectReferenceValue = releaseBubbleGroup;
+            serialized.FindProperty("_meterBolt").objectReferenceValue = bolt;
             serialized.FindProperty("_meter").objectReferenceValue = meter.rectTransform;
             serialized.FindProperty("_meterFill").objectReferenceValue = fill.rectTransform;
             serialized.FindProperty("_meterFillImage").objectReferenceValue = fill;
@@ -1069,8 +1177,35 @@ namespace MobControl.EditorTools
             serialized.FindProperty("_ringImage").objectReferenceValue = ringImage;
             serialized.FindProperty("_swish").objectReferenceValue = swishImage;
 
-            // the banner, centre screen
-            Text banner = Label(canvasRect, "Banner", font, 150, Color.white, "VICTORY!", new Vector2(0f, 260f), new Vector2(1200f, 200f));
+            // the banner: the game's "BATTLE SUCCESSFUL" ribbon across the screen, its title baked with the outline
+            string[] titleTexts = { "VICTORY!", "SO CLOSE!", "BATTLE FAILED" };
+            string[] titleFiles = { "Hud_TitleVictory.png", "Hud_TitleSoClose.png", "Hud_TitleFailed.png" };
+            string[] ribbonFiles = { "Hud_RibbonBlue.png", "Hud_RibbonRed.png", "Hud_RibbonRed.png" };
+            SerializedProperty titleNames = serialized.FindProperty("_titleNames");
+            SerializedProperty titleSprites = serialized.FindProperty("_titleSprites");
+            SerializedProperty titleRibbons = serialized.FindProperty("_titleRibbons");
+            titleNames.arraySize = titleTexts.Length;
+            titleSprites.arraySize = titleTexts.Length;
+            titleRibbons.arraySize = titleTexts.Length;
+            for (int k = 0; k < titleTexts.Length; k++)
+            {
+                titleNames.GetArrayElementAtIndex(k).stringValue = titleTexts[k];
+                titleSprites.GetArrayElementAtIndex(k).objectReferenceValue = UiPicture(titleFiles[k]);
+                titleRibbons.GetArrayElementAtIndex(k).objectReferenceValue = UiPicture(ribbonFiles[k]);
+            }
+            GameObject bannerRoot = new GameObject("Banner", typeof(RectTransform));
+            bannerRoot.transform.SetParent(canvasRect, false);
+            RectTransform bannerRect = bannerRoot.GetComponent<RectTransform>();
+            // a little above the middle, as the game's (it sits over the field, not on the cannon)
+            bannerRect.anchoredPosition = new Vector2(0f, 120f);
+            bannerRect.sizeDelta = new Vector2(1200f, 200f);
+            // wider than any phone: the band runs off both edges (stored 512 x 128, stretched)
+            Image ribbon = Panel(bannerRect, "Ribbon", UiPicture("Hud_RibbonBlue.png"), Color.white, Vector2.zero, new Vector2(1800f, 190f));
+            // stored 1024 x 256: the box keeps that 4:1
+            Image bannerPicture = Panel(bannerRect, "Title", UiPicture("Hud_TitleVictory.png"), Color.white, new Vector2(0f, 4f), new Vector2(760f, 190f));
+            serialized.FindProperty("_bannerRibbon").objectReferenceValue = ribbon;
+            serialized.FindProperty("_bannerPicture").objectReferenceValue = bannerPicture;
+            Text banner = Label(bannerRect, "Text", font, 110, Color.white, "VICTORY!", Vector2.zero, new Vector2(1200f, 200f));
             // a thick dark outline and a drop, as the game's titles
             Outline bannerOutline = banner.GetComponent<Outline>();
             bannerOutline.effectColor = new Color(0.22f, 0.10f, 0.30f, 1f);
@@ -1078,7 +1213,7 @@ namespace MobControl.EditorTools
             Shadow bannerShadow = banner.gameObject.AddComponent<Shadow>();
             bannerShadow.effectColor = new Color(0.22f, 0.10f, 0.30f, 1f);
             bannerShadow.effectDistance = new Vector2(0f, -14f);
-            CanvasGroup bannerGroup = banner.gameObject.AddComponent<CanvasGroup>();
+            CanvasGroup bannerGroup = bannerRoot.AddComponent<CanvasGroup>();
             bannerGroup.blocksRaycasts = false;
             serialized.FindProperty("_banner").objectReferenceValue = banner;
             serialized.FindProperty("_bannerGroup").objectReferenceValue = bannerGroup;
@@ -1095,13 +1230,17 @@ namespace MobControl.EditorTools
             Text title = Label(end.GetComponent<RectTransform>(), "Title", font, 110, new Color(1f, 0.86f, 0.22f), "VICTORY!", new Vector2(0f, 20f), new Vector2(1000f, 150f));
             title.GetComponent<Outline>().effectColor = new Color(0.30f, 0.12f, 0.02f, 1f);
             title.GetComponent<Outline>().effectDistance = new Vector2(5f, -5f);
-            // a raised green button: a darker base under it, as the game's buttons
-            Image buttonBase = Panel(end.GetComponent<RectTransform>(), "Play Now base", rounded, new Color(0.10f, 0.50f, 0.18f), new Vector2(0f, -234f), new Vector2(640f, 170f));
+            Image titlePicture = Panel(end.GetComponent<RectTransform>(), "Title picture", UiPicture("Hud_TitleSoClose.png"), Color.white, new Vector2(0f, 20f), new Vector2(840f, 210f));
+            serialized.FindProperty("_endTitlePicture").objectReferenceValue = titlePicture;
+            // the game's NEXT button: lime face, a deep green lip, a navy outline round both, dark green words (no
+            // outline needed: dark on lime reads, and Luna would drop it anyway)
+            Image buttonEdge = Panel(end.GetComponent<RectTransform>(), "Play Now edge", rounded, new Color(0.10f, 0.08f, 0.22f), new Vector2(0f, -230f), new Vector2(652f, 194f));
+            buttonEdge.raycastTarget = false;
+            Image buttonBase = Panel(end.GetComponent<RectTransform>(), "Play Now base", rounded, new Color(0f, 0.60f, 0.01f), new Vector2(0f, -234f), new Vector2(640f, 170f));
             buttonBase.raycastTarget = false;
-            Image button = Panel(end.GetComponent<RectTransform>(), "Play Now", rounded, new Color(0.30f, 0.86f, 0.38f), new Vector2(0f, -220f), new Vector2(640f, 170f));
-            Text buttonText = Label(button.rectTransform, "Text", font, 76, Color.white, "PLAY NOW", new Vector2(0f, 4f), new Vector2(640f, 170f));
-            buttonText.GetComponent<Outline>().effectColor = new Color(0.08f, 0.40f, 0.14f, 1f);
-            buttonText.GetComponent<Outline>().effectDistance = new Vector2(4f, -4f);
+            Image button = Panel(end.GetComponent<RectTransform>(), "Play Now", rounded, new Color(0.53f, 0.84f, 0f), new Vector2(0f, -220f), new Vector2(640f, 162f));
+            Text buttonText = Label(button.rectTransform, "Text", font, 76, new Color(0.06f, 0.22f, 0f), "PLAY NOW", new Vector2(0f, 4f), new Vector2(640f, 170f));
+            buttonText.GetComponent<Outline>().enabled = false;
             Text tap = Label(end.GetComponent<RectTransform>(), "Tap", font, 38, new Color(1f, 1f, 1f, 0.8f), "Tap anywhere to play", new Vector2(0f, -360f), new Vector2(800f, 60f));
             tap.GetComponent<Outline>().enabled = false;
             serialized.FindProperty("_endCard").objectReferenceValue = endGroup;

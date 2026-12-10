@@ -73,49 +73,56 @@ namespace MobControl.EditorTools
             gold = SavePalette(PartsMesh.Palette(golden), "Palette_CannonGold.png");
         }
 
-        /// <summary>The enemy tower: a pale base with a red skirt, a round turret, a red dome, two square barrels toward
-        /// the camera (-z), two antennas at the back.</summary>
+        /// <summary>The enemy tower as the game's footage shows it: a red ground floor with a glowing doorway in a pale frame,
+        /// a black sign (the HP) over a grey plate with a red emblem, pale corner posts, a red collar under a grey box
+        /// with two square "binocular" eyes, a grey drum, a red dome, two antennas at the back.</summary>
         public static void BuildTower(out Mesh tower, out Texture2D palette)
         {
             Directory.CreateDirectory(FOLDER);
             PartsMesh parts = new PartsMesh();
-            // two storeys as in the game: a red ground floor with a dark doorway, a pale floor above it (the HP plate's
-            // place), red panels on its sides
-            parts.Add(PrimitiveType.Cube, PartsMesh.At(new Vector3(0f, 0.45f, 0f), Vector3.zero, new Vector3(2.45f, 0.9f, 2.25f)), T_RED);
-            parts.Add(PrimitiveType.Cube, PartsMesh.At(new Vector3(0f, 0.4f, -1.11f), Vector3.zero, new Vector3(1.1f, 0.7f, 0.06f)), T_DARK);
-            parts.Add(PrimitiveType.Cube, PartsMesh.At(new Vector3(0f, 0.8f, -1.14f), Vector3.zero, new Vector3(1.3f, 0.1f, 0.06f)), T_REDLIGHT);
-            parts.Add(PrimitiveType.Cube, PartsMesh.At(new Vector3(0f, 1.45f, 0f), Vector3.zero, new Vector3(2.3f, 1.1f, 2.1f)), T_WALL);
+            // body: red all round, pale posts frame the door and the plate at its front corners
+            parts.Add(PrimitiveType.Cube, PartsMesh.At(new Vector3(0f, 1.0f, 0f), Vector3.zero, new Vector3(2.0f, 2.0f, 2.0f)), T_RED);
             for (int side = -1; side <= 1; side += 2)
             {
-                parts.Add(PrimitiveType.Cube, PartsMesh.At(new Vector3(side * 1.16f, 1.45f, -0.2f), Vector3.zero, new Vector3(0.08f, 0.7f, 1.0f)), T_RED);
+                parts.Add(PrimitiveType.Cube, PartsMesh.At(new Vector3(side * 0.96f, 0.65f, -0.96f), Vector3.zero, new Vector3(0.22f, 1.3f, 0.22f)), T_WALL);
             }
-            // turret: a thick red ring, the pale drum held by red brackets on its sides, a red dome with a lighter top
-            parts.Add(PrimitiveType.Cylinder, PartsMesh.At(new Vector3(0f, 2.2f, 0f), Vector3.zero, new Vector3(2.2f, 0.2f, 2.2f)), T_RED);
-            parts.Add(PrimitiveType.Cylinder, PartsMesh.At(new Vector3(0f, 2.72f, 0f), Vector3.zero, new Vector3(2.05f, 0.46f, 2.05f)), T_GREY);
+            // doorway: a pale frame round a dark red glow (the game's door lights up from inside)
+            parts.Add(PrimitiveType.Cube, PartsMesh.At(new Vector3(0f, 0.38f, -1.03f), Vector3.zero, new Vector3(1.5f, 0.76f, 0.06f)), T_WALL);
+            parts.Add(PrimitiveType.Cube, PartsMesh.At(new Vector3(0f, 0.33f, -1.07f), Vector3.zero, new Vector3(1.16f, 0.66f, 0.06f)), T_HOLE);
+            parts.Add(PrimitiveType.Cube, PartsMesh.At(new Vector3(0f, 0.12f, -1.08f), Vector3.zero, new Vector3(1.0f, 0.2f, 0.06f)), T_REDLIGHT);
+            // the grey plate with its red emblem (three shells), then the black sign the HUD writes the HP on
+            parts.Add(PrimitiveType.Cube, PartsMesh.At(new Vector3(0f, 1.0f, -1.03f), Vector3.zero, new Vector3(1.7f, 0.42f, 0.06f)), T_GREY);
+            for (int i = -1; i <= 1; i++)
+            {
+                parts.Add(PrimitiveType.Cube, PartsMesh.At(new Vector3(i * 0.15f, 1.0f, -1.08f), new Vector3(0f, 0f, -20f), new Vector3(0.12f, 0.26f, 0.06f)), T_RED);
+            }
+            parts.Add(PrimitiveType.Cube, PartsMesh.At(new Vector3(0f, 1.6f, -1.04f), Vector3.zero, new Vector3(1.6f, 0.52f, 0.08f)), T_DARK);
+            // the red collar, standing out under the eyes as in the game
+            parts.Add(PrimitiveType.Cylinder, PartsMesh.At(new Vector3(0f, 2.12f, -0.1f), Vector3.zero, new Vector3(2.2f, 0.13f, 2.2f)), T_RED);
+            // the eyes' grey box and its two pale square eyes with dark glass
+            parts.Add(PrimitiveType.Cube, PartsMesh.At(new Vector3(0f, 2.6f, -0.5f), Vector3.zero, new Vector3(1.8f, 0.84f, 1.2f)), T_GREY);
             for (int side = -1; side <= 1; side += 2)
             {
-                parts.Add(PrimitiveType.Cube, PartsMesh.At(new Vector3(side * 1.04f, 2.7f, -0.15f), Vector3.zero, new Vector3(0.22f, 0.7f, 0.75f)), T_RED);
+                parts.Add(PrimitiveType.Cube, PartsMesh.At(new Vector3(side * 0.43f, 2.6f, -1.1f), Vector3.zero, new Vector3(0.76f, 0.66f, 0.2f)), T_WALL);
+                parts.Add(PrimitiveType.Cube, PartsMesh.At(new Vector3(side * 0.43f, 2.6f, -1.21f), Vector3.zero, new Vector3(0.44f, 0.38f, 0.04f)), T_TRIM);
             }
-            parts.Add(PrimitiveType.Cylinder, PartsMesh.At(new Vector3(0f, 3.2f, 0f), Vector3.zero, new Vector3(1.75f, 0.06f, 1.75f)), T_TRIM);
-            parts.Add(PrimitiveType.Cylinder, PartsMesh.At(new Vector3(0f, 3.36f, 0f), Vector3.zero, new Vector3(1.7f, 0.14f, 1.7f)), T_RED);
-            parts.Add(PrimitiveType.Sphere, PartsMesh.At(new Vector3(0f, 3.48f, 0f), Vector3.zero, new Vector3(1.7f, 0.4f, 1.7f)), T_RED);
-            parts.Add(PrimitiveType.Cylinder, PartsMesh.At(new Vector3(0f, 3.67f, 0f), Vector3.zero, new Vector3(1.1f, 0.02f, 1.1f)), T_REDLIGHT);
-            // two chunky pale barrels toward the lane: a recessed grey face, not a black hole (the game's read as blocks)
-            for (int side = -1; side <= 1; side += 2)
-            {
-                parts.Add(PrimitiveType.Cube, PartsMesh.At(new Vector3(side * 0.4f, 2.68f, -1.1f), Vector3.zero, new Vector3(0.74f, 0.64f, 0.85f)), T_WALL);
-                parts.Add(PrimitiveType.Cube, PartsMesh.At(new Vector3(side * 0.4f, 2.68f, -1.52f), Vector3.zero, new Vector3(0.5f, 0.42f, 0.04f)), T_TRIM);
-            }
+            // drum, dark trim, red dome with a lighter top
+            parts.Add(PrimitiveType.Cylinder, PartsMesh.At(new Vector3(0f, 2.75f, 0.1f), Vector3.zero, new Vector3(2.05f, 0.5f, 2.05f)), T_GREY);
+            parts.Add(PrimitiveType.Cylinder, PartsMesh.At(new Vector3(0f, 3.27f, 0.1f), Vector3.zero, new Vector3(1.85f, 0.04f, 1.85f)), T_DARK);
+            parts.Add(PrimitiveType.Cylinder, PartsMesh.At(new Vector3(0f, 3.42f, 0.1f), Vector3.zero, new Vector3(1.75f, 0.14f, 1.75f)), T_RED);
+            parts.Add(PrimitiveType.Sphere, PartsMesh.At(new Vector3(0f, 3.54f, 0.1f), Vector3.zero, new Vector3(1.75f, 0.4f, 1.75f)), T_RED);
+            parts.Add(PrimitiveType.Cylinder, PartsMesh.At(new Vector3(0f, 3.73f, 0.1f), Vector3.zero, new Vector3(1.1f, 0.02f, 1.1f)), T_REDLIGHT);
             // antennas at the back corners
             for (int side = -1; side <= 1; side += 2)
             {
-                parts.Add(PrimitiveType.Cylinder, PartsMesh.At(new Vector3(side * 0.98f, 3.6f, 0.45f), Vector3.zero, new Vector3(0.08f, 0.75f, 0.08f)), T_DARK);
+                parts.Add(PrimitiveType.Cylinder, PartsMesh.At(new Vector3(side * 0.98f, 3.6f, 0.55f), Vector3.zero, new Vector3(0.08f, 0.75f, 0.08f)), T_DARK);
             }
             tower = SceneryMeshes.SaveCopy(parts.ToMesh("Game_Tower"));
+            // measured on the game's footage: red #e13245, pale lilac metal #c9b9c0, near-black trim; T_HOLE is the door's glow
             Color[] colours =
             {
-                new Color(0.86f, 0.8f, 0.82f), new Color(0.93f, 0.2f, 0.27f), new Color(0.18f, 0.16f, 0.2f), new Color(0.74f, 0.68f, 0.72f),
-                new Color(0.12f, 0.1f, 0.14f), new Color(1f, 0.42f, 0.46f), new Color(0.55f, 0.5f, 0.55f), Color.white,
+                new Color(0.86f, 0.8f, 0.82f), new Color(1f, 0.21f, 0.28f), new Color(0.12f, 0.1f, 0.13f), new Color(0.66f, 0.6f, 0.65f),
+                new Color(0.6f, 0.08f, 0.14f), new Color(1f, 0.42f, 0.46f), new Color(0.42f, 0.38f, 0.43f), Color.white,
             };
             palette = SavePalette(PartsMesh.Palette(colours), "Palette_Tower.png");
         }
@@ -134,6 +141,12 @@ namespace MobControl.EditorTools
                 importer.wrapMode = TextureWrapMode.Clamp;
                 importer.textureCompression = TextureImporterCompression.Uncompressed;
                 importer.npotScale = TextureImporterNPOTScale.None;
+                // Luna exports every RGB24 texture as a JPEG: on an 8x1 palette its chroma subsampling blends the cells
+                // (the tower's red came out dusty mauve). RGBA32 is exported as a lossless PNG.
+                TextureImporterPlatformSettings web = importer.GetPlatformTextureSettings("WebGL");
+                web.overridden = true;
+                web.format = TextureImporterFormat.RGBA32;
+                importer.SetPlatformTextureSettings(web);
                 importer.SaveAndReimport();
             }
             return (AssetDatabase.LoadAssetAtPath<Texture2D>(path));

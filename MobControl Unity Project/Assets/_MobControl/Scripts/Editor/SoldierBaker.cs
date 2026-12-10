@@ -98,55 +98,55 @@ namespace MobControl.EditorTools
         }
 
         /// <summary>
-        /// The champion, as the game's: not a big soldier but a brute. A wide round body, a small cat head with blue
-        /// spiky hair, thick arms held out from the shoulders ending in big fists with blue wristbands, short legs.
-        /// Arms and legs swing like the soldier's (the crowd shader), the blue parts carry the Accent flag.
+        /// The champion, as the game's: not a big soldier but a brute. A boxy torso, a small pink head, big forearms
+        /// ending in cube fists, thick legs, blue cuffs and belt. Arms and legs swing like the soldier's (the crowd
+        /// shader); the blue parts carry the Accent flag 1, the head 0.5.
         /// </summary>
         [MenuItem("Mob Control/Bake/Champion rest pose (GPU crowd)")]
         public static void BakeBrute()
         {
             MeshBuilder builder = new MeshBuilder();
-            // legs: short and thick, under a heavy body
+            // The game's brute seen from its high camera: a boxy torso, thick legs, big square forearms raised in front
+            // ending in cube fists, blue cuffs at wrists and ankles and a blue belt, a small pink head. Rounded boxes
+            // (Blob), not spheres: the round version read as a starfish of sausages.
             for (int side = -1; side <= 1; side += 2)
             {
-                Vector3 hip = new Vector3(side * 0.17f, 0.42f, 0f);
-                builder.Tube(new[] { hip, new Vector3(side * 0.19f, 0.22f, 0.02f), new Vector3(side * 0.2f, 0.08f, 0.04f) }, 0.12f, 14);
+                Vector3 hip = new Vector3(side * 0.2f, 0.46f, 0f);
+                builder.Blob(new Vector3(side * 0.21f, 0.3f, 0.01f), new Vector3(0.18f, 0.2f, 0.18f), 0.6f);
+                builder.Blob(new Vector3(side * 0.22f, 0.07f, 0.06f), new Vector3(0.18f, 0.09f, 0.21f), 0.55f);
+                int cuff = builder.Count;
+                builder.Blob(new Vector3(side * 0.215f, 0.16f, 0.02f), new Vector3(0.195f, 0.055f, 0.195f), 0.5f);
+                builder.Accent(cuff, 1f);
                 builder.Tag(side, hip);
             }
-            // the body: a round belly and a broad chest, the head sunk into the shoulders
-            builder.Ellipsoid(new Vector3(0f, 0.62f, 0f), new Vector3(0.36f, 0.3f, 0.3f), 20, 12);
-            builder.Ellipsoid(new Vector3(0f, 0.86f, -0.02f), new Vector3(0.44f, 0.22f, 0.32f), 20, 12);
-            builder.Ellipsoid(new Vector3(0f, 1.1f, 0.0f), new Vector3(0.19f, 0.16f, 0.18f), 16, 12);
+            // the torso: broad shoulders over a narrower waist, the belt round the waist
+            builder.Blob(new Vector3(0f, 0.86f, 0.04f), new Vector3(0.44f, 0.3f, 0.3f), 0.68f);
+            builder.Blob(new Vector3(0f, 0.56f, 0.01f), new Vector3(0.34f, 0.17f, 0.25f), 0.62f);
+            int belt = builder.Count;
+            builder.Blob(new Vector3(0f, 0.5f, 0.01f), new Vector3(0.36f, 0.07f, 0.27f), 0.55f);
+            builder.Accent(belt, 1f);
+            // a small head sunk between the shoulders, pink as the game's
+            int head = builder.Count;
+            builder.Blob(new Vector3(0f, 1.16f, 0.04f), new Vector3(0.15f, 0.13f, 0.14f), 0.85f);
+            builder.Accent(head, 0.5f);
+            builder.Tag(0f, Vector3.zero);
+            // arms: as the game's brute, reaching forward up the lane: a short upper arm out to the side, a long thick
+            // forearm ahead of the body, a blue cuff behind a big square fist
             for (int side = -1; side <= 1; side += 2)
             {
-                builder.Cone(new Vector3(side * 0.11f, 1.2f, 0f), new Vector3(side * 0.2f, 1.33f, 0f), 0.07f, 10);
+                Vector3 shoulder = new Vector3(side * 0.46f, 0.98f, 0f);
+                Vector3 elbow = new Vector3(side * 0.7f, 0.92f, 0.2f);
+                Vector3 wrist = new Vector3(side * 0.82f, 1.12f, 0.55f);
+                // one tube through the elbow: two separate ones left a gap at the bend
+                builder.Tube(new[] { shoulder, elbow, wrist }, 0.155f, 10);
+                Vector3 along = (wrist - elbow).normalized;
+                int cuff = builder.Count;
+                builder.Tube(new[] { wrist - along * 0.05f, wrist + along * 0.05f }, 0.185f, 10, 0.1f);
+                builder.Accent(cuff, 1f);
+                builder.Blob(wrist + along * 0.17f, new Vector3(0.18f, 0.17f, 0.17f), 0.62f);
+                builder.Tag(-side * 1.2f, shoulder);
             }
-            builder.Tag(0f, Vector3.zero);
-            // blue spiky hair on top of the head
-            int hair = builder.Count;
-            builder.Ellipsoid(new Vector3(0f, 1.2f, -0.01f), new Vector3(0.16f, 0.08f, 0.15f), 16, 10);
-            for (int k = 0; k < 5; k++)
-            {
-                float a = (k - 2) * 0.32f;
-                Vector3 root = new Vector3(Mathf.Sin(a) * 0.09f, 1.22f, Mathf.Cos(a) * 0.03f - 0.02f);
-                builder.Cone(root, root + new Vector3(Mathf.Sin(a) * 0.12f, 0.24f, -0.07f), 0.09f, 10);
-            }
-            builder.Accent(hair);
-            builder.Tag(0f, Vector3.zero);
-            // arms: thick, held out wide from the shoulders, big fists, a blue band at each wrist
-            for (int side = -1; side <= 1; side += 2)
-            {
-                Vector3 shoulder = new Vector3(side * 0.44f, 0.9f, 0f);
-                Vector3 elbow = new Vector3(side * 0.68f, 0.78f, -0.06f);
-                Vector3 wrist = new Vector3(side * 0.78f, 0.6f, -0.1f);
-                builder.Tube(new[] { shoulder, elbow, wrist }, 0.12f, 16);
-                builder.Ellipsoid(wrist + new Vector3(side * 0.04f, -0.17f, -0.03f), new Vector3(0.19f, 0.18f, 0.19f), 16, 10);
-                int band = builder.Count;
-                builder.Tube(new[] { wrist + new Vector3(-side * 0.04f, 0.1f, 0.02f), wrist + new Vector3(side * 0.01f, -0.04f, -0.01f) }, 0.16f, 18);
-                builder.Accent(band);
-                builder.Tag(-side, shoulder);
-            }
-            builder.Disc(new Vector3(0f, 0.02f, 0.02f), 0.5f, 24);
+            builder.Disc(new Vector3(0f, 0.02f, 0.02f), 0.55f, 24);
             builder.Tag(2f, Vector3.zero);
             Mesh mesh = builder.ToMesh();
             mesh.name = "Champion_Rest";
@@ -326,20 +326,31 @@ namespace MobControl.EditorTools
             builder.Tube(new[] { bodyBottom, p[(int)Joint.Neck] }, BODY_RADIUS, BODY_SIDES);
             // the game's head is a cat's: wider than tall, two pointed ears on its top corners leaning out; small enough
             // that a packed crowd shows gaps, ears and limbs between heads (a full-size ball read as a carpet of circles)
-            builder.Ellipsoid(head, new Vector3(HEAD_RADIUS * 0.88f, HEAD_RADIUS * 0.74f, HEAD_RADIUS * 0.82f), 14, 9);
+            // the game's head is a wide dome (about 1.3x the body) with two short blunt ears
+            builder.Ellipsoid(head, new Vector3(HEAD_RADIUS * 1.0f, HEAD_RADIUS * 0.76f, HEAD_RADIUS * 0.88f), 14, 9);
             for (int side = -1; side <= 1; side += 2)
             {
-                Vector3 earBase = head + new Vector3(side * HEAD_RADIUS * 0.58f, HEAD_RADIUS * 0.42f, 0f);
-                Vector3 earTip = head + new Vector3(side * HEAD_RADIUS * 1.0f, HEAD_RADIUS * 1.38f, -HEAD_RADIUS * 0.1f);
-                builder.Cone(earBase, earTip, HEAD_RADIUS * 0.36f, 8);
+                Vector3 earBase = head + new Vector3(side * HEAD_RADIUS * 0.6f, HEAD_RADIUS * 0.45f, 0f);
+                Vector3 earTip = head + new Vector3(side * HEAD_RADIUS * 1.02f, HEAD_RADIUS * 1.42f, -HEAD_RADIUS * 0.08f);
+                builder.Cone(earBase, earTip, HEAD_RADIUS * 0.48f, 8);
+                // a round tip: the game's ears are blunt nubs, not spikes
+                builder.Sphere(earTip + (earBase - earTip) * 0.14f, HEAD_RADIUS * 0.12f, 6, 4);
             }
             builder.Tag(0f, Vector3.zero);
-            // Each arm swings with the opposite leg, as in a run.
-            // arms a little thicker than the legs' base radius: the game's read clearly beside the body
-            builder.Tube(new[] { p[(int)Joint.LShoulder], p[(int)Joint.LElbow], p[(int)Joint.LHand] }, LIMB_RADIUS * 1.2f, LIMB_SIDES);
-            builder.Tag(1f, p[(int)Joint.LShoulder]);
-            builder.Tube(new[] { p[(int)Joint.RShoulder], p[(int)Joint.RElbow], p[(int)Joint.RHand] }, LIMB_RADIUS * 1.2f, LIMB_SIDES);
-            builder.Tag(-1f, p[(int)Joint.RShoulder]);
+            // Each arm swings with the opposite leg, as in a run. The game's arms are stubby and held out from the body,
+            // about 40 degrees below the horizontal, so from its high camera the silhouette is a head with two arms
+            // poking out beside it; the clip's idle arms hang down and hide under the head. Their swing is 1.4x a leg's
+            // (the shader takes the size of the tag as the amplitude).
+            for (int side = -1; side <= 1; side += 2)
+            {
+                Vector3 shoulder = p[side < 0 ? (int)Joint.RShoulder : (int)Joint.LShoulder];
+                shoulder.y = Mathf.Min(shoulder.y, head.y - HEAD_RADIUS * 0.55f);
+                Vector3 outward = new Vector3(Mathf.Sign(shoulder.x == 0f ? side : shoulder.x) * Mathf.Cos(40f * Mathf.Deg2Rad), -Mathf.Sin(40f * Mathf.Deg2Rad), 0.12f).normalized;
+                Vector3 elbow = shoulder + outward * 0.14f;
+                Vector3 hand = shoulder + outward * 0.25f + new Vector3(0f, -0.02f, 0.02f);
+                builder.Tube(new[] { shoulder, elbow, hand }, LIMB_RADIUS * 1.3f, LIMB_SIDES);
+                builder.Tag(side > 0 ? 1.4f : -1.4f, shoulder);
+            }
             builder.Tube(new[] { p[(int)Joint.LHip], p[(int)Joint.LKnee], p[(int)Joint.LFoot] }, LIMB_RADIUS * 1.2f, LIMB_SIDES);
             builder.Tag(-1f, p[(int)Joint.LHip]);
             builder.Tube(new[] { p[(int)Joint.RHip], p[(int)Joint.RKnee], p[(int)Joint.RFoot] }, LIMB_RADIUS * 1.2f, LIMB_SIDES);
@@ -477,14 +488,17 @@ namespace MobControl.EditorTools
             private readonly List<Vector2> _pivot = new List<Vector2>();
             private readonly List<int> _accentFrom = new List<int>();
             private readonly List<int> _accentTo = new List<int>();
+            // 1 the champion's blue, 0.5 its pink head (Crowd.shader reads the vertex colour's blue channel)
+            private readonly List<float> _accentValue = new List<float>();
 
             public int Count { get { return (_vertices.Count); } }
 
             /// <summary>Every vertex added since `from` is drawn in the accent colour.</summary>
-            public void Accent(int from)
+            public void Accent(int from, float value)
             {
                 _accentFrom.Add(from);
                 _accentTo.Add(_vertices.Count);
+                _accentValue.Add(value);
             }
 
             public float[] AccentArray()
@@ -494,7 +508,7 @@ namespace MobControl.EditorTools
                 {
                     for (int v = _accentFrom[r]; v < _accentTo[r]; v++)
                     {
-                        accent[v] = 1f;
+                        accent[v] = _accentValue[r];
                     }
                 }
                 return (accent);
@@ -520,6 +534,12 @@ namespace MobControl.EditorTools
             /// <summary>A tube through the points (one ring per point, shared at the joints so elbows and knees bend
             /// without a gap), closed by a single tip vertex at each end.</summary>
             public void Tube(Vector3[] points, float radius, int sides)
+            {
+                Tube(points, radius, sides, 1f);
+            }
+
+            /// <summary>capLength: how far each end's tip stands out, in radii (a band round a limb wants flat ends).</summary>
+            public void Tube(Vector3[] points, float radius, int sides, float capLength)
             {
                 int first = _vertices.Count;
                 Vector3 axis = (points[points.Length - 1] - points[0]).normalized;
@@ -556,8 +576,8 @@ namespace MobControl.EditorTools
                 }
                 Vector3 startDirection = (points[0] - points[1]).normalized;
                 Vector3 endDirection = (points[points.Length - 1] - points[points.Length - 2]).normalized;
-                Cap(first, sides, points[0] + startDirection * radius, true);
-                Cap(first + (points.Length - 1) * sides, sides, points[points.Length - 1] + endDirection * radius, false);
+                Cap(first, sides, points[0] + startDirection * radius * capLength, true);
+                Cap(first + (points.Length - 1) * sides, sides, points[points.Length - 1] + endDirection * radius * capLength, false);
             }
 
             /// <summary>A cone from a round base to a point (an ear): a ring and its tip, the base closed.</summary>
@@ -602,6 +622,20 @@ namespace MobControl.EditorTools
                 for (int s = 0; s < sides; s++)
                 {
                     AddTriangle(centreIndex, centreIndex + 1 + (s + 1) % sides, centreIndex + 1 + s);
+                }
+            }
+
+            /// <summary>A rounded box: a sphere pushed toward a cube (squareness 1 is the sphere, lower is boxier), then
+            /// stretched to the given half sizes. Shared vertices, so the normals stay smooth: a toy's soft edges.</summary>
+            public void Blob(Vector3 centre, Vector3 radii, float squareness)
+            {
+                int first = _vertices.Count;
+                Sphere(Vector3.zero, 1f, 12, 8);
+                for (int v = first; v < _vertices.Count; v++)
+                {
+                    Vector3 d = _vertices[v];
+                    Vector3 boxy = new Vector3(Mathf.Sign(d.x) * Mathf.Pow(Mathf.Abs(d.x), squareness), Mathf.Sign(d.y) * Mathf.Pow(Mathf.Abs(d.y), squareness), Mathf.Sign(d.z) * Mathf.Pow(Mathf.Abs(d.z), squareness));
+                    _vertices[v] = centre + Vector3.Scale(boxy, radii);
                 }
             }
 

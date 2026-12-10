@@ -19,7 +19,8 @@ namespace MobControl.EditorTools
             // measured on the game's recording: wide at the bottom, pinched beside the beams, wide around the
             // tower, water again in the top corners
             float width = Table(z, SHORE_Z, SHORE_W);
-            return (width + 0.25f * Mathf.Sin(z * 0.31f + phase) + 0.12f * Mathf.Sin(z * 0.87f + phase * 2f));
+            // the game's edge is a clean, straight embankment: only a faint drift, so it never reads as a wavy line
+            return (width + 0.04f * Mathf.Sin(z * 0.31f + phase));
         }
 
         // past z 36 the next level repeats the first one's shape, NEXT_LEVEL_Z (40) further
@@ -57,8 +58,9 @@ namespace MobControl.EditorTools
             for (int r = 0; r < rows; r++)
             {
                 float z = zFrom + r * step;
-                float left = -Shore(z, -1f) - 0.25f;
-                float right = Shore(z, 1f) + 0.25f;
+                // the sand ends at the top of the raised edge (SceneryBuilder's shore strip slopes down from there)
+                float left = -Shore(z, -1f) + 0.1f;
+                float right = Shore(z, 1f) - 0.1f;
                 vertices.Add(new Vector3(left, 0f, z));
                 vertices.Add(new Vector3(0f, 0f, z));
                 vertices.Add(new Vector3(right, 0f, z));
@@ -93,7 +95,7 @@ namespace MobControl.EditorTools
                 float z = zFrom + r * step;
                 float shore = Shore(z, sign);
                 // the band breathes a little along the shore, so it does not read as a ruled line
-                float sway = 0.12f * Mathf.Sin(z * 1.7f + sign);
+                float sway = 0.03f * Mathf.Sin(z * 1.7f + sign);
                 vertices.Add(new Vector3(sign * (shore + inner + sway), 0f, z));
                 vertices.Add(new Vector3(sign * (shore + middle + sway), 0f, z));
                 vertices.Add(new Vector3(sign * (shore + outer + sway), 0f, z));
@@ -116,8 +118,49 @@ namespace MobControl.EditorTools
         }
 
         /// <summary>
-        /// A palm leaf along +X, as the game's: a broad blade cut into pointed leaflets (notches along both edges), a
-        /// drooping rib, lime and pale on top, a deeper green underneath (its own vertices, so it can differ).
+        /// A strip following one shore, one column of vertices per entry: metres past the shore line, height and
+        /// colour (alpha included) at each. The raised sand edge sloping down to the water, the foam on the water and
+        /// the mint shallows are one strip, so they cost one draw call together.
+        /// </summary>
+        public static Mesh ShoreStrip(string name, float sign, float zFrom, float zTo, float step, float[] offsets, float[] heights, Color[] colours)
+        {
+            List<Vector3> vertices = new List<Vector3>();
+            List<Vector2> uvs = new List<Vector2>();
+            List<Color> tints = new List<Color>();
+            List<int> triangles = new List<int>();
+            int columns = offsets.Length;
+            int rows = Mathf.CeilToInt((zTo - zFrom) / step) + 1;
+            for (int r = 0; r < rows; r++)
+            {
+                float z = zFrom + r * step;
+                float shore = Shore(z, sign);
+                // the foam's outer edge laps a little, as the game's; the sand edge itself stays straight
+                float lap = 0.1f * Mathf.Sin(z * 1.3f + sign) + 0.05f * Mathf.Sin(z * 3.1f);
+                for (int k = 0; k < columns; k++)
+                {
+                    float wave = offsets[k] > 0.6f ? lap : 0f;
+                    vertices.Add(new Vector3(sign * (shore + offsets[k] + wave), heights[k], z));
+                    uvs.Add(new Vector2(0.5f, 0.5f));
+                    // vertex colours are not gamma corrected in a linear project: convert, so the colour shows as written
+                    tints.Add(colours[k].linear);
+                }
+                if (r > 0)
+                {
+                    int a = (r - 1) * columns;
+                    int b = r * columns;
+                    for (int k = 0; k < columns - 1; k++)
+                    {
+                        Quad(triangles, a + k, a + k + 1, b + k + 1, b + k);
+                    }
+                }
+            }
+            return (Finish(name, vertices, uvs, tints, triangles));
+        }
+
+        /// <summary>
+        /// A palm leaf along +X, as the game's: a broad blade with rounded leaflets bulging along both edges (scallops,
+        /// not saw teeth: the game's palms read lush and soft), a drooping rib. The colour is in the vertices: a deep
+        /// green at the trunk and at each leaflet's root, a yellow-lime toward the tips, darker underneath.
         /// </summary>
         public static Mesh Leaf(float length, float width)
         {
@@ -125,8 +168,11 @@ namespace MobControl.EditorTools
             List<Vector2> uvs = new List<Vector2>();
             List<Color> colours = new List<Color>();
             List<int> triangles = new List<int>();
-            const int segments = 20;
-            const int leaflets = 5;
+            const int segments = 24;
+            const int leaflets = 3;
+            // measured on the game: #4f9a2c in the shade, #9bd04a lit; the Foliage shader's light is ~0.85 on top
+            Color deep = new Color(0.36f, 0.70f, 0.20f);
+            Color lime = new Color(0.74f, 0.98f, 0.36f);
             for (int face = 0; face < 2; face++)
             {
                 int first = vertices.Count;
@@ -135,17 +181,18 @@ namespace MobControl.EditorTools
                     float t = s / (float)segments;
                     float x = t * length;
                     // rises a little then droops
-                    float y = 0.35f * Mathf.Sin(t * 2.4f) - 0.6f * t * t;
-                    // the blade: widest a third along, to a point; each leaflet a saw tooth, its tip swept toward the end
-                    float outline = Mathf.Sin(Mathf.Pow(t, 0.55f) * Mathf.PI);
-                    float tooth = Mathf.Repeat(t * leaflets + 0.15f, 1f);
-                    float notch = Mathf.Lerp(0.55f, 1f, Mathf.Pow(tooth, 0.7f));
-                    float half = width * 0.5f * outline * (t < 0.08f ? 1f : notch) + 0.015f;
+                    float y = 0.35f * Mathf.Sin(t * 2.4f) - 0.7f * t * t;
+                    // the blade: widest past the middle, a round end; each leaflet a rounded bulge
+                    float outline = Mathf.Sin(Mathf.Pow(t, 0.7f) * Mathf.PI * 0.92f + 0.12f);
+                    float tooth = Mathf.Repeat(t * leaflets + 0.1f, 1f);
+                    float bulge = Mathf.Sqrt(Mathf.Sin(tooth * Mathf.PI));
+                    float lobe = Mathf.Lerp(0.38f, 1f, bulge);
+                    float half = width * 0.5f * outline * (t < 0.1f ? 0.7f : lobe) + 0.02f;
                     // the blade folds down from the rib, a soft V
-                    float fold = half * 0.4f;
-                    float sweep = half * 0.25f;
+                    float fold = half * 0.35f;
+                    float sweep = half * 0.3f;
                     vertices.Add(new Vector3(x + sweep, y - fold, -half));
-                    vertices.Add(new Vector3(x, y + 0.02f, 0f));
+                    vertices.Add(new Vector3(x, y + 0.03f, 0f));
                     vertices.Add(new Vector3(x + sweep, y - fold, half));
                     for (int k = 0; k < 3; k++)
                     {
@@ -153,15 +200,16 @@ namespace MobControl.EditorTools
                         Color tint;
                         if (face == 0)
                         {
-                            // on top: green at the trunk to lime-yellow at the tips, the rib and the edges' tips paler
-                            tint = Color.Lerp(new Color(0.78f, 0.86f, 0.70f), new Color(1.08f, 1.08f, 0.92f), t);
-                            tint = k == 1 ? Color.Lerp(tint, new Color(1.15f, 1.12f, 0.85f), 0.45f) : tint * Mathf.Lerp(0.94f, 1.06f, tooth);
+                            // each leaflet lit at its round edge, deep where it meets the rib and the next one
+                            float lit = Mathf.Clamp01(t * 0.8f + 0.3f) * Mathf.Lerp(0.75f, 1f, bulge);
+                            tint = Color.Lerp(deep, lime, k == 1 ? lit * 0.6f : lit);
                         }
                         else
                         {
-                            tint = Color.Lerp(new Color(0.52f, 0.66f, 0.50f), new Color(0.70f, 0.80f, 0.58f), t);
+                            tint = Color.Lerp(new Color(0.24f, 0.48f, 0.16f), new Color(0.42f, 0.66f, 0.22f), t);
                         }
-                        colours.Add(tint);
+                        // vertex colours are not gamma corrected in a linear project: convert, so the greens show as measured
+                        colours.Add(tint.linear);
                     }
                     if (s > 0)
                     {

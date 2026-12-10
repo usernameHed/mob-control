@@ -66,8 +66,8 @@ namespace MobControl.Gameplay
 
         public Vector3 LabelPoint
         {
-            // on the tower's front, as the game's plate
-            get { return (_basePosition + new Vector3(0f, 1.6f, -1.3f)); }
+            // on the black sign of its front (GameModels.BuildTower, local y 1.6, z -1.08, scaled), as the game's HP sign
+            get { return (_basePosition + new Vector3(0f, 1.6f * transform.localScale.y, -1.1f * transform.localScale.z)); }
         }
 
         public void Init(int hp)
@@ -95,7 +95,11 @@ namespace MobControl.Gameplay
                 return (false);
             }
             Hp -= amount;
-            _punch = 1f;
+            // under a stream of hits it blinks rather than staying white: a new punch only once the last has faded
+            if (_punch < 0.35f)
+            {
+                _punch = 1f;
+            }
             if (Hp <= 0)
             {
                 Hp = 0;
@@ -110,33 +114,41 @@ namespace MobControl.Gameplay
         {
             if (_collapse >= 0f)
             {
-                // squashes, swells white, then pops: gone in half a second
+                // the game's fall: it squashes flat and trembles as it turns white, stretches up all white, then pops,
+                // gone just after the explosion starts (Game bursts it at 0.36 s)
                 _collapse += dt;
                 float t = _collapse;
                 Vector3 scale;
-                if (t < 0.12f)
+                Vector3 shake = Vector3.zero;
+                if (t < 0.14f)
                 {
-                    float k = t / 0.12f;
-                    scale = new Vector3(1f + 0.18f * k, 1f - 0.25f * k, 1f + 0.18f * k);
+                    float k = t / 0.14f;
+                    float ease = k * (2f - k);
+                    scale = new Vector3(1f + 0.2f * ease, 1f - 0.3f * ease, 1f + 0.2f * ease);
+                    shake = new Vector3(Mathf.Sin(t * 90f) * 0.1f, 0f, Mathf.Sin(t * 70f) * 0.05f);
                 }
-                else if (t < 0.32f)
+                else if (t < 0.34f)
                 {
-                    float k = (t - 0.12f) / 0.2f;
-                    scale = new Vector3(1.18f - 0.08f * k, 0.75f + 0.55f * k, 1.18f - 0.08f * k);
+                    float k = (t - 0.14f) / 0.2f;
+                    float ease = k * k * (3f - 2f * k);
+                    scale = new Vector3(1.2f - 0.12f * ease, 0.7f + 0.55f * ease, 1.2f - 0.12f * ease);
+                    shake = new Vector3(Mathf.Sin(t * 90f) * 0.06f * (1f - k), 0f, 0f);
                 }
                 else
                 {
-                    float k = Mathf.Clamp01((t - 0.32f) / 0.16f);
-                    scale = new Vector3(1.1f, 1.3f, 1.1f) * (1f - k * k);
+                    // a last swell, then nothing: the explosion takes its place
+                    float k = Mathf.Clamp01((t - 0.34f) / 0.08f);
+                    scale = new Vector3(1.08f, 1.25f, 1.08f) * (1f + 0.25f * k) * (1f - k * k * k);
                 }
                 transform.localScale = Vector3.Scale(_baseScale, scale);
-                transform.rotation = Quaternion.Euler(0f, 90f * Mathf.Clamp01((t - 0.12f) / 0.36f), 0f);
-                float white = Mathf.Clamp01((t - 0.08f) / 0.2f);
+                transform.position = _basePosition + shake;
+                // the colour multiplies the palette: only a large factor saturates red to white, a small one gives pink
+                float white = Mathf.Clamp01(t / 0.16f);
                 for (int i = 0; i < _materials.Length; i++)
                 {
-                    _materials[i].SetColor(_baseColorId, Color.Lerp(_baseColors[i], new Color(2f, 2f, 2f), white));
+                    _materials[i].SetColor(_baseColorId, Color.Lerp(_baseColors[i], new Color(10f, 10f, 10f), white));
                 }
-                if (t >= 0.48f)
+                if (t >= 0.42f)
                 {
                     gameObject.SetActive(false);
                 }
@@ -184,15 +196,17 @@ namespace MobControl.Gameplay
             }
             if (_punch > 0f)
             {
-                _punch = Mathf.Max(0f, _punch - dt * 4f);
+                _punch = Mathf.Max(0f, _punch - dt * 5f);
                 float p = _punch * _punch;
+                // the game's hit flash is a hard white blink, not a soft fade: full white for the first frames
+                float flash = Mathf.Clamp01((_punch - 0.7f) / 0.2f);
                 transform.localScale = new Vector3(_baseScale.x * (1f + 0.12f * p), _baseScale.y * (1f - 0.10f * p), _baseScale.z * (1f + 0.12f * p));
                 // and shakes, as the game's tower does under fire
                 transform.position += new Vector3(Mathf.Sin(_idle * 70f) * 0.09f * p, 0f, Mathf.Sin(_idle * 53f) * 0.05f * p);
                 for (int i = 0; i < _materials.Length; i++)
                 {
                     // flashes white on each blow, as the game's tower
-                    _materials[i].SetColor(_baseColorId, Color.Lerp(_baseColors[i], new Color(1.6f, 1.6f, 1.6f), p * 0.55f));
+                    _materials[i].SetColor(_baseColorId, Color.Lerp(_baseColors[i], new Color(8f, 8f, 8f), flash * 0.85f));
                 }
             }
         }

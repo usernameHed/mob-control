@@ -32,11 +32,22 @@ namespace MobControl.Gameplay
         [SerializeField] private RectTransform _meter = null;
         [SerializeField] private RectTransform _meterFill = null;
         [SerializeField] private Image _meterFillImage = null;
+        [SerializeField] private Image _meterBolt = null;
         [SerializeField] private CanvasGroup _release = null;
+        // the game's "Release to shoot a Champion!" bubble with Dr. Normie: the first charge only, "RELEASE!" after
+        [SerializeField] private CanvasGroup _releaseBubble = null;
         [SerializeField] private Text _banner = null;
         [SerializeField] private CanvasGroup _bannerGroup = null;
+        // titles baked as pictures with their outline (Luna drops UGUI's Outline), each on its own ribbon; a title set in
+        // the Playground with no picture falls back to the Text on the first ribbon
+        [SerializeField] private Image _bannerPicture = null;
+        [SerializeField] private Image _bannerRibbon = null;
+        [SerializeField] private string[] _titleNames = new string[0];
+        [SerializeField] private Sprite[] _titleSprites = new Sprite[0];
+        [SerializeField] private Sprite[] _titleRibbons = new Sprite[0];
         [SerializeField] private CanvasGroup _endCard = null;
         [SerializeField] private Text _endTitle = null;
+        [SerializeField] private Image _endTitlePicture = null;
         [SerializeField] private RectTransform _endButton = null;
         [SerializeField] private GameObject _fpsRoot = null;
         [SerializeField] private Image _soundButton = null;
@@ -45,8 +56,11 @@ namespace MobControl.Gameplay
 
         private readonly Vector3[] _corners = new Vector3[4];
 
-        private static readonly Color METER_COLOR = new Color(0.20f, 0.60f, 1f);
-        private static readonly Color METER_READY = new Color(1f, 0.74f, 0.08f);
+        // the game's meter: blue #1e9bff, gold #ffc400, the bolt white on the empty capsule and dark on the fill
+        private static readonly Color METER_COLOR = new Color(0.12f, 0.61f, 1f);
+        private static readonly Color METER_READY = new Color(1f, 0.77f, 0f);
+        private static readonly Color BOLT_EMPTY = new Color(1f, 1f, 1f, 0.95f);
+        private static readonly Color BOLT_FULL = new Color(0.10f, 0.08f, 0.16f, 0.9f);
 
         private string[] _hpTexts;
         private int _shownHp = -1;
@@ -62,6 +76,8 @@ namespace MobControl.Gameplay
         private Canvas _canvasComponent;
         private bool _placed;
         private int _ticks;
+        private bool _wasCharged;
+        private int _charges;
 
         public bool EndCardShown { get { return (_endShown); } }
 
@@ -85,6 +101,10 @@ namespace MobControl.Gameplay
             _endCard.gameObject.SetActive(false);
             _bannerGroup.alpha = 0f;
             _release.alpha = 0f;
+            if (_releaseBubble != null)
+            {
+                _releaseBubble.alpha = 0f;
+            }
             _fpsRoot.SetActive(showFps);
             SetTowerHp(maxHp);
             // out of sight until the first frame places them over the lane
@@ -175,6 +195,18 @@ namespace MobControl.Gameplay
         public void SetMeterVisible(bool visible)
         {
             _meter.gameObject.SetActive(visible);
+            if (!visible)
+            {
+                HideReleaseBubble();
+            }
+        }
+
+        private void HideReleaseBubble()
+        {
+            if (_releaseBubble != null)
+            {
+                _releaseBubble.alpha = 0f;
+            }
         }
 
         /// <summary>The last screen after a win: the next level waits, the hand shows how to play it, the logo on top.</summary>
@@ -185,6 +217,7 @@ namespace MobControl.Gameplay
             _bannerGroup.alpha = 0f;
             _meter.gameObject.SetActive(false);
             _release.alpha = 0f;
+            HideReleaseBubble();
             ShowTutorial();
             if (_nextLogo != null)
             {
@@ -197,7 +230,33 @@ namespace MobControl.Gameplay
         {
             _banner.text = text;
             _banner.color = colour;
+            int title = FindTitle(text);
+            if (_bannerPicture != null)
+            {
+                _bannerPicture.enabled = title >= 0;
+                _banner.enabled = title < 0;
+                if (title >= 0)
+                {
+                    _bannerPicture.sprite = _titleSprites[title];
+                }
+                if (_bannerRibbon != null && _titleRibbons.Length > 0)
+                {
+                    _bannerRibbon.sprite = _titleRibbons[title >= 0 && title < _titleRibbons.Length ? title : 0];
+                }
+            }
             _bannerTime = 0f;
+        }
+
+        private int FindTitle(string text)
+        {
+            for (int i = 0; i < _titleNames.Length && i < _titleSprites.Length; i++)
+            {
+                if (_titleNames[i] == text)
+                {
+                    return (i);
+                }
+            }
+            return (-1);
         }
 
         public void ShowEndCard(string title)
@@ -208,11 +267,22 @@ namespace MobControl.Gameplay
             }
             _endShown = true;
             _endTitle.text = title;
+            int picture = FindTitle(title);
+            if (_endTitlePicture != null)
+            {
+                _endTitlePicture.enabled = picture >= 0;
+                _endTitle.enabled = picture < 0;
+                if (picture >= 0)
+                {
+                    _endTitlePicture.sprite = _titleSprites[picture];
+                }
+            }
             // the card says it alone: no banner or meter left behind it
             _bannerTime = -1f;
             _bannerGroup.alpha = 0f;
             _meter.gameObject.SetActive(false);
             _release.alpha = 0f;
+            HideReleaseBubble();
             _endCard.gameObject.SetActive(true);
             _endTime = 0f;
         }
@@ -273,11 +343,36 @@ namespace MobControl.Gameplay
             _meter.anchoredPosition = new Vector2(cannon.x - 150f, cannon.y + 10f);
             float fill = Mathf.Clamp01(meter);
             _meterFill.sizeDelta = new Vector2(_meterFill.sizeDelta.x, _meterHeight * fill);
-            _meterFillImage.color = charged ? Color.Lerp(METER_READY, Color.white, 0.1f + 0.15f * Mathf.Sin(Time.time * 10f)) : METER_COLOR;
+            // a faint shimmer only: a strong white lerp turned the game's deep gold pale
+            _meterFillImage.color = charged ? Color.Lerp(METER_READY, Color.white, 0.06f + 0.06f * Mathf.Sin(Time.time * 10f)) : METER_COLOR;
+            if (_meterBolt != null)
+            {
+                // the bolt sits low in the capsule: dark once the fill has passed it, white on the empty dark inside
+                _meterBolt.color = fill > 0.42f ? BOLT_FULL : BOLT_EMPTY;
+            }
             float pulse = charged ? 1f + 0.06f * Mathf.Sin(Time.time * 10f) : 1f;
             _meter.localScale = new Vector3(pulse, pulse, 1f);
-            _release.alpha = Mathf.MoveTowards(_release.alpha, charged ? 1f : 0f, dt * 6f);
+            if (charged && !_wasCharged)
+            {
+                _charges++;
+            }
+            _wasCharged = charged;
+            bool firstCharge = _releaseBubble != null && _charges == 1;
+            // the game keeps its charge after the last hit: no call to release once the round is decided
+            bool playing = !_endShown && _bannerTime < 0f && _meter.gameObject.activeInHierarchy;
+            charged = charged && playing;
+            _release.alpha = Mathf.MoveTowards(_release.alpha, charged && !firstCharge ? 1f : 0f, dt * 6f);
             _release.transform.localScale = new Vector3(pulse, pulse, 1f);
+            // the game writes it over the cannon, not beside the meter
+            ((RectTransform)_release.transform).anchoredPosition = new Vector2(cannon.x, cannon.y + 235f);
+            if (_releaseBubble != null)
+            {
+                _releaseBubble.alpha = Mathf.MoveTowards(_releaseBubble.alpha, charged && firstCharge ? 1f : 0f, dt * 6f);
+                RectTransform bubble = (RectTransform)_releaseBubble.transform;
+                // over the cannon, its tail pointing down at it, kept whole on screen
+                float half = (_canvasSize.x - bubble.sizeDelta.x) * 0.5f - 12f;
+                bubble.anchoredPosition = new Vector2(Mathf.Clamp(cannon.x + 14f, -half, half), cannon.y + 262f);
+            }
 
             TickTutorial(dt, cannon);
             TickBanner(dt);
@@ -348,7 +443,7 @@ namespace MobControl.Gameplay
             float inT = Mathf.Clamp01(_bannerTime / 0.35f);
             float overshoot = 1f + 0.35f * Mathf.Sin(inT * Mathf.PI) * (1f - inT);
             float scale = inT * overshoot;
-            _banner.rectTransform.localScale = new Vector3(scale, scale, 1f);
+            _bannerGroup.transform.localScale = new Vector3(scale, scale, 1f);
             _bannerGroup.alpha = _bannerTime > 2.2f ? Mathf.Clamp01(1f - (_bannerTime - 2.2f) / 0.5f) : inT;
         }
 

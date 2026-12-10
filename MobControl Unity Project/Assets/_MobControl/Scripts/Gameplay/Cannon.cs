@@ -146,12 +146,12 @@ namespace MobControl.Gameplay
             _lean = Mathf.Lerp(_lean, Mathf.Clamp(-speed * 2.2f, -14f, 14f), 1f - Mathf.Exp(-dt * 12f));
             _pitch = Mathf.Lerp(_pitch, -9f * k, 1f - Mathf.Exp(-dt * 30f));
             transform.rotation = Quaternion.Euler(_pitch, _lean * 0.6f, _lean);
-            // the wheels roll: a turn of 2 pi radius per 2 pi radius of rail (radius about 0.35 m before scale)
+            // the wheels roll: a turn of 2 pi radius per 2 pi radius of rail (radius about 0.45 m before scale)
             float forward = dt > 0f ? (DriveZ - _lastDriveZ) / dt : 0f;
             _lastDriveZ = DriveZ;
             // turned along the lane, the wheels roll with the drive; across, with the rail
             float roll = HullYaw > 45f ? -forward : speed;
-            _wheelTurn -= roll * dt / (0.35f * transform.localScale.x) * Mathf.Rad2Deg;
+            _wheelTurn -= roll * dt / (0.45f * transform.localScale.x) * Mathf.Rad2Deg;
             for (int i = 0; i < _wheels.Length; i++)
             {
                 _wheels[i].localRotation = Quaternion.Euler(0f, HullYaw, 0f) * Quaternion.Euler(0f, 0f, _wheelTurn);
@@ -170,7 +170,8 @@ namespace MobControl.Gameplay
             }
             if (_flash > 0f || _isGold)
             {
-                float throb = _isGold ? 0.08f + 0.08f * Mathf.Sin(Time.time * 10f) : 0f;
+                // a small throb: past white the gold texture washes out to lemon, the game keeps an orange gold
+                float throb = _isGold ? 0.03f + 0.03f * Mathf.Sin(Time.time * 10f) : 0f;
                 // HDR-free brightening: past white the colour multiplies the texture up
                 float bright = 1f + _flash * 0.9f + throb;
                 _material.SetColor(_baseColorId, new Color(_bodyColor.r * bright, _bodyColor.g * bright, _bodyColor.b * bright, 1f));

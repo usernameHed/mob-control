@@ -98,11 +98,11 @@ namespace MobControl.Gameplay
         [SerializeField] private bool _showFps = false;
 
         [LunaPlaygroundField("Blue team colour", 1, "Look")]
-        [SerializeField] private Color _blueColor = new Color(0.03f, 0.55f, 1f);
+        [SerializeField] private Color _blueColor = new Color(0.03f, 0.64f, 1f);
         [LunaPlaygroundField("Red team colour", 2, "Look")]
         [SerializeField] private Color _redColor = new Color(0.99f, 0.26f, 0.32f);
         [LunaPlaygroundField("Champion colour", 12, "Look")]
-        [SerializeField] private Color _championColor = new Color(1f, 0.93f, 0.12f);
+        [SerializeField] private Color _championColor = new Color(1f, 0.965f, 0.23f);
         [LunaPlaygroundField("End card title (win)", 3, "Look")]
         [SerializeField] private string _winTitle = "VICTORY!";
         [LunaPlaygroundField("End card title (fail)", 4, "Look")]
@@ -525,7 +525,7 @@ namespace MobControl.Gameplay
             {
                 _smokeAt = _time + 0.11f;
                 float back = _cannon.Speed > 0f ? -0.75f : 0.75f;
-                _puffs.Burst(_cannon.X + back, -0.5f + (Random.value - 0.5f) * 0.6f, PuffRenderer.SMOKE, _time);
+                _puffs.Burst(_cannon.X + back * 0.6f, -0.3f + (Random.value - 0.5f) * 0.3f, PuffRenderer.DUST, _time);
             }
 
             // between the front's start and the turn the reds hold their line; at the turn the wall charges
@@ -934,10 +934,12 @@ namespace MobControl.Gameplay
                     _popDone = true;
                     _shake = 1.2f;
                     _audio.Smash();
-                    for (int n = 0; n < 10; n++)
+                    // as the game's: a fireball with debris and dark smoke, a second blast a beat later, then gold coins
+                    _puffs.Burst(0f, TOWER_Z + 0.3f, PuffRenderer.EXPLODE, _time);
+                    _puffs.BurstLater(0.6f, TOWER_Z - 0.2f, PuffRenderer.EXPLODE, 0.12f);
+                    for (int n = 0; n < 3; n++)
                     {
-                        float a = n * 0.628f;
-                        _puffs.Burst(Mathf.Cos(a) * 1.6f, TOWER_Z + 0.6f + Mathf.Sin(a) * 1.3f, n % 2 == 0 ? PuffRenderer.TOWER : PuffRenderer.CONFETTI, _time);
+                        _puffs.BurstLater(-0.3f + n * 0.3f, TOWER_Z, PuffRenderer.COIN, 0.3f + n * 0.1f);
                     }
                 }
                 // the red army gives up, a few at a time, with a burst each
@@ -953,10 +955,6 @@ namespace MobControl.Gameplay
                         _puffs.Burst(_state.X[_redKillCursor], _state.Z[_redKillCursor], PuffRenderer.CANCEL_RED, _time);
                         _state.Kill(_redKillCursor);
                     }
-                }
-                if (_finishTimer < 1.2f && Random.value < 0.5f)
-                {
-                    _puffs.Burst((Random.value - 0.5f) * 6f, TOWER_Z - 2f + Random.value * 3f, PuffRenderer.CONFETTI, _time);
                 }
             }
             float wait = _won ? 1.8f : 1.4f;
@@ -1069,9 +1067,9 @@ namespace MobControl.Gameplay
             float speed = (_cannon.DriveZ - before) / Mathf.Max(dt, 0.0001f);
             if (speed > 1.5f && t >= _dustAt)
             {
-                _dustAt = t + 0.045f;
-                _puffs.Burst(_cannon.X - 0.42f, _cannon.DriveZ - 0.5f, PuffRenderer.SMOKE, _fxTime);
-                _puffs.Burst(_cannon.X + 0.42f, _cannon.DriveZ - 0.5f, PuffRenderer.SMOKE, _fxTime);
+                // one burst draws both wheels' lines
+                _dustAt = t + 0.06f;
+                _puffs.Burst(_cannon.X, _cannon.DriveZ - 0.5f, PuffRenderer.DUST, _fxTime);
             }
             if (t < start + 2.25f)
             {

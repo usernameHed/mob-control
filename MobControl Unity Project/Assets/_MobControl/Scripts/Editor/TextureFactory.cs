@@ -16,8 +16,8 @@ namespace MobControl.EditorTools
         private static readonly Color SAND = new Color(0.99f, 0.82f, 0.45f);
         private static readonly Color SAND_SHADE = new Color(0.93f, 0.68f, 0.33f);
         private static readonly Color SAND_RIDGE = new Color(1f, 0.90f, 0.60f);
-        private static readonly Color WATER = new Color(0.50f, 0.90f, 0.85f);
-        private static readonly Color WATER_LIGHT = new Color(0.78f, 0.99f, 0.97f);
+        private static readonly Color WATER = new Color(0.68f, 0.92f, 0.88f);
+        private static readonly Color WATER_LIGHT = new Color(0.88f, 1f, 0.98f);
 
         [MenuItem("Mob Control/Bake/Scenery textures (sand, water, shadow)")]
         public static void BakeAll()
@@ -192,6 +192,14 @@ namespace MobControl.EditorTools
                     float hue = Mathf.Lerp(0.085f, 0.125f, v);
                     Color gold = Color.HSVToRGB(hue, Mathf.Clamp01(s * 1.05f), Mathf.Clamp01(v * 1.05f + 0.03f));
                     gold.a = c.a;
+                    // the game's charged cannon keeps a white band: the light strip of the texture (the band's
+                    // texels, x 294-406 and below row 288 of 512 from the top) goes cream instead of gold
+                    int px = i % blue.width * 512 / blue.width;
+                    int py = 511 - i / blue.width * 512 / blue.height;
+                    if (px >= 294 && px <= 406 && py >= 288 && c.r > 0.14f)
+                    {
+                        gold = Color.Lerp(gold, new Color(1f, 0.98f, 0.925f, c.a), 0.8f);
+                    }
                     pixels[i] = gold;
                 }
             }
