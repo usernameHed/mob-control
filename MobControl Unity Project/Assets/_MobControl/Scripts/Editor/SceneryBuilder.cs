@@ -60,7 +60,7 @@ namespace MobControl.EditorTools
             s_cylinder = PrimitiveMesh(PrimitiveType.Cylinder);
             s_sphere = PrimitiveMesh(PrimitiveType.Sphere);
             s_quad = SceneryMeshes.Save(QuadMesh());
-            s_leaf = SceneryMeshes.Save(SceneryMeshes.Leaf(2.3f, 1.5f));
+            s_leaf = SceneryMeshes.Save(SceneryMeshes.Leaf(2.4f, 1.9f));
             s_rocks = new[] { SceneryMeshes.Save(SceneryMeshes.Rock(1, 2)), SceneryMeshes.Save(SceneryMeshes.Rock(2, 2)), SceneryMeshes.Save(SceneryMeshes.Rock(3, 2)) };
             s_pebble = SceneryMeshes.Save(SceneryMeshes.Rock(9, 1));
 

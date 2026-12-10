@@ -169,10 +169,11 @@ namespace MobControl.EditorTools
             List<Color> colours = new List<Color>();
             List<int> triangles = new List<int>();
             const int segments = 24;
-            const int leaflets = 3;
+            // the game's fronds are broad blades with two soft notches, not a fern of small leaflets
+            const int leaflets = 2;
             // measured on the game: #4f9a2c in the shade, #9bd04a lit; the Foliage shader's light is ~0.85 on top
             Color deep = new Color(0.36f, 0.70f, 0.20f);
-            Color lime = new Color(0.74f, 0.98f, 0.36f);
+            Color lime = new Color(0.78f, 1f, 0.4f);
             for (int face = 0; face < 2; face++)
             {
                 int first = vertices.Count;
@@ -186,10 +187,11 @@ namespace MobControl.EditorTools
                     float outline = Mathf.Sin(Mathf.Pow(t, 0.7f) * Mathf.PI * 0.92f + 0.12f);
                     float tooth = Mathf.Repeat(t * leaflets + 0.1f, 1f);
                     float bulge = Mathf.Sqrt(Mathf.Sin(tooth * Mathf.PI));
-                    float lobe = Mathf.Lerp(0.38f, 1f, bulge);
+                    float lobe = Mathf.Lerp(0.8f, 1f, bulge);
                     float half = width * 0.5f * outline * (t < 0.1f ? 0.7f : lobe) + 0.02f;
                     // the blade folds down from the rib, a soft V
-                    float fold = half * 0.35f;
+                    // a shallow fold: a deep V broke each leaflet into a lit and a dark facet
+                    float fold = half * 0.16f;
                     float sweep = half * 0.3f;
                     vertices.Add(new Vector3(x + sweep, y - fold, -half));
                     vertices.Add(new Vector3(x, y + 0.03f, 0f));
