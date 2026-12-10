@@ -3996,7 +3996,7 @@ MonoBehaviour:
   _towerHp: 240
   _waveSize: 25
   _waveInterval: 4.6
-  _introRed: 12
+  _introRed: 8
   _trickleInterval: 0.48
   _trickleSize: 3
   _waveWindup: 0.6
@@ -4004,8 +4004,8 @@ MonoBehaviour:
   _frontCreep: 0.35
   _redGiantAt: 14
   _giantHp: 18
-  _championHp: 6
-  _championDamage: 5
+  _championHp: 9
+  _championDamage: 7
   _giantPace: 0.5
   _championCharge: 8
   _enemiesToLose: 20
