@@ -264,6 +264,7 @@ namespace MobControl.Gameplay
             float[] pz = new float[pointCount];
             float[] pr = new float[pointCount];
             float[] ps = new float[pointCount];
+            float[] pa = new float[pointCount];
             int[] pt = new int[pointCount];
             int k = 0;
             for (int i = 0; i < _points.Length; i++)
@@ -277,10 +278,11 @@ namespace MobControl.Gameplay
                 pz[k] = at.z;
                 pr[k] = _points[i].Radius;
                 ps[k] = _points[i].Strength;
+                pa[k] = _points[i].StrengthAfter;
                 pt[k] = _points[i].Teams;
                 k++;
             }
-            _sim.SetPoints(px, pz, pr, ps, pt);
+            _sim.SetPoints(px, pz, pr, ps, pt, pa);
             _sim.CannonZ = 0.2f;
             _sim.Died = OnDied;
             _sim.GatePassed = OnGatePassed;

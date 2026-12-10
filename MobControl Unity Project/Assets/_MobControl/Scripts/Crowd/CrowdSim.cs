@@ -70,6 +70,7 @@ namespace MobControl.Crowd
         private float[] _pointZ = new float[0];
         private float[] _pointRadius = new float[0];
         private float[] _pointStrength = new float[0];
+        private float[] _pointStrengthAfter = new float[0];
         private int[] _pointTeams = new int[0];
         private int _pointCount;
         // the pipe: open at both ends, soldiers run through it hidden and come out the other end
@@ -179,13 +180,14 @@ namespace MobControl.Crowd
         }
 
         /// <summary>The level's attraction zones: a soldier of the zone's teams inside it, before its point, steers to it.</summary>
-        public void SetPoints(float[] x, float[] z, float[] radius, float[] strength, int[] teams)
+        public void SetPoints(float[] x, float[] z, float[] radius, float[] strength, int[] teams, float[] after)
         {
             _pointCount = x.Length;
             _pointX = x;
             _pointZ = z;
             _pointRadius = radius;
             _pointStrength = strength;
+            _pointStrengthAfter = after;
             _pointTeams = teams;
         }
 
@@ -338,10 +340,16 @@ namespace MobControl.Crowd
                     continue;
                 }
                 float dz = _pointZ[p] - z;
-                // past the point: carry on
-                if (team == CrowdState.BLUE ? dz < 0f : dz > 0f)
+                // past the point: blues carry on; reds feel the point's "after" strength, halved (0: they carry on)
+                bool past = team == CrowdState.BLUE ? dz < 0f : dz > 0f;
+                float strength = _pointStrength[p];
+                if (past)
                 {
-                    continue;
+                    if (team == CrowdState.BLUE || _pointStrengthAfter[p] <= 0f)
+                    {
+                        continue;
+                    }
+                    strength = _pointStrengthAfter[p] * 0.5f;
                 }
                 float dx = _pointX[p] - x;
                 float r = _pointRadius[p];
@@ -351,7 +359,7 @@ namespace MobControl.Crowd
                     continue;
                 }
                 float closeness = 1f - Mathf.Sqrt(sq) / r;
-                float pull = _pointStrength[p] * (0.35f + closeness);
+                float pull = strength * (0.35f + closeness);
                 if (pull > best)
                 {
                     best = pull;

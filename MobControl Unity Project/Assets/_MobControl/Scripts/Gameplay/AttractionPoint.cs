@@ -17,6 +17,9 @@ namespace MobControl.Gameplay
         [Tooltip("How hard soldiers turn toward the point (1 = strong)")]
         [Range(0.1f, 4f)]
         public float Strength = 1.5f;
+        [Tooltip("Reds only: the pull once a red has crossed the point's line (applied at half). 0 = none, as before")]
+        [Range(0f, 4f)]
+        public float StrengthAfter = 0f;
         [Tooltip("1 blue, 2 red, 3 both")]
         public int Teams = BLUE;
 
