@@ -581,6 +581,12 @@ namespace MobControl.Gameplay
         private float _botMoveStart;
         private float _botMoveLength = 1f;
         private bool _botCorrected = true;
+        private float _botVisitUntil;
+        private float _botVisitBase;
+        private bool _botAtPipe = true;
+        private float _botWave;
+        private float _botWaveSpeed = 3f;
+        private float _botLiftAt = 6f;
 
         /// <summary>
         /// Development only (?bot=1): a snappy player. Lets the tutorial show 2.5 s, then holds: aims at the red closest
@@ -596,7 +602,17 @@ namespace MobControl.Gameplay
                 return;
             }
             const float PIPE_X = 3.6f;
-            float target = Mathf.Repeat(_botClock, 9f) < 5f ? -0.35f : PIPE_X;
+            if (_botClock >= _botVisitUntil)
+            {
+                // a new stay: the barriers or the pipe, never the exact same spot twice
+                _botAtPipe = !_botAtPipe && Random.value < 0.75f;
+                _botVisitUntil = _botClock + Random.Range(3f, 6f);
+                _botVisitBase = _botAtPipe ? PIPE_X - Random.Range(0f, 0.7f) : -0.35f + Random.Range(-0.9f, 0.7f);
+                // on the barriers, sometimes a slow sweep: the stream comes out in a wave
+                _botWave = !_botAtPipe && Random.value < 0.55f ? Random.Range(0.45f, 0.9f) : 0f;
+                _botWaveSpeed = Random.Range(2.5f, 4.5f);
+            }
+            float target = _botVisitBase + _botWave * Mathf.Sin(_botClock * _botWaveSpeed);
             CrowdState s = _state;
             float nearest = 7f;
             for (int i = 0; i < s.Count; i++)
@@ -616,12 +632,25 @@ namespace MobControl.Gameplay
                     _botReleaseUntil = _botClock + 0.15f;
                 }
             }
+            else if (_botClock >= _botLiftAt && !_charged)
+            {
+                // now and then the thumb lifts and lands again a little elsewhere, as a real one re-placing itself
+                _botLiftAt = _botClock + Random.Range(5f, 9f);
+                _botReleaseUntil = _botClock + Random.Range(0.12f, 0.3f);
+                _botTo = _botFrom = target + (Random.value - 0.5f) * 0.6f;
+                _botGoal = target;
+                _botMoveStart = _botClock;
+                _botMoveLength = 0.0001f;
+                _botCorrected = false;
+            }
             if (_botClock < _botReleaseUntil)
             {
                 release = true;
             }
             Cannon.AutoHold = !release;
-            Cannon.AutoX = BotFinger(target);
+            // a thumb is never quite still
+            float wobble = (Mathf.PerlinNoise(_botClock * 1.7f, 0.3f) - 0.5f) * 0.22f;
+            Cannon.AutoX = BotFinger(target) + wobble;
         }
 
         private float BotFinger(float goal)
