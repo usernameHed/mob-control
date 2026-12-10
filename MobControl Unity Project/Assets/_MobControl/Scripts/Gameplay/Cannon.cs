@@ -200,7 +200,7 @@ namespace MobControl.Gameplay
             float yawRate = (HullYaw - _lastHullYaw) / dt;
             _lastHullYaw = HullYaw;
             // positive pitch tips the nose down: braking dips it, pulling away lifts it
-            float pitchTarget = Mathf.Clamp(-accel * 0.16f, -9f, 9f);
+            float pitchTarget = Mathf.Clamp(-accel * 0.3f, -15f, 15f);
             float rollTarget = Mathf.Clamp(yawRate * 0.025f, -8f, 8f);
             Spring(ref _rockPitch, ref _rockPitchSpeed, pitchTarget, dt);
             Spring(ref _rockRoll, ref _rockRollSpeed, rollTarget, dt);
@@ -242,6 +242,10 @@ namespace MobControl.Gameplay
             // the turn's lean is about the hull's own length, so it turns with the hull
             Vector3 hullLength = Quaternion.Euler(0f, HullYaw, 0f) * Vector3.right;
             transform.rotation = Quaternion.AngleAxis(_rockRoll, hullLength) * Quaternion.Euler(_pitch + _rockPitch, _lean * 0.6f, _lean);
+            // it rocks on its wheels, not round its middle: nose up on the back wheels, nose down on the front ones
+            float axle = HullYaw > 45f ? WheelHalf.x : WheelHalf.y;
+            Vector3 pivot = new Vector3(0f, 0f, _rockPitch < 0f ? -axle : axle);
+            transform.position += pivot - Quaternion.Euler(_rockPitch, 0f, 0f) * pivot;
             // the wheels roll: a turn of 2 pi radius per 2 pi radius of rail (radius about 0.45 m before scale)
             // turned along the lane, the wheels roll with the drive; across, with the rail
             float roll = HullYaw > 45f ? -forward : speed;
