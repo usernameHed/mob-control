@@ -12,13 +12,35 @@ namespace MobControl.Gameplay
         public float HalfDepth = 0.5f;
         // the pipe: not a wall but a passage, open at both ends along z
         public bool Tunnel;
+        // the pipe's near mouth (its lip and dark inside): squeezes in and springs out when a soldier goes in
+        public Transform[] Mouth = new Transform[0];
 
         private Vector3 _baseScale;
         private float _pulse;
+        private float _gulp = -1f;
+        private Vector3[] _mouthScales;
 
         private void Awake()
         {
             _baseScale = transform.localScale;
+        }
+
+        /// <summary>A soldier went in: the mouth swallows (squeeze in, then a springy swell back).</summary>
+        public void Gulp()
+        {
+            if (_mouthScales == null)
+            {
+                _mouthScales = new Vector3[Mouth.Length];
+                for (int i = 0; i < Mouth.Length; i++)
+                {
+                    _mouthScales[i] = Mouth[i].localScale;
+                }
+            }
+            // a gulp already under way keeps going: a stream must not stutter it back to the start each shot
+            if (_gulp < 0f || _gulp > 0.12f)
+            {
+                _gulp = 0f;
+            }
         }
 
         /// <summary>Something went through: the pipe bulges for a moment.</summary>
@@ -43,6 +65,24 @@ namespace MobControl.Gameplay
 
         public void Tick(float dt)
         {
+            if (_gulp >= 0f)
+            {
+                _gulp += dt;
+                // in fast (0.06 s), out with an overshoot that settles
+                float t = _gulp;
+                float k = t < 0.06f ? -0.22f * (t / 0.06f) : Mathf.Exp(-(t - 0.06f) * 10f) * Mathf.Cos((t - 0.06f) * 26f) * -0.22f;
+                if (t > 0.5f)
+                {
+                    k = 0f;
+                    _gulp = -1f;
+                }
+                for (int i = 0; i < Mouth.Length; i++)
+                {
+                    // a lying cylinder: its local x and z are across the pipe
+                    Vector3 b = _mouthScales[i];
+                    Mouth[i].localScale = new Vector3(b.x * (1f + k), b.y, b.z * (1f + k));
+                }
+            }
             if (_pulse <= 0f)
             {
                 return;

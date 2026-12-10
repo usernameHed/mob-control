@@ -114,48 +114,70 @@ namespace MobControl.EditorTools
             return (Finish(name, vertices, uvs, colours, triangles));
         }
 
-        /// <summary>A palm leaf along +X: a drooping rib with the blade widest near the base, double-sided.</summary>
+        /// <summary>
+        /// A palm leaf along +X, as the game's: a broad blade cut into pointed leaflets (notches along both edges), a
+        /// drooping rib, lime and pale on top, a deeper green underneath (its own vertices, so it can differ).
+        /// </summary>
         public static Mesh Leaf(float length, float width)
         {
             List<Vector3> vertices = new List<Vector3>();
             List<Vector2> uvs = new List<Vector2>();
             List<Color> colours = new List<Color>();
             List<int> triangles = new List<int>();
-            int segments = 7;
-            for (int s = 0; s <= segments; s++)
+            const int segments = 20;
+            const int leaflets = 5;
+            for (int face = 0; face < 2; face++)
             {
-                float t = s / (float)segments;
-                float x = t * length;
-                // rises a little then droops
-                float y = 0.35f * Mathf.Sin(t * 2.4f) - 0.55f * t * t;
-                float half = width * 0.5f * Mathf.Sin(Mathf.Pow(t, 0.6f) * Mathf.PI) + 0.02f;
-                // the blade folds down from the rib
-                float fold = half * 0.45f;
-                vertices.Add(new Vector3(x, y - fold, -half));
-                vertices.Add(new Vector3(x, y, 0f));
-                vertices.Add(new Vector3(x, y - fold, half));
-                for (int k = 0; k < 3; k++)
+                int first = vertices.Count;
+                for (int s = 0; s <= segments; s++)
                 {
-                    uvs.Add(new Vector2(t, k * 0.5f));
-                    // darker toward the trunk, the rib lighter than the blade's edges
-                    Color tint = Color.Lerp(new Color(0.80f, 0.86f, 0.62f), Color.white, t);
-                    colours.Add(k == 1 ? Color.Lerp(tint, Color.white, 0.4f) : tint);
+                    float t = s / (float)segments;
+                    float x = t * length;
+                    // rises a little then droops
+                    float y = 0.35f * Mathf.Sin(t * 2.4f) - 0.6f * t * t;
+                    // the blade: widest a third along, to a point; each leaflet a saw tooth, its tip swept toward the end
+                    float outline = Mathf.Sin(Mathf.Pow(t, 0.55f) * Mathf.PI);
+                    float tooth = Mathf.Repeat(t * leaflets + 0.15f, 1f);
+                    float notch = Mathf.Lerp(0.55f, 1f, Mathf.Pow(tooth, 0.7f));
+                    float half = width * 0.5f * outline * (t < 0.08f ? 1f : notch) + 0.015f;
+                    // the blade folds down from the rib, a soft V
+                    float fold = half * 0.4f;
+                    float sweep = half * 0.25f;
+                    vertices.Add(new Vector3(x + sweep, y - fold, -half));
+                    vertices.Add(new Vector3(x, y + 0.02f, 0f));
+                    vertices.Add(new Vector3(x + sweep, y - fold, half));
+                    for (int k = 0; k < 3; k++)
+                    {
+                        uvs.Add(new Vector2(t, k * 0.5f));
+                        Color tint;
+                        if (face == 0)
+                        {
+                            // on top: green at the trunk to lime-yellow at the tips, the rib and the edges' tips paler
+                            tint = Color.Lerp(new Color(0.78f, 0.86f, 0.70f), new Color(1.08f, 1.08f, 0.92f), t);
+                            tint = k == 1 ? Color.Lerp(tint, new Color(1.15f, 1.12f, 0.85f), 0.45f) : tint * Mathf.Lerp(0.94f, 1.06f, tooth);
+                        }
+                        else
+                        {
+                            tint = Color.Lerp(new Color(0.52f, 0.66f, 0.50f), new Color(0.70f, 0.80f, 0.58f), t);
+                        }
+                        colours.Add(tint);
+                    }
+                    if (s > 0)
+                    {
+                        int a = first + (s - 1) * 3;
+                        int b = first + s * 3;
+                        if (face == 0)
+                        {
+                            Quad(triangles, a, a + 1, b + 1, b);
+                            Quad(triangles, a + 1, a + 2, b + 2, b + 1);
+                        }
+                        else
+                        {
+                            Quad(triangles, b, b + 1, a + 1, a);
+                            Quad(triangles, b + 1, b + 2, a + 2, a + 1);
+                        }
+                    }
                 }
-                if (s > 0)
-                {
-                    int a = (s - 1) * 3;
-                    int b = s * 3;
-                    Quad(triangles, a, a + 1, b + 1, b);
-                    Quad(triangles, a + 1, a + 2, b + 2, b + 1);
-                }
-            }
-            // the back faces, so the leaf shows from below and from behind
-            int count = triangles.Count;
-            for (int i = 0; i < count; i += 3)
-            {
-                triangles.Add(triangles[i]);
-                triangles.Add(triangles[i + 2]);
-                triangles.Add(triangles[i + 1]);
             }
             return (Finish("Leaf", vertices, uvs, colours, triangles));
         }

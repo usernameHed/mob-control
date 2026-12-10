@@ -14,6 +14,11 @@ namespace MobControl.Gameplay
         [SerializeField] private RectTransform _canvas = null;
         [SerializeField] private Text[] _gateLabels = new Text[0];
         [SerializeField] private RectTransform[] _gatePlates = new RectTransform[0];
+        // the numbers baked as pictures with their navy outline (Luna drops UGUI's Outline): one Image per gate, and the
+        // pictures it can show by label ("x2"); a value set in the Playground with no picture falls back to the Text
+        [SerializeField] private Image[] _gatePictures = new Image[0];
+        [SerializeField] private Sprite[] _labelSprites = new Sprite[0];
+        [SerializeField] private string[] _labelNames = new string[0];
         [SerializeField] private RectTransform _towerPill = null;
         [SerializeField] private Text _towerLabel = null;
         [SerializeField] private RectTransform _hand = null;
@@ -93,6 +98,20 @@ namespace MobControl.Gameplay
             for (int i = 0; i < gates.Length && i < _gateLabels.Length; i++)
             {
                 _gateLabels[i].text = gates[i].Label;
+                Sprite picture = null;
+                for (int k = 0; k < _labelNames.Length && k < _labelSprites.Length; k++)
+                {
+                    if (_labelNames[k] == gates[i].Label)
+                    {
+                        picture = _labelSprites[k];
+                    }
+                }
+                if (i < _gatePictures.Length && _gatePictures[i] != null)
+                {
+                    _gatePictures[i].sprite = picture;
+                    _gatePictures[i].enabled = picture != null;
+                    _gateLabels[i].enabled = picture == null;
+                }
             }
         }
 
@@ -245,8 +264,8 @@ namespace MobControl.Gameplay
             // the hand's pivot is its fingertip (GameSceneBuilder): it presses on the cannon's rail and turns round the tip
             Vector2 hand = new Vector2(slide + 20f, cannon.y + 10f + lift);
             _hand.anchoredPosition = hand;
-            // the press squashes it: shorter and a touch wider
-            _hand.localScale = new Vector3(1f + 0.06f * press, 1f - 0.16f * press, 1f);
+            // no squash: moving and turning are enough (Ugo, 2026-12-10)
+            _hand.localScale = Vector3.one;
             // it leans into its motion, as the game's hand swinging along the rail
             float velocity = Mathf.Cos(t * 1.4f) * 1.4f * 270f;
             _hand.localRotation = Quaternion.Euler(0f, 0f, Mathf.Clamp(-velocity / 378f, -1f, 1f) * 22f);

@@ -26,7 +26,7 @@ namespace MobControl.EditorTools
         private const string MATERIALS = ROOT + "/Art/Materials/";
 
         public const float LANE_HALF_WIDTH = 5f;
-        public const float TOWER_Z = 18f;
+        public const float TOWER_Z = 19.2f;
 
         private static readonly Color SAND = new Color(0.98f, 0.84f, 0.50f);
         private static readonly Color WATER = new Color(0.46f, 0.90f, 0.86f);
@@ -72,6 +72,7 @@ namespace MobControl.EditorTools
             Gate[] gates = BuildGates();
             Obstacle[] obstacles = BuildWalls();
             AttractionPoint[] points = BuildPoints();
+            Transform teamWalls = BuildTeamWalls();
             CrowdGpuRenderer blue = BuildCrowd("Crowd Blue", "Crowd_Blue", new Color(0.2f, 0.55f, 1f), false, 512);
             CrowdGpuRenderer red = BuildCrowd("Crowd Red", "Crowd_Red", new Color(0.95f, 0.22f, 0.3f), true, 256);
             Material blueMaterial = AssetDatabase.LoadAssetAtPath<Material>(MATERIALS + "Crowd_Blue.mat");
@@ -119,6 +120,7 @@ namespace MobControl.EditorTools
             {
                 pointList.GetArrayElementAtIndex(i).objectReferenceValue = points[i];
             }
+            serialized.FindProperty("_teamWalls").objectReferenceValue = teamWalls;
             serialized.FindProperty("_hud").objectReferenceValue = hud;
             serialized.FindProperty("_audio").objectReferenceValue = audio;
             serialized.FindProperty("_fps").objectReferenceValue = fps;
@@ -198,8 +200,10 @@ namespace MobControl.EditorTools
             UniversalRenderPipelineAsset pipeline = GraphicsSettings.defaultRenderPipeline as UniversalRenderPipelineAsset;
             if (pipeline != null)
             {
-                // the camera sits ~50 m from the lane: the sun's shadow must reach that far (one cascade)
-                pipeline.shadowDistance = 85f;
+                // the lane's far end is ~59 m from the camera: 62 m reaches it, and no further, so the one 2048 map
+                // (URP_Playable) spends its pixels on the lane (85 m left the shadows pixelated, Ugo 2026-12-10)
+                pipeline.shadowDistance = 62f;
+                pipeline.mainLightShadowmapResolution = 2048;
                 EditorUtility.SetDirty(pipeline);
             }
         }
@@ -475,6 +479,7 @@ namespace MobControl.EditorTools
             GameObject tube = Flat("Pipe", PrimitiveType.Cylinder, pipe, new Vector3(3.6f, 0.72f, 10.2f), new Vector3(1.2f, 3.7f, 1.2f));
             tube.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
             tube.transform.SetParent(root.transform, true);
+            List<Transform> mouth = new List<Transform>();
             for (int end = -1; end <= 1; end += 2)
             {
                 // a thicker lip at each mouth, as the game's pipe, and the dark inside
@@ -484,6 +489,12 @@ namespace MobControl.EditorTools
                 GameObject ring = Flat("Pipe end", PrimitiveType.Cylinder, pipeEnd, new Vector3(3.6f, 0.72f, 10.2f + end * 3.72f), new Vector3(1.0f, 0.02f, 1.0f));
                 ring.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
                 ring.transform.SetParent(root.transform, true);
+                if (end < 0)
+                {
+                    // the near mouth gulps each soldier going in (Obstacle.Gulp)
+                    mouth.Add(lip.transform);
+                    mouth.Add(ring.transform);
+                }
             }
             SceneryBuilder.Decal(root.transform, "Pipe shade", "SoftRect.png", new Color(0.62f, 0.34f, 0.12f, 0.5f), new Vector3(3.38f, 0f, 10.26f), 2.2f, 8.2f, 0f);
             // the pipe is a passage: soldiers going its way run through it and come out the other end
@@ -492,6 +503,7 @@ namespace MobControl.EditorTools
             tubeBox.HalfWidth = 0.82f;
             tubeBox.HalfDepth = 3.7f;
             tubeBox.Tunnel = true;
+            tubeBox.Mouth = mouth.ToArray();
             obstacles.Add(tubeBox);
             SetStatic(root);
             return (obstacles.ToArray());
@@ -526,13 +538,33 @@ namespace MobControl.EditorTools
             AttractionPoint[] points =
             {
                 Point(root.transform, "To the pipe", new Vector3(3.6f, 0f, 6.0f), 2f, 1.6f, AttractionPoint.BLUE),
-                Point(root.transform, "Onto the tower", new Vector3(0f, 0f, 18f), 7f, 1.2f, AttractionPoint.BLUE),
+                Point(root.transform, "Onto the tower", new Vector3(0f, 0f, TOWER_Z), 7f, 1.2f, AttractionPoint.BLUE),
                 // the pipe's corridor is a dead end for a red coming from the tower: its far mouth is walled in on both
                 // sides by the beams; this point turns them off it toward the middle before they reach it
                 Point(root.transform, "Reds past the pipe", new Vector3(-0.01f, 0f, 15.6f), 3f, 2.6f, AttractionPoint.RED),
                 Point(root.transform, "Reds down the middle", new Vector3(-0.3f, 0f, 10.5f), 3.54f, 1.4f, AttractionPoint.RED),
             };
             return (points);
+        }
+
+        /// <summary>Walls for one team (TeamWall), placed by hand in the scene then copied here so a rebuild keeps them.</summary>
+        private static Transform BuildTeamWalls()
+        {
+            GameObject root = new GameObject("Team walls");
+            // across the top of the pipe's corridor, slanted down to the left: a red coming from the tower slides off it
+            // toward the middle instead of going down to the pipe's exit, where they got stuck (Ugo, 2026-12-10)
+            TeamWall(root.transform, "Reds off the pipe exit", new Vector3(3.5f, 0f, 14.7f), -25f, new Vector3(2.8f, 1f, 0.4f), AttractionPoint.RED);
+            return (root.transform);
+        }
+
+        private static void TeamWall(Transform parent, string name, Vector3 at, float turn, Vector3 size, int teams)
+        {
+            GameObject wall = new GameObject(name);
+            wall.transform.SetParent(parent, false);
+            wall.transform.position = at;
+            wall.transform.rotation = Quaternion.Euler(0f, turn, 0f);
+            wall.transform.localScale = size;
+            wall.AddComponent<TeamWall>().Teams = teams;
         }
 
         private static AttractionPoint Point(Transform parent, string name, Vector3 at, float radius, float strength, int teams)
@@ -572,7 +604,7 @@ namespace MobControl.EditorTools
             gates[0] = Pad("Gate x3", new Vector3(-0.35f, 0f, 3.6f), 3, 1.6f, top, rim);
             gates[1] = Pad("Gate x2", new Vector3(-0.35f, 0f, 6.3f), 2, 1.6f, top, rim);
             // wide enough that nobody out of the pipe can miss it on the way to the tower
-            gates[2] = Pad("Gate x10", new Vector3(3.5f, 0f, 15.2f), 10, 1.3f, top, rim);
+            gates[2] = Pad("Gate x10", new Vector3(3.5f, 0f, 15.2f), 10, 1.55f, top, rim);
             return (gates);
         }
 
@@ -612,6 +644,31 @@ namespace MobControl.EditorTools
             serialized.FindProperty("_topColor").colorValue = Color.white;
             serialized.ApplyModifiedPropertiesWithoutUndo();
             return (gate);
+        }
+
+        /// <summary>"Hold to Shoot" baked with its outline (UI/HoldToShoot.png), imported as a sprite.</summary>
+        private static Sprite HintSprite()
+        {
+            return (UiPicture("HoldToShoot.png"));
+        }
+
+        /// <summary>A baked picture in UI/ (text with its outline), imported as an uncompressed sprite.</summary>
+        private static Sprite UiPicture(string file)
+        {
+            string path = ROOT + "/UI/" + file;
+            TextureImporter importer = AssetImporter.GetAtPath(path) as TextureImporter;
+            if (importer != null && (importer.textureType != TextureImporterType.Sprite || importer.spriteImportMode != SpriteImportMode.Single))
+            {
+                importer.textureType = TextureImporterType.Sprite;
+                // a new texture defaults to Multiple: then the file holds no main Sprite and the Image stays white
+                importer.spriteImportMode = SpriteImportMode.Single;
+                importer.mipmapEnabled = false;
+                importer.alphaIsTransparency = true;
+                importer.maxTextureSize = 1024;
+                importer.textureCompression = TextureImporterCompression.Uncompressed;
+                importer.SaveAndReimport();
+            }
+            return (AssetDatabase.LoadAssetAtPath<Sprite>(path));
         }
 
         /// <summary>A picture used on a quad: clamped, no mipmaps, full size, its alpha kept.</summary>
@@ -738,8 +795,20 @@ namespace MobControl.EditorTools
             // gate labels, projected over the pads
             SerializedProperty labels = serialized.FindProperty("_gateLabels");
             SerializedProperty plates = serialized.FindProperty("_gatePlates");
+            SerializedProperty pictures = serialized.FindProperty("_gatePictures");
             labels.arraySize = gateCount;
             plates.arraySize = gateCount;
+            pictures.arraySize = gateCount;
+            string[] baked = { "x2", "x3", "x10" };
+            SerializedProperty labelSprites = serialized.FindProperty("_labelSprites");
+            SerializedProperty labelNames = serialized.FindProperty("_labelNames");
+            labelSprites.arraySize = baked.Length;
+            labelNames.arraySize = baked.Length;
+            for (int k = 0; k < baked.Length; k++)
+            {
+                labelSprites.GetArrayElementAtIndex(k).objectReferenceValue = UiPicture("GateLabel_" + baked[k] + ".png");
+                labelNames.GetArrayElementAtIndex(k).stringValue = baked[k];
+            }
             for (int i = 0; i < gateCount; i++)
             {
                 // the value printed on the pad itself, as in the game
@@ -752,6 +821,10 @@ namespace MobControl.EditorTools
                 Outline second = label.gameObject.AddComponent<Outline>();
                 second.effectColor = new Color(0.06f, 0.05f, 0.22f, 1f);
                 second.effectDistance = new Vector2(-5f, 5f);
+                // stored 512 x 256: the box keeps that 2:1, every number at the same scale
+                Image picture = Panel(plate.rectTransform, "Picture", null, Color.white, new Vector2(0f, 4f), new Vector2(204f, 102f));
+                picture.raycastTarget = false;
+                pictures.GetArrayElementAtIndex(i).objectReferenceValue = picture;
                 labels.GetArrayElementAtIndex(i).objectReferenceValue = label;
                 plates.GetArrayElementAtIndex(i).objectReferenceValue = plate.rectTransform;
             }
@@ -798,25 +871,27 @@ namespace MobControl.EditorTools
             swishImage.raycastTarget = false;
             Projected(swishImage.rectTransform);
             swishImage.rectTransform.pivot = new Vector2(1f, 0.5f);
-            // the game's hand is big; its box is the sprite's own shape, its pivot the fingertip (top left of the glove)
-            Image handImage = Panel(tutorial.GetComponent<RectTransform>(), "Hand", hand, Color.white, Vector2.zero, new Vector2(236f, 444f));
-            handImage.preserveAspect = true;
+            // the game's hand, redrawn clean from its footage (fal.ai edit, 2026-12-10): its box is the sprite's own shape,
+            // its pivot the fingertip (top left of the glove)
+            Image handImage = Panel(tutorial.GetComponent<RectTransform>(), "Hand", hand, Color.white, Vector2.zero, new Vector2(250f, 363f));
+            // the box keeps the glove's shape (0.689): the picture is stored square, Luna rounds textures to powers of two
+            handImage.preserveAspect = false;
             Projected(handImage.rectTransform);
-            handImage.rectTransform.pivot = new Vector2(0.11f, 0.975f);
+            handImage.rectTransform.pivot = new Vector2(0.207f, 0.98f);
             // the game's own line, on a pale band across the screen under the cannon
-            Image band = Panel(tutorial.GetComponent<RectTransform>(), "Band", null, new Color(0.86f, 1f, 0.82f, 0.42f), new Vector2(0f, 250f), new Vector2(1400f, 150f));
+            Image band = Panel(tutorial.GetComponent<RectTransform>(), "Band", null, new Color(0.88f, 0.95f, 0.70f, 0.78f), new Vector2(0f, 250f), new Vector2(1400f, 150f));
             band.rectTransform.anchorMin = new Vector2(0.5f, 0f);
             band.rectTransform.anchorMax = new Vector2(0.5f, 0f);
             band.raycastTarget = false;
-            Text hint = Label(tutorial.GetComponent<RectTransform>(), "Hint", font, 96, Color.white, "Hold to Shoot", new Vector2(0f, 250f), new Vector2(1000f, 130f));
+            // a picture, not a Text: Luna drops UGUI's Outline and Shadow, and the game's line has a thick navy outline
+            Image hint = Panel(tutorial.GetComponent<RectTransform>(), "Hint", HintSprite(), Color.white, new Vector2(0f, 252f), new Vector2(700f, 146f));
             hint.rectTransform.anchorMin = new Vector2(0.5f, 0f);
             hint.rectTransform.anchorMax = new Vector2(0.5f, 0f);
-            Outline hintOutline = hint.GetComponent<Outline>();
-            hintOutline.effectColor = new Color(0.20f, 0.12f, 0.32f, 1f);
-            hintOutline.effectDistance = new Vector2(5f, -5f);
-            Shadow hintShadow = hint.gameObject.AddComponent<Shadow>();
-            hintShadow.effectColor = new Color(0.20f, 0.12f, 0.32f, 1f);
-            hintShadow.effectDistance = new Vector2(0f, -9f);
+            // stored 1024 x 256 for Luna's power-of-two rounding: the box (4.79:1) is the line's real shape
+            hint.preserveAspect = false;
+            hint.raycastTarget = false;
+            // the glove presses over the band, as the game's
+            handImage.transform.SetAsLastSibling();
             serialized.FindProperty("_tutorial").objectReferenceValue = tutorialGroup;
             serialized.FindProperty("_hand").objectReferenceValue = handImage.rectTransform;
             serialized.FindProperty("_ring").objectReferenceValue = ringImage.rectTransform;

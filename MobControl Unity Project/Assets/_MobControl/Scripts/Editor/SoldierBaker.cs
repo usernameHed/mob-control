@@ -29,10 +29,10 @@ namespace MobControl.EditorTools
         // Mob Control's units are chubby: thick limbs, a big round head, no neck, no hands.
         private const float LIMB_RADIUS = 0.1f;
         private const float BODY_RADIUS = 0.24f;
-        private const float HEAD_RADIUS = 0.28f;
-        // Five sides is the fewest that still reads round from the game's camera.
-        private const int LIMB_SIDES = 5;
-        private const int BODY_SIDES = 7;
+        private const float HEAD_RADIUS = 0.31f;
+        // Six sides on the limbs, nine on the body: round from the game's camera without a faceted outline.
+        private const int LIMB_SIDES = 6;
+        private const int BODY_SIDES = 9;
 
         [MenuItem("Mob Control/Bake/Soldier run frames")]
         public static void Run()
@@ -110,26 +110,26 @@ namespace MobControl.EditorTools
             for (int side = -1; side <= 1; side += 2)
             {
                 Vector3 hip = new Vector3(side * 0.17f, 0.42f, 0f);
-                builder.Tube(new[] { hip, new Vector3(side * 0.19f, 0.22f, 0.02f), new Vector3(side * 0.2f, 0.08f, 0.04f) }, 0.12f, 7);
+                builder.Tube(new[] { hip, new Vector3(side * 0.19f, 0.22f, 0.02f), new Vector3(side * 0.2f, 0.08f, 0.04f) }, 0.12f, 14);
                 builder.Tag(side, hip);
             }
             // the body: a round belly and a broad chest, the head sunk into the shoulders
-            builder.Ellipsoid(new Vector3(0f, 0.62f, 0f), new Vector3(0.36f, 0.3f, 0.3f), 10, 6);
-            builder.Ellipsoid(new Vector3(0f, 0.86f, -0.02f), new Vector3(0.44f, 0.22f, 0.32f), 10, 6);
-            builder.Ellipsoid(new Vector3(0f, 1.1f, 0.0f), new Vector3(0.19f, 0.16f, 0.18f), 8, 6);
+            builder.Ellipsoid(new Vector3(0f, 0.62f, 0f), new Vector3(0.36f, 0.3f, 0.3f), 20, 12);
+            builder.Ellipsoid(new Vector3(0f, 0.86f, -0.02f), new Vector3(0.44f, 0.22f, 0.32f), 20, 12);
+            builder.Ellipsoid(new Vector3(0f, 1.1f, 0.0f), new Vector3(0.19f, 0.16f, 0.18f), 16, 12);
             for (int side = -1; side <= 1; side += 2)
             {
-                builder.Cone(new Vector3(side * 0.11f, 1.2f, 0f), new Vector3(side * 0.2f, 1.33f, 0f), 0.07f, 5);
+                builder.Cone(new Vector3(side * 0.11f, 1.2f, 0f), new Vector3(side * 0.2f, 1.33f, 0f), 0.07f, 10);
             }
             builder.Tag(0f, Vector3.zero);
             // blue spiky hair on top of the head
             int hair = builder.Count;
-            builder.Ellipsoid(new Vector3(0f, 1.2f, -0.01f), new Vector3(0.16f, 0.08f, 0.15f), 8, 5);
+            builder.Ellipsoid(new Vector3(0f, 1.2f, -0.01f), new Vector3(0.16f, 0.08f, 0.15f), 16, 10);
             for (int k = 0; k < 5; k++)
             {
                 float a = (k - 2) * 0.32f;
                 Vector3 root = new Vector3(Mathf.Sin(a) * 0.09f, 1.22f, Mathf.Cos(a) * 0.03f - 0.02f);
-                builder.Cone(root, root + new Vector3(Mathf.Sin(a) * 0.12f, 0.24f, -0.07f), 0.09f, 5);
+                builder.Cone(root, root + new Vector3(Mathf.Sin(a) * 0.12f, 0.24f, -0.07f), 0.09f, 10);
             }
             builder.Accent(hair);
             builder.Tag(0f, Vector3.zero);
@@ -139,21 +139,22 @@ namespace MobControl.EditorTools
                 Vector3 shoulder = new Vector3(side * 0.44f, 0.9f, 0f);
                 Vector3 elbow = new Vector3(side * 0.68f, 0.78f, -0.06f);
                 Vector3 wrist = new Vector3(side * 0.78f, 0.6f, -0.1f);
-                builder.Tube(new[] { shoulder, elbow, wrist }, 0.12f, 8);
-                builder.Ellipsoid(wrist + new Vector3(side * 0.04f, -0.17f, -0.03f), new Vector3(0.19f, 0.18f, 0.19f), 8, 5);
+                builder.Tube(new[] { shoulder, elbow, wrist }, 0.12f, 16);
+                builder.Ellipsoid(wrist + new Vector3(side * 0.04f, -0.17f, -0.03f), new Vector3(0.19f, 0.18f, 0.19f), 16, 10);
                 int band = builder.Count;
-                builder.Tube(new[] { wrist + new Vector3(-side * 0.04f, 0.1f, 0.02f), wrist + new Vector3(side * 0.01f, -0.04f, -0.01f) }, 0.16f, 9);
+                builder.Tube(new[] { wrist + new Vector3(-side * 0.04f, 0.1f, 0.02f), wrist + new Vector3(side * 0.01f, -0.04f, -0.01f) }, 0.16f, 18);
                 builder.Accent(band);
                 builder.Tag(-side, shoulder);
             }
-            builder.Disc(new Vector3(0f, 0.02f, 0.02f), 0.5f, 14);
+            builder.Disc(new Vector3(0f, 0.02f, 0.02f), 0.5f, 24);
             builder.Tag(2f, Vector3.zero);
             Mesh mesh = builder.ToMesh();
             mesh.name = "Champion_Rest";
-            // the crowd draws 128 per batch with 16-bit indices: 511 vertices at most
-            if (mesh.vertexCount > 511)
+            // champions are drawn 16 per batch (GameSceneBuilder) with 16-bit indices: 4095 vertices at most; smooth
+            // and round as the game's (Ugo, 2026-12-10: the low-poly brute looked faceted)
+            if (mesh.vertexCount > 4095)
             {
-                Debug.LogError("[Soldier] Champion has " + mesh.vertexCount + " vertices: over 511, a crowd batch would overflow its indices");
+                Debug.LogError("[Soldier] Champion has " + mesh.vertexCount + " vertices: over 4095, a batch of 16 would overflow its indices");
             }
             SoldierMeshData data = AssetDatabase.LoadAssetAtPath<SoldierMeshData>(BRUTE_OUTPUT);
             if (data == null)
@@ -325,12 +326,12 @@ namespace MobControl.EditorTools
             builder.Tube(new[] { bodyBottom, p[(int)Joint.Neck] }, BODY_RADIUS, BODY_SIDES);
             // the game's head is a cat's: wider than tall, two pointed ears on its top corners leaning out; small enough
             // that a packed crowd shows gaps, ears and limbs between heads (a full-size ball read as a carpet of circles)
-            builder.Ellipsoid(head, new Vector3(HEAD_RADIUS * 0.85f, HEAD_RADIUS * 0.72f, HEAD_RADIUS * 0.8f), 12, 8);
+            builder.Ellipsoid(head, new Vector3(HEAD_RADIUS * 0.88f, HEAD_RADIUS * 0.74f, HEAD_RADIUS * 0.82f), 14, 9);
             for (int side = -1; side <= 1; side += 2)
             {
                 Vector3 earBase = head + new Vector3(side * HEAD_RADIUS * 0.58f, HEAD_RADIUS * 0.42f, 0f);
-                Vector3 earTip = head + new Vector3(side * HEAD_RADIUS * 1.02f, HEAD_RADIUS * 1.25f, -HEAD_RADIUS * 0.1f);
-                builder.Cone(earBase, earTip, HEAD_RADIUS * 0.4f, 6);
+                Vector3 earTip = head + new Vector3(side * HEAD_RADIUS * 1.0f, HEAD_RADIUS * 1.38f, -HEAD_RADIUS * 0.1f);
+                builder.Cone(earBase, earTip, HEAD_RADIUS * 0.36f, 8);
             }
             builder.Tag(0f, Vector3.zero);
             // Each arm swings with the opposite leg, as in a run.

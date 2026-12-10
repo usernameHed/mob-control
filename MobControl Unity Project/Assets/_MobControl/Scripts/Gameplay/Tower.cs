@@ -14,6 +14,11 @@ namespace MobControl.Gameplay
         public bool Collapsed;
 
         private float _punch;
+        // a wave's throw: winding up (anticipation) for _windupLength, then the launch spring (_launch counts down)
+        private float _windup = -1f;
+        private float _windupLength;
+        private float _launch;
+        private float _launchStrength;
         private float _collapse = -1f;
         private float _idle;
         private Vector3 _baseScale;
@@ -26,6 +31,37 @@ namespace MobControl.Gameplay
         public Vector3 Chimney
         {
             get { return (transform.position + new Vector3(0f, 2.9f * transform.localScale.y, 1.3f)); }
+        }
+
+        /// <summary>The foot of its front, where its soldiers come out (world, on the ground).</summary>
+        public Vector3 Mouth
+        {
+            get { return (new Vector3(_basePosition.x, 0f, _basePosition.z - 1.5f)); }
+        }
+
+        /// <summary>Starts the anticipation of a wave: it crouches and trembles for `seconds`, then Launch.</summary>
+        public void WindUp(float seconds)
+        {
+            _windup = 0f;
+            _windupLength = Mathf.Max(0.05f, seconds);
+        }
+
+        /// <summary>The throw: a snap up, then a wobble back to rest.</summary>
+        public void Launch()
+        {
+            _windup = -1f;
+            _launch = 1f;
+            _launchStrength = 1f;
+        }
+
+        /// <summary>A small throw, for a few soldiers spat out.</summary>
+        public void Kick()
+        {
+            if (_launch < 0.3f)
+            {
+                _launch = 1f;
+                _launchStrength = 0.3f;
+            }
         }
 
         public Vector3 LabelPoint
@@ -112,6 +148,40 @@ namespace MobControl.Gameplay
             float bob = Mathf.Abs(Mathf.Sin(_idle * 4.8f)) * 0.03f;
             transform.position = _basePosition + new Vector3(0f, bob, 0f);
             transform.localScale = new Vector3(_baseScale.x * (1f - breathe), _baseScale.y * (1f + breathe * 2f), _baseScale.z * (1f - breathe));
+            float squash = 0f;
+            float warm = 0f;
+            if (_windup >= 0f)
+            {
+                // anticipation: crouch ever lower and wider, trembling harder, warming up red
+                _windup += dt;
+                float k = Mathf.Clamp01(_windup / _windupLength);
+                float ease = k * k * (3f - 2f * k);
+                squash = -0.2f * ease;
+                warm = ease;
+                transform.position += new Vector3(Mathf.Sin(_idle * 80f) * 0.06f * ease, 0f, 0f);
+            }
+            else if (_launch > 0f)
+            {
+                // the throw: a snap to tall in a few frames, then a damped wobble back (follow-through)
+                _launch = Mathf.Max(0f, _launch - dt * 2.2f);
+                float age = (1f - _launch) / 2.2f;
+                float snap = Mathf.Clamp01(age / 0.05f);
+                float wobble = Mathf.Exp(-age * 9f) * Mathf.Cos(age * 30f);
+                squash = (age < 0.05f ? Mathf.Lerp(-0.2f, 0.28f, snap) : 0.28f * wobble) * _launchStrength;
+                warm = Mathf.Exp(-age * 12f) * _launchStrength;
+            }
+            if (squash != 0f)
+            {
+                // volume kept: taller is thinner
+                transform.localScale = Vector3.Scale(transform.localScale, new Vector3(1f - squash * 0.5f, 1f + squash, 1f - squash * 0.5f));
+            }
+            if (_punch <= 0f && _materials != null)
+            {
+                for (int i = 0; i < _materials.Length; i++)
+                {
+                    _materials[i].SetColor(_baseColorId, Color.Lerp(_baseColors[i], new Color(1.5f, 0.55f, 0.45f), warm * 0.45f));
+                }
+            }
             if (_punch > 0f)
             {
                 _punch = Mathf.Max(0f, _punch - dt * 4f);

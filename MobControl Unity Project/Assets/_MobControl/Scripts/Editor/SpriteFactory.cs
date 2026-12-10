@@ -16,7 +16,7 @@ namespace MobControl.EditorTools
         [MenuItem("Mob Control/Bake/UI sprites (hand, ring, rounded rect)")]
         public static void BakeAll()
         {
-            // Hand.png is the game's own hand, cut out of its footage (2026-12-05): not generated
+            // Hand.png is the game's own hand, redrawn clean from its footage with a fal.ai edit (2026-12-10): not generated
             Ring();
             RoundedRect();
             Bolt();
@@ -46,7 +46,9 @@ namespace MobControl.EditorTools
             importer.spriteBorder = border;
             importer.alphaIsTransparency = true;
             importer.mipmapEnabled = false;
-            importer.maxTextureSize = 256;
+            // the hand is a 512 picture (redrawn from the game's): kept whole, the generated pieces are small
+            importer.maxTextureSize = path.EndsWith("Hand.png") ? 512 : 256;
+            importer.textureCompression = path.EndsWith("Hand.png") ? TextureImporterCompression.Uncompressed : importer.textureCompression;
             importer.SaveAndReimport();
         }
 

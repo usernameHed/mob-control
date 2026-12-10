@@ -20,6 +20,11 @@ namespace MobControl.Rendering
         public const int CANCEL_RED = 6;
         // wheel smoke: clouds from the smoke sheet
         public const int SMOKE = 7;
+        // a wave on its way: sparks drawn into the tower's door (CHARGE), then a fire burst as it throws (LAUNCH)
+        public const int CHARGE = 8;
+        public const int LAUNCH = 9;
+        // into the pipe: blue sparks drawn into its mouth, a little blue ball shrinking away inside
+        public const int GULP = 10;
         private const int QUADS = 7;
 
         [SerializeField] private Material _material = null;

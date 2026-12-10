@@ -23,11 +23,24 @@ namespace MobControl.Gameplay
         [LunaPlaygroundField("Tower hit points", 4, "Gameplay")]
         [SerializeField] private int _towerHp = 240;
         [LunaPlaygroundField("Red soldiers per wave", 5, "Gameplay")]
-        [SerializeField] private int _waveSize = 12;
+        [SerializeField] private int _waveSize = 11;
         [LunaPlaygroundField("Seconds between waves", 6, "Gameplay")]
         [SerializeField] private float _waveInterval = 4.6f;
         [LunaPlaygroundField("Red soldiers already running at start", 7, "Gameplay")]
         [SerializeField] private int _introRed = 6;
+        // before the front fills, the tower spits a few soldiers at a time: the first seconds must not feel one-sided
+        [LunaPlaygroundField("Tower trickle: seconds between spits, 0 = none", 32, "Gameplay")]
+        [SerializeField] private float _trickleInterval = 1.1f;
+        [LunaPlaygroundField("Tower trickle: soldiers per spit", 33, "Gameplay")]
+        [SerializeField] private int _trickleSize = 2;
+        // a big wave is announced: the tower winds up (anticipation) before it throws the wave out
+        [LunaPlaygroundField("Wave wind-up (s)", 34, "Gameplay")]
+        [SerializeField] private float _waveWindup = 0.6f;
+        // the wall's last charge walks, not runs: time for a player who keeps shooting to break it and finish the tower
+        [LunaPlaygroundField("The wall charges at (x red speed)", 36, "Gameplay")]
+        [SerializeField] private float _wallPace = 0.35f;
+        [LunaPlaygroundField("The front creeps at (x red speed)", 35, "Gameplay")]
+        [SerializeField] private float _frontCreep = 0.35f;
         [LunaPlaygroundField("Red giant at (s), 0 = none", 8, "Gameplay")]
         [SerializeField] private float _redGiantAt = 14f;
         [LunaPlaygroundField("Giant hit points", 9, "Gameplay")]
@@ -36,12 +49,14 @@ namespace MobControl.Gameplay
         // red giant, or six of them would plough through anything
         [LunaPlaygroundField("Champion hit points", 29, "Gameplay")]
         [SerializeField] private int _championHp = 6;
+        [LunaPlaygroundField("Champion damage to the tower (x its hit points)", 37, "Gameplay")]
+        [SerializeField] private float _championDamage = 3f;
         [LunaPlaygroundField("Giant speed (x a soldier's)", 31, "Gameplay")]
         [SerializeField] private float _giantPace = 0.5f;
         [LunaPlaygroundField("Champion charge (s of fire)", 10, "Gameplay")]
         [SerializeField] private float _championCharge = 10f;
         [LunaPlaygroundField("Enemies through before defeat", 11, "Gameplay")]
-        [SerializeField] private int _enemiesToLose = 1;
+        [SerializeField] private int _enemiesToLose = 20;
         // seconds at the start when reds reaching the cannon do not count toward losing
         [LunaPlaygroundField("Grace before a loss counts (s)", 12, "Gameplay")]
         [SerializeField] private float _loseGrace = 12f;
@@ -58,22 +73,22 @@ namespace MobControl.Gameplay
         [LunaPlaygroundField("The wall charges at (s after the first hold)", 19, "Gameplay")]
         [SerializeField] private float _turnAt = 32f;
         [LunaPlaygroundField("Tower hit points left at the turn (%)", 21, "Gameplay")]
-        [SerializeField] private float _towerLeftAtTurn = 6f;
+        [SerializeField] private float _towerLeftAtTurn = 3f;
         // from this time the front fills up: bigger waves held across the left and middle corridors, so the only way
         // to the tower is the pipe and its x10 (the lesson of the level)
         [LunaPlaygroundField("The front fills at (s)", 25, "Gameplay")]
         [SerializeField] private float _frontAt = 10f;
         [LunaPlaygroundField("Red soldiers per wave at the front", 26, "Gameplay")]
-        [SerializeField] private int _frontWaveSize = 30;
+        [SerializeField] private int _frontWaveSize = 22;
         [LunaPlaygroundField("Seconds between waves at the front", 27, "Gameplay")]
         [SerializeField] private float _frontWaveInterval = 3.0f;
         // the line the front holds, just above the x2: the left and middle routes are walled, the pipe is not
         [LunaPlaygroundField("The front holds the line at z", 28, "Gameplay")]
         [SerializeField] private float _frontLineZ = 10.5f;
         [LunaPlaygroundField("Most reds in the front", 30, "Gameplay")]
-        [SerializeField] private int _frontMaxRed = 56;
-        [LunaPlaygroundField("Force the defeat at (s after the first hold)", 13, "Gameplay")]
-        [SerializeField] private float _autoEndAt = 62f;
+        [SerializeField] private int _frontMaxRed = 30;
+        [LunaPlaygroundField("Force the end, a win, at (s after the first hold)", 13, "Gameplay")]
+        [SerializeField] private float _autoEndAt = 48f;
         // while we test on phones the end card's tap replays the scene; the shipped ad opens the store
         [LunaPlaygroundField("End card tap replays (testing only)", 20, "Gameplay")]
         [SerializeField] private bool _replayOnEnd = false;
@@ -104,12 +119,14 @@ namespace MobControl.Gameplay
         [SerializeField] private Gate[] _gates = new Gate[0];
         [SerializeField] private Obstacle[] _obstacles = new Obstacle[0];
         [SerializeField] private AttractionPoint[] _points = new AttractionPoint[0];
+        // every TeamWall under this object is read at start: add one by duplicating a child
+        [SerializeField] private Transform _teamWalls = null;
         [SerializeField] private Hud _hud = null;
         [SerializeField] private GameAudio _audio = null;
         [SerializeField] private FpsCounter _fps = null;
 
         private const float LANE_HALF_WIDTH = 4.8f;
-        private const float TOWER_Z = 18f;
+        private const float TOWER_Z = 19.2f;
         private const float GIANT_SIZE = 3.0f;
         // the champion's body (a brute) is drawn this much of a giant soldier's size: as wide, a little taller
         private const float CHAMPION_BODY = 0.6f;
@@ -119,6 +136,7 @@ namespace MobControl.Gameplay
         private float _towerSparkAt;
         private float[] _sparkleAt = new float[8];
         private float _tunnelPuffAt;
+        private float _gulpPuffAt;
         private float _towerPuffAt;
         private Obstacle _tunnel;
         private bool _popDone;
@@ -139,6 +157,10 @@ namespace MobControl.Gameplay
         private float _time;
         private float _shotTimer;
         private float _waveTimer;
+        private float _trickleTimer;
+        // a wave wound up and not thrown yet: its size, and when it leaves (0 = none pending)
+        private int _pendingWave;
+        private float _pendingWaveAt;
         private float _charge;
         private bool _charged;
         private float _chargedSince;
@@ -171,6 +193,9 @@ namespace MobControl.Gameplay
             _sim = new CrowdSim(_state, defs, LANE_HALF_WIDTH, -2f, TOWER_Z + 2f);
             _sim.BlueSpeed = _blueSpeed;
             _sim.RedSpeed = _redSpeed;
+            _sim.GiantTowerDamage = _championDamage;
+            // development only: ?bot=1 in the page's address plays by itself (videos, balance checks)
+            _bot = DevSwitches.Get("bot", 0f) > 0.5f;
             _sim.SoldierScale = _soldierSize;
             _sim.GiantPace = _giantPace;
             _sim.TowerZ = TOWER_Z;
@@ -191,6 +216,31 @@ namespace MobControl.Gameplay
                 b++;
             }
             _sim.SetObstacles(boxes);
+            if (_teamWalls != null)
+            {
+                TeamWall[] walls = _teamWalls.GetComponentsInChildren<TeamWall>();
+                int n = walls.Length;
+                float[] wx = new float[n];
+                float[] wz = new float[n];
+                float[] whx = new float[n];
+                float[] whz = new float[n];
+                float[] wc = new float[n];
+                float[] ws = new float[n];
+                int[] wt = new int[n];
+                for (int w = 0; w < n; w++)
+                {
+                    Transform t = walls[w].transform;
+                    float turn = t.eulerAngles.y * Mathf.Deg2Rad;
+                    wx[w] = t.position.x;
+                    wz[w] = t.position.z;
+                    whx[w] = Mathf.Abs(t.lossyScale.x) * 0.5f;
+                    whz[w] = Mathf.Abs(t.lossyScale.z) * 0.5f;
+                    wc[w] = Mathf.Cos(turn);
+                    ws[w] = Mathf.Sin(turn);
+                    wt[w] = walls[w].Teams;
+                }
+                _sim.SetTeamWalls(wx, wz, whx, whz, wc, ws, wt);
+            }
             // a point deleted from the scene leaves an empty slot in the list: skipped
             int pointCount = 0;
             for (int i = 0; i < _points.Length; i++)
@@ -227,6 +277,7 @@ namespace MobControl.Gameplay
             _sim.TowerHit = OnTowerHit;
             _sim.CannonReached = OnCannonReached;
             _sim.TunnelExit = OnTunnelExit;
+            _sim.TunnelEnter = OnTunnelEnter;
 
             _blue.SetColor(_blueColor);
             _blue.SetGiantColor(_championColor);
@@ -370,6 +421,10 @@ namespace MobControl.Gameplay
 
         private void Play(float dt)
         {
+            if (_bot)
+            {
+                Bot(dt);
+            }
             bool held = _cannon.UpdateInput(dt);
             _sim.CannonX = _cannon.X;
             if (_cannon.TouchedOnce && !_started)
@@ -435,13 +490,42 @@ namespace MobControl.Gameplay
                 // the wall stops holding and walks down on the cannon: no banner, no extra waves (Ugo, 2026-12-06:
                 // with the lower fire rate the defence breaks by itself)
                 _turned = true;
+                _sim.RedSpeed = _redSpeed * _wallPace;
             }
+            _sim.RedHoldCreep = _frontCreep;
             _waveTimer -= dt;
-            if (_waveTimer <= 0f)
+            // once the wall charges, no more waves: the last push is the wall alone, so a player who keeps shooting
+            // wins it close (Ugo, 2026-12-10)
+            if (_waveTimer <= 0f && !_turned)
             {
                 bool front = _time >= _frontAt;
                 _waveTimer = front ? _frontWaveInterval : _waveInterval;
-                SpawnWave(front ? _frontWaveSize : _waveSize);
+                // the wall is fed, not flooded: no wave while it already holds enough
+                if (_pendingWave == 0 && !(front && _sim.State.RedAlive > _frontMaxRed))
+                {
+                    _pendingWave = front ? _frontWaveSize : _waveSize;
+                    _pendingWaveAt = _time + _waveWindup;
+                    _tower.WindUp(_waveWindup);
+                    _puffs.Burst(_tower.Mouth.x, _tower.Mouth.z, PuffRenderer.CHARGE, _time);
+                }
+            }
+            if (_pendingWave > 0 && _time >= _pendingWaveAt)
+            {
+                SpawnWave(_pendingWave);
+                _pendingWave = 0;
+                _tower.Launch();
+                _puffs.Burst(_tower.Mouth.x, _tower.Mouth.z, PuffRenderer.LAUNCH, _time);
+                _audio.Smash();
+                _shake = Mathf.Max(_shake, 0.25f);
+            }
+            if (_trickleInterval > 0f && _time < _frontAt)
+            {
+                _trickleTimer -= dt;
+                if (_trickleTimer <= 0f)
+                {
+                    _trickleTimer = _trickleInterval;
+                    Spit(_trickleSize);
+                }
             }
             if (!_giantSent && _redGiantAt > 0f && _time >= _redGiantAt)
             {
@@ -487,17 +571,113 @@ namespace MobControl.Gameplay
             _shake = 0.6f;
         }
 
+        private bool _bot;
+        private float _botClock;
+        private float _botReleaseUntil;
+        // the bot's finger: eased moves like a hand on a screen, landing a little off, then a small correction
+        private float _botFrom;
+        private float _botTo;
+        private float _botGoal = float.NaN;
+        private float _botMoveStart;
+        private float _botMoveLength = 1f;
+        private bool _botCorrected = true;
+
+        /// <summary>
+        /// Development only (?bot=1): a snappy player. Lets the tutorial show 2.5 s, then holds: aims at the red closest
+        /// to the cannon when one comes near, otherwise feeds the x3/x2 and the pipe in turns; with the champion full
+        /// for 0.5 s it dashes to the pipe, lets go there, and comes back.
+        /// </summary>
+        private void Bot(float dt)
+        {
+            _botClock += dt;
+            if (_botClock < 2.5f)
+            {
+                Cannon.AutoHold = false;
+                return;
+            }
+            const float PIPE_X = 3.6f;
+            float target = Mathf.Repeat(_botClock, 9f) < 5f ? -0.35f : PIPE_X;
+            CrowdState s = _state;
+            float nearest = 7f;
+            for (int i = 0; i < s.Count; i++)
+            {
+                if (s.Team[i] == CrowdState.RED && s.Z[i] < nearest)
+                {
+                    nearest = s.Z[i];
+                    target = s.X[i];
+                }
+            }
+            bool release = false;
+            if (_charged && _time - _chargedSince > 0.5f)
+            {
+                target = PIPE_X;
+                if (Mathf.Abs(_cannon.X - PIPE_X) < 0.3f)
+                {
+                    _botReleaseUntil = _botClock + 0.15f;
+                }
+            }
+            if (_botClock < _botReleaseUntil)
+            {
+                release = true;
+            }
+            Cannon.AutoHold = !release;
+            Cannon.AutoX = BotFinger(target);
+        }
+
+        private float BotFinger(float goal)
+        {
+            float now = _botClock;
+            float k = Mathf.Clamp01((now - _botMoveStart) / _botMoveLength);
+            float finger = Mathf.Lerp(_botFrom, _botTo, k * k * (3f - 2f * k));
+            if (float.IsNaN(_botGoal) || Mathf.Abs(goal - _botGoal) > 0.6f)
+            {
+                // a new aim: a quick eased swipe that lands a little before or past it
+                _botGoal = goal;
+                _botFrom = finger;
+                _botTo = goal + (Random.value - 0.5f) * 0.7f;
+                _botMoveStart = now;
+                _botMoveLength = 0.16f + Mathf.Abs(_botTo - _botFrom) * 0.035f + Random.value * 0.08f;
+                _botCorrected = false;
+            }
+            else if (k >= 1f && !_botCorrected && now - _botMoveStart > _botMoveLength + 0.08f + Random.value * 0.1f)
+            {
+                // the small correction once it sees where it landed
+                _botFrom = finger;
+                _botTo = goal + (Random.value - 0.5f) * 0.12f;
+                _botMoveStart = now;
+                _botMoveLength = 0.14f;
+                _botCorrected = true;
+            }
+            else if (k >= 1f && _botCorrected)
+            {
+                // a target that drifts (a walking red): followed with small steps
+                _botGoal = goal;
+                _botFrom = finger;
+                _botTo = Mathf.MoveTowards(finger, goal, 4f * Time.deltaTime);
+                _botMoveStart = now;
+                _botMoveLength = 0.0001f;
+            }
+            return (finger);
+        }
+
+        /// <summary>A few soldiers out of the tower's door, fast at first, as if shot out.</summary>
+        private void Spit(int count)
+        {
+            Vector3 mouth = _tower.Mouth;
+            for (int k = 0; k < count; k++)
+            {
+                float x = mouth.x + (Random.value - 0.5f) * 1.4f;
+                _sim.Spawn(CrowdState.RED, CrowdState.SOLDIER, x, mouth.z - Random.value * 0.4f, -_redSpeed * 1.6f, 1f, 1f, _time);
+            }
+            _tower.Kick();
+        }
+
         private void SpawnWave(int count)
         {
             // dropped on the player's side of the lane: they fall onto the stream, as the game's red blobs do
             float centre = Mathf.Clamp(_cannon.X * 0.7f + (Random.value - 0.5f) * 3f, -3.2f, 3.2f);
             if (_time >= _frontAt)
             {
-                // the wall is fed, not flooded: no drop while it already holds enough
-                if (_sim.State.RedAlive > _frontMaxRed)
-                {
-                    return;
-                }
                 // the front: out of the tower, rushing down to their line above the x2 (CrowdSim.RedRush), across the
                 // corridor between the beams, none in the pipe's (Ugo: dropped mid-lane they came from nowhere)
                 Clump(-1.0f, TOWER_Z - 1.6f, count / 2, _time);
@@ -552,6 +732,19 @@ namespace MobControl.Gameplay
                 _puffs.Burst(x, z + 0.25f, PuffRenderer.SPARKLE, _time);
             }
             _audio.Gate();
+        }
+
+        private void OnTunnelEnter(float x, float z, int size)
+        {
+            if (_tunnel != null)
+            {
+                _tunnel.Gulp();
+            }
+            if (_time >= _gulpPuffAt || size > 1)
+            {
+                _gulpPuffAt = _time + 0.1f;
+                _puffs.Burst(x, z, PuffRenderer.GULP, _time);
+            }
         }
 
         private void OnTunnelExit(float x, float z, int size)
@@ -609,8 +802,8 @@ namespace MobControl.Gameplay
             _cannon.Shake();
             _audio.Smash();
             _shake = 0.5f;
-            // one red at the cannon is the defeat (Ugo, 2026-12-06), but not in the first seconds: a first-time player
-            // learns where to aim before a loss can count
+            // a few reds at the cannon are the defeat (one was, until Ugo 2026-12-10: the ad ends on a close win), but
+            // not in the first seconds: a first-time player learns where to aim before a loss can count
             if (_time < _loseGrace)
             {
                 return;

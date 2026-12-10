@@ -20,6 +20,8 @@ namespace MobControl.Crowd
         public HitEvent CannonReached;
         // a soldier came out of the pipe (x, z, its size as the amount)
         public HitEvent TunnelExit;
+        // a soldier went into the pipe (x, z of the mouth, its size as the amount)
+        public HitEvent TunnelEnter;
 
         public readonly CrowdState State;
         public readonly GateDef[] Gates;
@@ -48,6 +50,10 @@ namespace MobControl.Crowd
         // front of the gates so the pipe is the way through; float.MinValue = no line
         public float RedHoldZ = float.MinValue;
         public float RedHoldMaxX = 1.9f;
+        // on its line the front still walks, slowly (x RedSpeed): stood still it looked stuck (Ugo, 2026-12-10)
+        public float RedHoldCreep = 0.3f;
+        // a champion reaching the tower hits for its hit points times this
+        public float GiantTowerDamage = 1f;
         // how far a soldier is pushed at most in one step: a packed crowd settles instead of exploding
         public float MaxPush = 0.08f;
         // a soldier is only multiplied once it is on the lane, not while still popping out of the cannon
@@ -106,6 +112,69 @@ namespace MobControl.Crowd
                 _obstacleMaxX[i] = boxes[i * 4 + 1];
                 _obstacleMinZ[i] = boxes[i * 4 + 2];
                 _obstacleMaxZ[i] = boxes[i * 4 + 3];
+            }
+        }
+
+        /// <summary>
+        /// Walls for one team only (TeamWall): centre, half sizes on the ground, the turn round y as cos/sin, the teams
+        /// it stops (1 blue, 2 red, 3 both).
+        /// </summary>
+        public void SetTeamWalls(float[] x, float[] z, float[] halfX, float[] halfZ, float[] cos, float[] sin, int[] teams)
+        {
+            _wallCount = x.Length;
+            _wallX = x;
+            _wallZ = z;
+            _wallHalfX = halfX;
+            _wallHalfZ = halfZ;
+            _wallCos = cos;
+            _wallSin = sin;
+            _wallTeams = teams;
+        }
+
+        private int _wallCount;
+        private float[] _wallX;
+        private float[] _wallZ;
+        private float[] _wallHalfX;
+        private float[] _wallHalfZ;
+        private float[] _wallCos;
+        private float[] _wallSin;
+        private int[] _wallTeams;
+
+        /// <summary>A soldier inside a wall of its team is moved out through the nearest side, in the wall's own frame.</summary>
+        private void LeaveTeamWalls(int i, byte team)
+        {
+            CrowdState s = State;
+            int bit = team == CrowdState.BLUE ? 1 : 2;
+            float r = RadiusOf(i);
+            for (int w = 0; w < _wallCount; w++)
+            {
+                if ((_wallTeams[w] & bit) == 0)
+                {
+                    continue;
+                }
+                float dx = s.X[i] - _wallX[w];
+                float dz = s.Z[i] - _wallZ[w];
+                float c = _wallCos[w];
+                float n = _wallSin[w];
+                // into the wall's frame (Unity turns +y clockwise seen from above)
+                float lx = dx * c - dz * n;
+                float lz = dx * n + dz * c;
+                float ox = _wallHalfX[w] + r - Mathf.Abs(lx);
+                float oz = _wallHalfZ[w] + r - Mathf.Abs(lz);
+                if (ox <= 0f || oz <= 0f)
+                {
+                    continue;
+                }
+                if (ox < oz)
+                {
+                    lx += lx < 0f ? -ox : ox;
+                }
+                else
+                {
+                    lz += lz < 0f ? -oz : oz;
+                }
+                s.X[i] = _wallX[w] + lx * c + lz * n;
+                s.Z[i] = _wallZ[w] - lx * n + lz * c;
             }
         }
 
@@ -206,8 +275,8 @@ namespace MobControl.Crowd
                 }
                 if (team == CrowdState.RED && s.Z[i] <= RedHoldZ && s.X[i] < RedHoldMaxX)
                 {
-                    // on the line: hold it, a wall that the stream has to chew through
-                    target = 0f;
+                    // on the line: a slow press down, a wall that the stream has to chew through
+                    target *= RedHoldCreep;
                 }
                 // a giant lumbers: half a soldier's pace (Ugo, 2026-12-05: they ran too fast)
                 if (s.Kind[i] == CrowdState.GIANT)
@@ -242,6 +311,10 @@ namespace MobControl.Crowd
                 if (_obstacleCount > 0)
                 {
                     LeaveObstacles(i, dt);
+                }
+                if (_wallCount > 0)
+                {
+                    LeaveTeamWalls(i, team);
                 }
             }
         }
@@ -326,6 +399,10 @@ namespace MobControl.Crowd
             s.Z[i] = mouth;
             s.X[i] = (_tunnelMinX + _tunnelMaxX) * 0.5f;
             s.Tunnel[i] = length / speed;
+            if (TunnelEnter != null)
+            {
+                TunnelEnter(s.X[i], mouth, (int)s.Size[i]);
+            }
             return (true);
         }
 
@@ -608,7 +685,7 @@ namespace MobControl.Crowd
                 {
                     if (s.Z[i] >= TowerZ)
                     {
-                        int amount = s.Kind[i] == CrowdState.GIANT ? (int)s.Hp[i] : 1;
+                        int amount = s.Kind[i] == CrowdState.GIANT ? Mathf.CeilToInt(s.Hp[i] * GiantTowerDamage) : 1;
                         float x = s.X[i];
                         s.Kill(i);
                         if (TowerHit != null)

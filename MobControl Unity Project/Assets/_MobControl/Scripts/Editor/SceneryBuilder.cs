@@ -15,9 +15,9 @@ namespace MobControl.EditorTools
     {
         private const string TEXTURES = TextureFactory.FOLDER;
 
-        private static readonly Color TRUNK = new Color(0.64f, 0.46f, 0.30f);
-        private static readonly Color TRUNK_RING = new Color(0.56f, 0.39f, 0.25f);
-        private static readonly Color LEAF = new Color(0.62f, 0.86f, 0.34f);
+        private static readonly Color TRUNK = new Color(0.78f, 0.58f, 0.35f);
+        private static readonly Color TRUNK_RING = new Color(0.56f, 0.37f, 0.21f);
+        private static readonly Color LEAF = new Color(0.64f, 0.84f, 0.26f);
         private static readonly Color CROWN = new Color(0.45f, 0.30f, 0.18f);
         private static readonly Color ROCK_TAN = new Color(0.88f, 0.74f, 0.53f);
         private static readonly Color ROCK_PURPLE = new Color(0.66f, 0.58f, 0.82f);
@@ -53,7 +53,7 @@ namespace MobControl.EditorTools
             s_cylinder = PrimitiveMesh(PrimitiveType.Cylinder);
             s_sphere = PrimitiveMesh(PrimitiveType.Sphere);
             s_quad = SceneryMeshes.Save(QuadMesh());
-            s_leaf = SceneryMeshes.Save(SceneryMeshes.Leaf(2.4f, 0.78f));
+            s_leaf = SceneryMeshes.Save(SceneryMeshes.Leaf(2.3f, 1.15f));
             s_rocks = new[] { SceneryMeshes.Save(SceneryMeshes.Rock(1, 2)), SceneryMeshes.Save(SceneryMeshes.Rock(2, 2)), SceneryMeshes.Save(SceneryMeshes.Rock(3, 2)) };
             s_pebble = SceneryMeshes.Save(SceneryMeshes.Rock(9, 1));
 

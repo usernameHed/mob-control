@@ -34,7 +34,7 @@ namespace MobControl.Gameplay
         public static float AutoX;
 
         // the finger's x is read as a position on the rail: the cannon rolls there at this rate (per second)
-        private const float FOLLOW = 9f;
+        private const float FOLLOW = 16f;
         private float _worldPerPixel;
         private float _screenCentreX;
         private float _target;
