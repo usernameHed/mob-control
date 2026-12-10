@@ -531,10 +531,11 @@ namespace MobControl.Gameplay
             }
             _cannon.Charged = _charged;
             // fast along the rail: clouds from the wheels, behind its way
-            if (Mathf.Abs(_cannon.Speed) > 1.6f && _time >= _smokeAt)
+            if (Mathf.Abs(_cannon.Speed) > 2.5f && _time >= _smokeAt)
             {
-                // the faster it rolls, the thicker the dust (Ugo, 2026-12-10)
-                _smokeAt = _time + Mathf.Clamp(0.3f / Mathf.Abs(_cannon.Speed), 0.025f, 0.11f);
+                // the faster it rolls, the thicker the dust; a slow roll leaves only a puff now and then (Ugo, 2026-12-10)
+                float pace = Mathf.Abs(_cannon.Speed);
+                _smokeAt = _time + Mathf.Clamp(0.9f / (pace * pace) * 2.5f, 0.03f, 0.4f);
                 float back = _cannon.Speed > 0f ? -0.75f : 0.75f;
                 _puffs.WheelHalf = _cannon.WheelHalf;
                 _puffs.Burst(_cannon.X + back * 0.6f, 0f, PuffRenderer.DUST, _time);

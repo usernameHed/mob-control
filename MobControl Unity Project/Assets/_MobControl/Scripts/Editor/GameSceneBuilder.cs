@@ -299,8 +299,8 @@ namespace MobControl.EditorTools
             // the game's shaded side is a deep navy blue, and the split between lit and shaded is crisp
             cannonMaterial.SetColor("_ShadeColor", new Color(0.17f, 0.26f, 0.86f));
             cannonMaterial.SetFloat("_Split", 1f);
-            // the game lights its cannon from the screen's upper left: the breech's big highlight sits there
-            cannonMaterial.SetVector("_KeyDir", new Vector4(-0.55f, 0.6f, -0.58f, 0f));
+            // the level's light comes from the right (Ugo, 2026-12-10): the breech's big highlight sits upper right
+            cannonMaterial.SetVector("_KeyDir", new Vector4(0.55f, 0.6f, -0.58f, 0f));
             cannonMaterial.SetFloat("_Contact", 0.25f);
             EditorUtility.SetDirty(cannonMaterial);
             List<Renderer> body = new List<Renderer>();
@@ -454,9 +454,10 @@ namespace MobControl.EditorTools
         private const float TUBE_LENGTH = 0.72f;
         private const float BAND_LENGTH = 0.7f;
         private const float BARREL_TILT = 4f;
-        // the game's breech is a long egg sitting low between the rear wheels: stretched back, and the barrel lowered
+        // the game's breech is a long egg sitting low between the rear wheels: stretched back; raised a touch, it read
+        // as sunk into the chassis (Ugo, 2026-12-10)
         private const float BREECH_LENGTH = 1.3f;
-        private const float BARREL_DROP = 0.1f;
+        private const float BARREL_DROP = -0.04f;
 
         /// <summary>
         /// One wheel mesh per corner, in the cannon's own space, centred on its hub and turned a quarter round the
