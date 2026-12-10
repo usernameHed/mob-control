@@ -26233,7 +26233,7 @@
                 },
                 "overrides": [
                     {
-                        "halfPrecision": false,
+                        "halfPrecision": true,
                         "useSimplification": false,
                         "simplificationPercentage": 30,
                         "linkCloseVertices": false,

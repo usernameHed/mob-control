@@ -241,7 +241,8 @@ namespace MobControl.EditorTools
                     Add(s % 2 == 0 ? "Trunk" : "TrunkRing", s % 2 == 0 ? trunk : ring, s_cylinder, Matrix4x4.TRS(middle, tilt, new Vector3(r * 2f, height * 0.56f, r * 2f)));
                     top = next;
                 }
-                Add("Crown", crown, s_sphere, Matrix4x4.TRS(top, Quaternion.identity, Vector3.one * radius * 2.4f));
+                // a low lump, hidden under the fronds: a full sphere per palm cost ~1 MB of the playable
+                Add("Crown", crown, s_pebble, Matrix4x4.TRS(top, Quaternion.identity, Vector3.one * radius * 2.4f));
                 // two rings of broad fronds: a lower drooping one and a shorter upper one, a full rounded canopy
                 int leaves = 9;
                 float turn0 = Random.Range(0f, 360f);

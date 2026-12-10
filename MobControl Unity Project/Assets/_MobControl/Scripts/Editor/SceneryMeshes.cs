@@ -168,7 +168,8 @@ namespace MobControl.EditorTools
             List<Vector2> uvs = new List<Vector2>();
             List<Color> colours = new List<Color>();
             List<int> triangles = new List<int>();
-            const int segments = 24;
+            // 10 is smooth enough for broad fronds: 24 made the palms 2.3 MB of the playable
+            const int segments = 10;
             // the game's fronds are broad blades with two soft notches, not a fern of small leaflets
             const int leaflets = 2;
             // measured on the game: #4f9a2c in the shade, #9bd04a lit; the Foliage shader's light is ~0.85 on top
