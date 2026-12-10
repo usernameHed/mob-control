@@ -76,7 +76,7 @@ namespace MobControl.EditorTools
         /// <summary>The enemy tower as the game's footage shows it: a red ground floor with a glowing doorway in a pale frame,
         /// a black sign (the HP) over a grey plate with a red emblem, pale corner posts, a red collar under a grey box
         /// with two square "binocular" eyes, a grey drum, a red dome, two antennas at the back.</summary>
-        public static void BuildTower(out Mesh tower, out Texture2D palette)
+        public static void BuildTower(out Mesh tower, out Mesh turret, out Texture2D palette)
         {
             Directory.CreateDirectory(FOLDER);
             PartsMesh parts = new PartsMesh();
@@ -99,7 +99,10 @@ namespace MobControl.EditorTools
             parts.Add(PrimitiveType.Cube, PartsMesh.At(new Vector3(0f, 1.6f, -1.04f), Vector3.zero, new Vector3(1.6f, 0.52f, 0.08f)), T_DARK);
             // the red collar, standing out under the eyes as in the game
             parts.Add(PrimitiveType.Cylinder, PartsMesh.At(new Vector3(0f, 2.12f, -0.1f), Vector3.zero, new Vector3(2.2f, 0.13f, 2.2f)), T_RED);
-            // the eyes' grey box and its two pale square eyes with dark glass
+            // the turret (its own mesh: it turns to fire at blue soldiers near the tower): the eyes' grey box and its
+            // two pale square eyes with dark glass, the drum, the dome, the antennas
+            PartsMesh body = parts;
+            parts = new PartsMesh();
             parts.Add(PrimitiveType.Cube, PartsMesh.At(new Vector3(0f, 2.6f, -0.5f), Vector3.zero, new Vector3(1.8f, 0.84f, 1.2f)), T_GREY);
             for (int side = -1; side <= 1; side += 2)
             {
@@ -117,7 +120,8 @@ namespace MobControl.EditorTools
             {
                 parts.Add(PrimitiveType.Cylinder, PartsMesh.At(new Vector3(side * 0.98f, 3.6f, 0.55f), Vector3.zero, new Vector3(0.08f, 0.75f, 0.08f)), T_DARK);
             }
-            tower = SceneryMeshes.SaveCopy(parts.ToMesh("Game_Tower"));
+            tower = SceneryMeshes.SaveCopy(body.ToMesh("Game_Tower"));
+            turret = SceneryMeshes.SaveCopy(parts.ToMesh("Game_TowerTurret"));
             // measured on the game's footage: red #e13245, pale lilac metal #c9b9c0, near-black trim; T_HOLE is the door's glow
             Color[] colours =
             {

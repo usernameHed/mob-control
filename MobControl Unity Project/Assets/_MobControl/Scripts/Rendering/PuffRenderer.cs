@@ -33,6 +33,8 @@ namespace MobControl.Rendering
         public const int COIN = 12;
         // the drive's dust: two lines of slate-grey balls behind the wheels, from one burst
         public const int DUST = 13;
+        // the tower turret's shot at a blue soldier near it: flies from BoltFrom to its target
+        public const int BOLT = 14;
         private const int QUADS = 7;
 
         [SerializeField] private Material _material = null;
@@ -48,6 +50,8 @@ namespace MobControl.Rendering
 
         // the game's clock (its own, paused with it), set by the game each frame
         public float Now;
+        // the tower turret's muzzle: kind BOLT flies from here
+        public Vector3 BoltFrom;
 
         private void Awake()
         {
@@ -142,6 +146,7 @@ namespace MobControl.Rendering
         private void LateUpdate()
         {
             _instance.SetFloat(_nowId, Now);
+            _instance.SetVector("_BoltFrom", BoltFrom);
             if (_dirty)
             {
                 _instance.SetVectorArray(_puffsId, _puffs);

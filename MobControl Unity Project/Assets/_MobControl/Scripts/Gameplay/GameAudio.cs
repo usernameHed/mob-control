@@ -61,9 +61,9 @@ namespace MobControl.Gameplay
             {
                 return;
             }
-            _nextGate = Time.time + 0.25f;
+            _nextGate = Time.time + 0.12f;
             _sfx.pitch = 1f;
-            _sfx.PlayOneShot(_gate, 0.6f);
+            _sfx.PlayOneShot(_gate, 0.45f);
         }
 
         public void Champion()

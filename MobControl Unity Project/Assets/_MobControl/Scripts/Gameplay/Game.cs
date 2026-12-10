@@ -50,7 +50,7 @@ namespace MobControl.Gameplay
         [LunaPlaygroundField("Champion hit points", 29, "Gameplay")]
         [SerializeField] private int _championHp = 6;
         [LunaPlaygroundField("Champion damage to the tower (x its hit points)", 37, "Gameplay")]
-        [SerializeField] private float _championDamage = 3f;
+        [SerializeField] private float _championDamage = 5f;
         [LunaPlaygroundField("Giant speed (x a soldier's)", 31, "Gameplay")]
         [SerializeField] private float _giantPace = 0.5f;
         [LunaPlaygroundField("Champion charge (s of fire)", 10, "Gameplay")]
@@ -134,7 +134,7 @@ namespace MobControl.Gameplay
         [SerializeField] private FpsCounter _fps = null;
 
         private const float LANE_HALF_WIDTH = 4.8f;
-        private const float TOWER_Z = 19.2f;
+        private const float TOWER_Z = 20.0f;
         private const float GIANT_SIZE = 3.0f;
         // the champion's body (a brute) is drawn this much of a giant soldier's size: as wide, a little taller
         private const float CHAMPION_BODY = 0.6f;
@@ -408,7 +408,8 @@ namespace MobControl.Gameplay
             }
 
             // two half steps when the frame is long: packed soldiers stay packed
-            if (_runSim)
+            // after a win the crowd stops where it stands: no more gate passes (their sound), nobody out of the pipe
+            if (_runSim && !(_won && _phase != Phase.Playing))
             {
                 // a long frame gets two half steps: the crowd stays stable at 30 Hz
                 if (dt > 0.025f)
@@ -563,15 +564,17 @@ namespace MobControl.Gameplay
                 _audio.Smash();
                 _shake = Mathf.Max(_shake, 0.25f);
             }
-            if (_trickleInterval > 0f && _time < _frontAt)
+            // between the big waves the tower keeps spitting a few, slower once the front is up (Ugo, 2026-12-10)
+            if (_trickleInterval > 0f && _pendingWave == 0)
             {
                 _trickleTimer -= dt;
                 if (_trickleTimer <= 0f)
                 {
-                    _trickleTimer = _trickleInterval;
+                    _trickleTimer = _time < _frontAt ? _trickleInterval : _trickleInterval * 2f;
                     Spit(_trickleSize);
                 }
             }
+            Turret();
             if (!_giantSent && _redGiantAt > 0f && _time >= _redGiantAt)
             {
                 _giantSent = true;
@@ -734,6 +737,73 @@ namespace MobControl.Gameplay
             return (finger);
         }
 
+        // the tower's turret: it turns on the blue soldier nearest its door and fires a bolt, as the game's tower does
+        [LunaPlaygroundField("Tower turret: seconds between shots, 0 = never", 39, "Gameplay")]
+        [SerializeField] private float _turretInterval = 0.6f;
+        [LunaPlaygroundField("Tower turret: reach (m from the tower)", 40, "Gameplay")]
+        [SerializeField] private float _turretReach = 7f;
+        private float _turretAt;
+        private int _boltTarget = -1;
+        private float _boltHitAt;
+
+        private void Turret()
+        {
+            if (_boltTarget >= 0 && _time >= _boltHitAt)
+            {
+                // the bolt lands: a soldier dies, a champion loses one hit point
+                int i = _boltTarget;
+                _boltTarget = -1;
+                CrowdState s = _state;
+                if (s.Team[i] == CrowdState.BLUE && s.Tunnel[i] <= 0f)
+                {
+                    _puffs.Burst(s.X[i], s.Z[i], PuffRenderer.CANCEL, _fxTime);
+                    s.Hp[i] -= 1f;
+                    if (s.Hp[i] <= 0f)
+                    {
+                        s.Kill(i);
+                    }
+                }
+            }
+            if (_turretInterval <= 0f || _tower.Collapsed)
+            {
+                return;
+            }
+            int target = -1;
+            float nearest = _turretReach;
+            Vector3 door = _tower.Mouth;
+            CrowdState state = _state;
+            for (int i = 0; i < state.Count; i++)
+            {
+                if (state.Team[i] != CrowdState.BLUE || state.Tunnel[i] > 0f)
+                {
+                    continue;
+                }
+                float dx = state.X[i] - door.x;
+                float dz = state.Z[i] - door.z;
+                float d = Mathf.Sqrt(dx * dx + dz * dz);
+                if (d < nearest)
+                {
+                    nearest = d;
+                    target = i;
+                }
+            }
+            if (target < 0)
+            {
+                return;
+            }
+            _tower.AimAt(state.X[target], state.Z[target]);
+            if (_time < _turretAt || !_tower.Aimed || _boltTarget >= 0)
+            {
+                return;
+            }
+            _turretAt = _time + _turretInterval;
+            _puffs.BoltFrom = _tower.Muzzle;
+            _puffs.Burst(state.X[target], state.Z[target], PuffRenderer.BOLT, _fxTime);
+            _tower.Fired();
+            _boltTarget = target;
+            _boltHitAt = _time + 0.25f;
+        }
+
         /// <summary>A few soldiers out of the tower's door, fast at first, as if shot out.</summary>
         private void Spit(int count)
         {
@@ -817,7 +887,8 @@ namespace MobControl.Gameplay
             if (_time >= _gulpPuffAt || size > 1)
             {
                 _gulpPuffAt = _time + 0.1f;
-                _puffs.Burst(x, z, PuffRenderer.GULP, _time);
+                // in front of the pipe's dark mouth, toward the camera: the beads read as going in, not hidden by it
+                _puffs.Burst(x, z - 0.45f, PuffRenderer.GULP, _time);
             }
         }
 
@@ -847,6 +918,18 @@ namespace MobControl.Gameplay
                 _puffs.Burst(x, z + 0.2f, PuffRenderer.TOWER, _time);
             }
             _audio.Pop();
+            if (amount > 1)
+            {
+                // a champion lands: the tower takes an anime hit, debris and sparks fly all round its face
+                _tower.Smash();
+                _shake = Mathf.Max(_shake, 0.55f);
+                for (int n = 0; n < 4; n++)
+                {
+                    _puffs.Burst(x + (n - 1.5f) * 0.6f, z - 0.2f + (n % 2) * 0.4f, PuffRenderer.TOWER, _fxTime);
+                }
+                _puffs.Burst(x, z, PuffRenderer.SPARKLE, _fxTime);
+                _audio.Smash();
+            }
             // the ad should end near the same time whatever the route: a blow counts little early, more and more
             // later (the pipe's x10 finds the tower at 8 s, the left route at 14 s)
             _damage += amount * Mathf.Lerp(_damageEarly, _damageLate, Mathf.Clamp01(_time / _damageRampEnd));
@@ -996,6 +1079,26 @@ namespace MobControl.Gameplay
         private float _driveStartX;
         private float _dustAt;
 
+        /// <summary>The soldiers left on the level pop away with it, a few a frame, each in a small puff.</summary>
+        private void PopCrowd()
+        {
+            CrowdState s = _state;
+            int popped = 0;
+            for (int i = 0; i < s.Count && popped < 10; i++)
+            {
+                if (s.Team[i] == CrowdState.NONE)
+                {
+                    continue;
+                }
+                if (s.Tunnel[i] <= 0f)
+                {
+                    _puffs.Burst(s.X[i], s.Z[i], PuffRenderer.CANCEL, _fxTime);
+                }
+                s.Kill(i);
+                popped++;
+            }
+        }
+
         /// <summary>The level's props pop away one after another: a little swell, then down to nothing.</summary>
         private void PopLevel(float t)
         {
@@ -1052,6 +1155,7 @@ namespace MobControl.Gameplay
             if (leaving)
             {
                 PopLevel(t);
+                PopCrowd();
                 _cannon.HullYaw = 90f * Ease((t - 0.45f) / 0.3f);
             }
             _cannon.X = Mathf.Lerp(_driveStartX, 0f, Ease(t / 0.45f));

@@ -14,6 +14,13 @@ namespace MobControl.Gameplay
         public bool Collapsed;
 
         private float _punch;
+        // the top (eyes, drum, dome): turns toward its target and kicks back when it fires
+        [SerializeField] private Transform _turret = null;
+        private float _turretYaw;
+        private float _aimYaw;
+        private float _turretKick;
+        // a champion's blow: an anime hit, strobing white, a hard squash and a big shake (Smash), counts down from 1
+        private float _smash;
         // a wave's throw: winding up (anticipation) for _windupLength, then the launch spring (_launch counts down)
         private float _windup = -1f;
         private float _windupLength;
@@ -88,6 +95,38 @@ namespace MobControl.Gameplay
         }
 
         /// <summary>Takes a hit; true when this one brought it down.</summary>
+        /// <summary>Turns the turret toward a point on the lane (it faces -z, the player, at rest).</summary>
+        public void AimAt(float x, float z)
+        {
+            _aimYaw = Mathf.Atan2(-(x - transform.position.x), -(z - transform.position.z)) * Mathf.Rad2Deg;
+        }
+
+        public bool Aimed
+        {
+            get { return (Mathf.Abs(Mathf.DeltaAngle(_turretYaw, _aimYaw)) < 8f); }
+        }
+
+        /// <summary>Where its shots leave: between the eyes, at the front of the turret (world).</summary>
+        public Vector3 Muzzle
+        {
+            get
+            {
+                Vector3 local = new Vector3(0f, 2.6f * _baseScale.y, -1.3f * _baseScale.z);
+                return (_basePosition + Quaternion.Euler(0f, _turretYaw, 0f) * local);
+            }
+        }
+
+        public void Fired()
+        {
+            _turretKick = 1f;
+        }
+
+        /// <summary>A heavy blow (a champion): strobes white three times, squashes hard, shakes, hops.</summary>
+        public void Smash()
+        {
+            _smash = 1f;
+        }
+
         public bool Hit(int amount)
         {
             if (Collapsed || Hp <= 0)
@@ -112,6 +151,15 @@ namespace MobControl.Gameplay
 
         public void Tick(float dt)
         {
+            if (_turret != null)
+            {
+                _turretYaw = Mathf.MoveTowardsAngle(_turretYaw, _aimYaw, 420f * dt);
+                _turretKick = Mathf.Max(0f, _turretKick - dt * 6f);
+                // fired: it jerks back along its aim, then settles
+                Vector3 back = Quaternion.Euler(0f, _turretYaw, 0f) * new Vector3(0f, 0f, 0.25f * _turretKick * _turretKick);
+                _turret.localRotation = Quaternion.Euler(0f, _turretYaw, 0f);
+                _turret.localPosition = back;
+            }
             if (_collapse >= 0f)
             {
                 // the game's fall: it squashes flat and trembles as it turns white, stretches up all white, then pops,
@@ -207,6 +255,22 @@ namespace MobControl.Gameplay
                 {
                     // flashes white on each blow, as the game's tower
                     _materials[i].SetColor(_baseColorId, Color.Lerp(_baseColors[i], new Color(8f, 8f, 8f), flash * 0.85f));
+                }
+            }
+            if (_smash > 0f && _collapse < 0f)
+            {
+                _smash = Mathf.Max(0f, _smash - dt / 0.4f);
+                float age = (1f - _smash) * 0.4f;
+                // white on, off, on, off, on: 50 ms each, the anime hit blink
+                bool white = age < 0.25f && ((int)(age / 0.05f) % 2) == 0;
+                // squashed flat at once, then springing back past its height
+                float flatten = Mathf.Exp(-age * 9f) * Mathf.Cos(age * 26f) * 0.28f;
+                transform.localScale = new Vector3(_baseScale.x * (1f + flatten * 0.6f), _baseScale.y * (1f - flatten), _baseScale.z * (1f + flatten * 0.6f));
+                float shake = _smash * _smash * 0.22f;
+                transform.position += new Vector3(Mathf.Sin(_idle * 90f) * shake, Mathf.Max(0f, -flatten) * 0.6f, Mathf.Sin(_idle * 71f) * shake * 0.5f);
+                for (int i = 0; i < _materials.Length; i++)
+                {
+                    _materials[i].SetColor(_baseColorId, white ? new Color(8f, 8f, 8f) : _baseColors[i]);
                 }
             }
         }

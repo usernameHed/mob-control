@@ -26,7 +26,7 @@ namespace MobControl.EditorTools
         private const string MATERIALS = ROOT + "/Art/Materials/";
 
         public const float LANE_HALF_WIDTH = 5f;
-        public const float TOWER_Z = 19.2f;
+        public const float TOWER_Z = 20.0f;
         // the next level, ahead on the lane: the cannon drives there after a win (Game.Drive), the ad ends on it
         public const float NEXT_LEVEL_Z = 40f;
 
@@ -302,17 +302,26 @@ namespace MobControl.EditorTools
                     renderer.gameObject.SetActive(false);
                     continue;
                 }
-                if (renderer.name == "3D_CannonSimple_MESH.001")
-                {
-                    StraightenBarrel(cannon.transform, renderer);
-                }
                 renderer.sharedMaterial = cannonMaterial;
                 body.Add(renderer);
             }
+            // the hull (chassis and wheels) on its own pivot: it turns along the lane to drive, the barrel stays put
+            GameObject hull = new GameObject("Hull");
+            hull.transform.SetParent(cannon.transform, false);
+            foreach (Transform wheel in wheels)
+            {
+                wheel.SetParent(hull.transform, true);
+            }
+            foreach (Renderer part in body)
+            {
+                if (part.name == "3D_CannonSimple_MESH")
+                {
+                    part.transform.SetParent(hull.transform, true);
+                }
+            }
             Cannon component = cannon.AddComponent<Cannon>();
             // the gold glow under the charged cannon: our soft disc, gold, shown by the cannon when charged
-            // the game's disc under the charged cannon is a translucent warm yellow, not a pale cream
-            Material glowMaterial = Material("ChargeGlow", Shader.Find("MobControl/Overlay"), new Color(1f, 0.84f, 0.25f, 0.8f));
+            Material glowMaterial = Material("ChargeGlow", Shader.Find("MobControl/Overlay"), new Color(1f, 0.96f, 0.6f, 0.95f));
             glowMaterial.SetTexture("_MainTex", AssetDatabase.LoadAssetAtPath<Texture2D>(ROOT + "/Art/Textures/SoftShadow.png"));
             GameObject glow = new GameObject("Charge Glow");
             glow.transform.SetParent(cannon.transform, false);
@@ -328,6 +337,7 @@ namespace MobControl.EditorTools
             serialized.FindProperty("_camera").objectReferenceValue = camera;
             serialized.FindProperty("_goldTexture").objectReferenceValue = AssetDatabase.LoadAssetAtPath<Texture2D>(ROOT + "/Art/Textures/Cannon_Gold.png");
             serialized.FindProperty("_glow").objectReferenceValue = glowRenderer;
+            serialized.FindProperty("_hull").objectReferenceValue = hull.transform;
             SerializedProperty wheelList = serialized.FindProperty("_wheels");
             wheelList.arraySize = wheels.Length;
             for (int i = 0; i < wheels.Length; i++)
@@ -343,82 +353,6 @@ namespace MobControl.EditorTools
             serialized.ApplyModifiedPropertiesWithoutUndo();
             return (component);
         }
-
-        /// <summary>
-        /// The kit's barrel flares into a bell at its mouth; the game's is a straight, shorter tube with a thin lip on a
-        /// fatter round breech, raised a little. The barrel lies along the cannon's z (axis at y 1.31): the breech and
-        /// band grow, past the band every ring is pulled in to the tube's radius (the mouth rings alike, so the lip
-        /// stays a lip), the tube is shortened, then the whole barrel tilts up round its trunnions.
-        /// </summary>
-        private static void StraightenBarrel(Transform cannon, Renderer renderer)
-        {
-            MeshFilter filter = renderer.GetComponent<MeshFilter>();
-            Mesh mesh = Object.Instantiate(filter.sharedMesh);
-            mesh.name = "CannonBarrel_Straight";
-            Vector3[] vertices = mesh.vertices;
-            Vector3[] normals = mesh.normals;
-            Transform part = renderer.transform;
-            Vector3 pivot = new Vector3(0f, BARREL_AXIS_Y, -0.1f);
-            Quaternion tilt = Quaternion.Euler(-BARREL_TILT, 0f, 0f);
-            for (int v = 0; v < vertices.Length; v++)
-            {
-                Vector3 p = cannon.InverseTransformPoint(part.TransformPoint(vertices[v]));
-                Vector3 n = cannon.InverseTransformDirection(part.TransformDirection(normals[v]));
-                Vector2 radial = new Vector2(p.x, p.y - BARREL_AXIS_Y);
-                float r = Mathf.Max(0.0001f, radial.magnitude);
-                float scale;
-                float z = p.z;
-                if (p.z < 0.32f)
-                {
-                    // the ball grows more than the band, so it bulges past it as the game's
-                    scale = Mathf.Lerp(BAND_GROW, BREECH_GROW, Mathf.Clamp01((-0.3f - p.z) / 0.3f));
-                    // the shoulder past the band keeps its size, so it does not swell into a vase
-                    scale = Mathf.Lerp(scale, 1f, Mathf.Clamp01((p.z - 0.15f) / 0.17f));
-                    // the game's band is a narrow ring where the breech meets the tube
-                    z = p.z * BAND_LENGTH;
-                    if (p.z < -0.3f)
-                    {
-                        // the round back grows in length too, so it stays round
-                        z = -0.3f * BAND_LENGTH + (p.z + 0.3f) * BREECH_GROW;
-                    }
-                }
-                else
-                {
-                    z = 0.32f * BAND_LENGTH + (p.z - 0.32f) * TUBE_LENGTH;
-                    if (p.z > 0.95f)
-                    {
-                        // the mouth: outer lip 0.73 -> 0.41, the bore 0.49 -> 0.27
-                        scale = MOUTH_SHRINK;
-                    }
-                    else
-                    {
-                        // fades in over the first rings so the band's edge keeps its shape
-                        float t = Mathf.Clamp01((p.z - 0.32f) / 0.2f);
-                        scale = Mathf.Lerp(r, Mathf.Min(r, TUBE_RADIUS + Mathf.Max(0f, p.z - 0.84f) * 0.3f), t) / r;
-                        Vector3 outward = new Vector3(radial.x / r, radial.y / r, 0f);
-                        n = outward * (Vector3.Dot(n, outward) >= 0f ? 1f : -1f);
-                    }
-                }
-                p = pivot + tilt * (new Vector3(radial.x * scale, BARREL_AXIS_Y + radial.y * scale, z) - pivot);
-                vertices[v] = part.InverseTransformPoint(cannon.TransformPoint(p));
-                normals[v] = part.InverseTransformDirection(cannon.TransformDirection(tilt * n)).normalized;
-            }
-            mesh.vertices = vertices;
-            mesh.normals = normals;
-            mesh.RecalculateBounds();
-            filter.sharedMesh = SceneryMeshes.SaveCopy(mesh);
-        }
-
-        // the barrel against the game's (audit 3): its axis height in the kit's model, the breech's growth, the tube's
-        // radius, the mouth's shrink, the tube's length kept, the raise in degrees
-        private const float BARREL_AXIS_Y = 1.31f;
-        private const float BREECH_GROW = 1.3f;
-        private const float BAND_GROW = 1.18f;
-        private const float TUBE_RADIUS = 0.37f;
-        private const float MOUTH_SHRINK = 0.56f;
-        private const float TUBE_LENGTH = 0.9f;
-        private const float BAND_LENGTH = 0.6f;
-        private const float BARREL_TILT = 30f;
 
         /// <summary>
         /// One wheel mesh per corner, in the cannon's own space, centred on its hub and turned a quarter round the
@@ -458,20 +392,14 @@ namespace MobControl.EditorTools
                         max = Vector3.Max(max, local[triangles[t + k]]);
                     }
                 }
-                Vector3 original = (min + max) * 0.5f;
-                Vector3 hub = original;
-                // the game's wheels are fatter and nearly touch front to back: grown, the hub lifted so the tyre
-                // still stands on the sand, and pulled in toward the middle
-                hub = new Vector3(hub.x, hub.y * WHEEL_GROW, hub.z - sz * WHEEL_PULL_IN);
-                Vector3 grow = new Vector3(WHEEL_GROW, WHEEL_GROW, WHEEL_WIDEN);
-                // both rear hubs face the camera, as the game's: the left wheels turn the other way
-                Quaternion quarter = Quaternion.Euler(0f, sx > 0f ? 90f : -90f, 0f);
+                Vector3 hub = (min + max) * 0.5f;
+                Quaternion quarter = Quaternion.Euler(0f, 90f, 0f);
                 List<Vector3> wheelVertices = new List<Vector3>();
                 List<Vector2> wheelUvs = new List<Vector2>();
                 List<int> wheelTriangles = new List<int>();
                 for (int k = 0; k < picked.Count; k++)
                 {
-                    wheelVertices.Add(Vector3.Scale(quarter * (local[picked[k]] - original), grow));
+                    wheelVertices.Add(quarter * (local[picked[k]] - hub));
                     wheelUvs.Add(uvs.Length > 0 ? uvs[picked[k]] : Vector2.zero);
                     wheelTriangles.Add(k);
                 }
@@ -493,11 +421,6 @@ namespace MobControl.EditorTools
             }
             return (wheels);
         }
-
-        // the wheels against the game's (audit 3): diameter, tyre width (along the axle), metres pulled toward the middle
-        private const float WHEEL_GROW = 1.22f;
-        private const float WHEEL_WIDEN = 1.45f;
-        private const float WHEEL_PULL_IN = 0.12f;
 
         // the new models' sizes on the lane, matched against the game's frame
         // the camera's pitch (ReferenceLayout): billboards face it with this
@@ -522,7 +445,8 @@ namespace MobControl.EditorTools
             // the game's tower as its footage shows it (GameModels): a red ground floor, a pale floor, a drum with two barrels, a red dome
             Mesh towerMesh;
             Texture2D towerPalette;
-            GameModels.BuildTower(out towerMesh, out towerPalette);
+            Mesh turretMesh;
+            GameModels.BuildTower(out towerMesh, out turretMesh, out towerPalette);
             GameObject tower = new GameObject("Enemy Tower");
             tower.transform.position = new Vector3(0f, 0f, TOWER_Z + 0.6f);
             tower.transform.localScale = TOWER_SCALE;
@@ -531,9 +455,10 @@ namespace MobControl.EditorTools
             towerMaterial.SetTexture("_BaseMap", towerPalette);
             towerMaterial.SetFloat("_Gloss", 0.35f);
             EditorUtility.SetDirty(towerMaterial);
-            Renderer[] renderers = { ModelPart(tower.transform, "Body", towerMesh, towerMaterial, Vector3.zero) };
+            Renderer[] renderers = { ModelPart(tower.transform, "Body", towerMesh, towerMaterial, Vector3.zero), ModelPart(tower.transform, "Turret", turretMesh, towerMaterial, Vector3.zero) };
             Tower component = tower.AddComponent<Tower>();
             SerializedObject serialized = new SerializedObject(component);
+            serialized.FindProperty("_turret").objectReferenceValue = renderers[1].transform;
             SerializedProperty list = serialized.FindProperty("_body");
             list.arraySize = renderers.Length;
             for (int i = 0; i < renderers.Length; i++)
@@ -719,7 +644,8 @@ namespace MobControl.EditorTools
         /// </summary>
         private static Gate[] BuildNextLevel(Tower firstTower)
         {
-            float z0 = NEXT_LEVEL_Z;
+            // the level starts 3 m past the cannon's rail: room between the cannon and the first gate (Ugo, 2026-12-10)
+            float z0 = NEXT_LEVEL_Z + 3f;
             GameObject root = new GameObject("Next Level");
             Shader lit = Shader.Find("MobControl/Toy");
             Material top = Material("PadTop", lit, PAD_TOP);
@@ -874,7 +800,8 @@ namespace MobControl.EditorTools
             // frame: 3.3 m of screen for the x2 and x3 (halfWidth is the gameplay width, a little less than the picture)
             // 12% narrower than the gameplay span at Ugo's request (2026-12-10), though the game's x2 and x3 measure
             // about 13% wider on screen (audit 3): say so before widening them again
-            float width = (halfWidth * 2f + 0.3f) * 0.88f;
+            // the x10 stands further away: a little bigger, or it reads smaller than the others (Ugo, 2026-12-10)
+            float width = (halfWidth * 2f + 0.3f) * (multiply == 10 ? 1.02f : 0.88f);
             float height = width * 308f / 928f;
             Quaternion facing = Quaternion.Euler(CAMERA_PITCH, 0f, 0f);
             SceneryBuilder.Decal(root.transform, "Pad shade", "SoftRect.png", new Color(0.62f, 0.34f, 0.12f, 0.45f), at + new Vector3(-0.1f, 0f, 0.2f), width + 0.4f, 1.2f, 0f);
@@ -1009,7 +936,8 @@ namespace MobControl.EditorTools
             serialized.FindProperty("_music").objectReferenceValue = music;
             serialized.FindProperty("_sfx").objectReferenceValue = sfx;
             serialized.FindProperty("_shot").objectReferenceValue = Clip("MOC_Game_Cannon_Default_01_01.wav");
-            serialized.FindProperty("_gate").objectReferenceValue = Clip("GatePass.mp3");
+            // the pass sound cut to its hit, highs softened (Ugo, 2026-12-10: softer, more instant)
+            serialized.FindProperty("_gate").objectReferenceValue = Clip("GatePass_Soft.wav");
             serialized.FindProperty("_multiply").objectReferenceValue = Clip("Multiply.mp3");
             serialized.FindProperty("_smash").objectReferenceValue = Clip("MOC_Enemy_Attack_Smash_01.wav");
             SerializedProperty pops = serialized.FindProperty("_pops");

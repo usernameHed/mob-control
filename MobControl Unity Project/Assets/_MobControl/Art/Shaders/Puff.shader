@@ -29,6 +29,8 @@ Shader "MobControl/Puff"
 
             float4 _Puffs[96];
             float _Now;
+            // where the tower's turret bolts leave from (kind 14 flies from here to its x, z)
+            float4 _BoltFrom;
             float _Life;
             sampler2D _MainTex;
 
@@ -66,8 +68,9 @@ Shader "MobControl/Puff"
                 float explode = puff.w == 11.0 ? 1.0 : 0.0;
                 float coin = puff.w == 12.0 ? 1.0 : 0.0;
                 float dust = puff.w == 13.0 ? 1.0 : 0.0;
+                float bolt = puff.w == 14.0 ? 1.0 : 0.0;
                 // a fight's stars hold a little longer than a blink: the game's stay readable for about a third of a second
-                float life = explode > 0.5 ? _Life * 2.6 : coin > 0.5 ? _Life * 3.0 : dust > 0.5 ? _Life * 2.2 : splash > 0.5 ? _Life * 0.9 : gulp > 0.5 ? _Life * 0.7 : charge > 0.5 ? _Life * 1.2 : launch > 0.5 ? _Life * 1.1 : smoke > 0.5 ? _Life * 2.4 : puff.w == 4.0 ? _Life * 0.8 : puff.w == 3.0 ? _Life * 0.6 : puff.w == 5.0 ? _Life * 0.7 : _Life;
+                float life = bolt > 0.5 ? 0.25 : explode > 0.5 ? _Life * 2.6 : coin > 0.5 ? _Life * 3.0 : dust > 0.5 ? _Life * 2.2 : splash > 0.5 ? _Life * 0.9 : gulp > 0.5 ? _Life * 0.7 : charge > 0.5 ? _Life * 1.2 : launch > 0.5 ? _Life * 1.1 : smoke > 0.5 ? _Life * 2.4 : puff.w == 4.0 ? _Life * 0.8 : puff.w == 3.0 ? _Life * 0.6 : puff.w == 5.0 ? _Life * 0.7 : _Life;
                 float t = saturate(age / life);
                 // not started, over, or an empty slot: no quad at all
                 float alive = (age >= 0.0 && age <= life && puff.w >= 0.0) ? 1.0 : 0.0;
@@ -158,6 +161,11 @@ Shader "MobControl/Puff"
                 centre += coin * (right * -7.0 + up * 9.0) * away;
                 float jitter = frac(sin(input.which.x * 12.9898 + petal * 78.233) * 43758.5453);
                 centre = dust > 0.5 ? float3(puff.x + side + (jitter - 0.5) * 0.16, rise, puff.y - row * 0.2 - jitter * 0.1) : centre;
+                // the turret's bolt: a hot ball flying in an arc to its target, its trail of shrinking embers behind
+                float trailT = saturate(t - (petal * 0.05));
+                float3 boltPos = lerp(_BoltFrom.xyz, float3(puff.x, 0.5, puff.y), trailT) + float3(0.0, sin(trailT * 3.1416) * 1.2, 0.0);
+                centre = bolt > 0.5 ? boltPos : centre;
+                size = bolt > 0.5 ? (isPetal > 0.5 ? 0.2 * (1.0 - petal / 7.0) : 0.34) : size;
                 // a coin spins about its upright axis: its width breathes
                 float spin = coin > 0.5 ? abs(cos(t * 9.0 + petal * 1.3)) * 0.8 + 0.2 : 1.0;
                 float3 world = centre + (right * input.corner.x * spin + up * input.corner.y) * size * alive;
@@ -199,6 +207,7 @@ Shader "MobControl/Puff"
                 half3 debrisColour = fmod(petal, 2.0) < 0.5 ? half3(0.012, 0.01, 0.016) : half3(0.71, 0.02, 0.04);
                 colour = explode > 0.5 ? (isPetal < 0.5 ? fire : debris > 0.5 ? debrisColour : half3(0.06, 0.055, 0.07)) : colour;
                 colour = coin > 0.5 ? white : colour;
+                colour = bolt > 0.5 ? (isPetal > 0.5 ? half3(1.0, 0.35, 0.08) : half3(1.0, 0.9, 0.55)) : colour;
                 // the game's dust #8f8b9d
                 colour = dust > 0.5 ? half3(0.275, 0.258, 0.338) : colour;
                 half alpha = (1.0 - t * t) * (kind == 2.0 ? 1.0 : 0.95);
