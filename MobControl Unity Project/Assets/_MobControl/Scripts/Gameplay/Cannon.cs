@@ -200,7 +200,7 @@ namespace MobControl.Gameplay
             float yawRate = (HullYaw - _lastHullYaw) / dt;
             _lastHullYaw = HullYaw;
             // positive pitch tips the nose down: braking dips it, pulling away lifts it
-            float pitchTarget = Mathf.Clamp(-accel * 0.3f, -15f, 15f);
+            float pitchTarget = Mathf.Clamp(-accel * 0.45f, -22f, 22f);
             float rollTarget = Mathf.Clamp(yawRate * 0.025f, -8f, 8f);
             Spring(ref _rockPitch, ref _rockPitchSpeed, pitchTarget, dt);
             Spring(ref _rockRoll, ref _rockRollSpeed, rollTarget, dt);

@@ -908,8 +908,8 @@ namespace MobControl.Gameplay
             if (_time >= _gulpPuffAt || size > 1)
             {
                 _gulpPuffAt = _time + 0.1f;
-                // in front of the pipe's dark mouth, toward the camera: the beads read as going in, not hidden by it
-                _puffs.Burst(x, z - 0.45f, PuffRenderer.GULP, _time);
+                // at the very lip of the pipe's mouth (Ugo, 2026-12-10: 0.45 m short of it read as in front of the pipe)
+                _puffs.Burst(x, z - 0.1f, PuffRenderer.GULP, _time);
             }
         }
 
@@ -1187,7 +1187,7 @@ namespace MobControl.Gameplay
             float drive = Ease((t - start) / 1.6f);
             if (!leaving)
             {
-                drive = Mathf.Lerp(drive, Ease(drive), 0.4f);
+                drive = Mathf.Lerp(drive, Ease(drive), 0.8f);
             }
             _cannon.DriveZ = Mathf.Lerp(_driveFrom, _driveTo, drive);
             _cameraZ = Mathf.Lerp(_driveFrom, _driveTo, Ease((t - start) / 2.15f));
