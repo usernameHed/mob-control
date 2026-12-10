@@ -28,6 +28,9 @@ namespace MobControl.Gameplay
         public bool TouchedOnce;
         // how far along the lane it has driven (the level intro, the drive to the next level): added to its depth
         public float DriveZ;
+        // the hull's turn (degrees): 0 on the rail (wheels roll sideways), 90 driving along the lane, as the game's tank
+        public float HullYaw;
+        private float _lastDriveZ;
         // where a shot appears, in front of the barrel
         public const float MUZZLE_Z = 1.6f;
 
@@ -144,10 +147,14 @@ namespace MobControl.Gameplay
             _pitch = Mathf.Lerp(_pitch, -9f * k, 1f - Mathf.Exp(-dt * 30f));
             transform.rotation = Quaternion.Euler(_pitch, _lean * 0.6f, _lean);
             // the wheels roll: a turn of 2 pi radius per 2 pi radius of rail (radius about 0.35 m before scale)
-            _wheelTurn -= speed * dt / (0.35f * transform.localScale.x) * Mathf.Rad2Deg;
+            float forward = dt > 0f ? (DriveZ - _lastDriveZ) / dt : 0f;
+            _lastDriveZ = DriveZ;
+            // turned along the lane, the wheels roll with the drive; across, with the rail
+            float roll = HullYaw > 45f ? -forward : speed;
+            _wheelTurn -= roll * dt / (0.35f * transform.localScale.x) * Mathf.Rad2Deg;
             for (int i = 0; i < _wheels.Length; i++)
             {
-                _wheels[i].localRotation = Quaternion.Euler(0f, 0f, _wheelTurn);
+                _wheels[i].localRotation = Quaternion.Euler(0f, HullYaw, 0f) * Quaternion.Euler(0f, 0f, _wheelTurn);
             }
             // charged: the cannon turns gold at once in a white flash, as in the game, and glows
             if (Charged != _isGold && _goldTexture != null)

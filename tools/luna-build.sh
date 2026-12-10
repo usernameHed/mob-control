@@ -15,7 +15,7 @@
 set -e
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 PROJECT="$ROOT/MobControl Unity Project"
-CLONE_DIR="$(dirname "$ROOT")/.mcclone"
+CLONE_DIR="${CLONE_DIR:-$(dirname "$ROOT")/.mcclone}"
 CLONE="$CLONE_DIR/clone"
 LUNA="$(dirname "$ROOT")/Luna"
 UNITY_APP="/Applications/Unity/Hub/Editor/6000.0.85f2/Unity.app/Contents/MacOS/Unity"

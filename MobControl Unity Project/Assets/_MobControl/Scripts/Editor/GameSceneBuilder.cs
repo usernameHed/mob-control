@@ -113,6 +113,22 @@ namespace MobControl.EditorTools
                 nextList.GetArrayElementAtIndex(i).objectReferenceValue = nextGates[i];
             }
             serialized.FindProperty("_nextLevelZ").floatValue = NEXT_LEVEL_Z;
+            // what pops away after the win: each gate, and each piece of the walls (beams, pipe, shades) round its own pivot
+            List<Transform> parts = new List<Transform>();
+            foreach (Gate gate in gates)
+            {
+                parts.Add(gate.transform);
+            }
+            foreach (Transform piece in GameObject.Find("Walls").transform)
+            {
+                parts.Add(piece);
+            }
+            SerializedProperty partList = serialized.FindProperty("_levelParts");
+            partList.arraySize = parts.Count;
+            for (int i = 0; i < parts.Count; i++)
+            {
+                partList.GetArrayElementAtIndex(i).objectReferenceValue = parts[i];
+            }
             SerializedProperty gateList = serialized.FindProperty("_gates");
             gateList.arraySize = gates.Length;
             for (int i = 0; i < gates.Length; i++)
@@ -763,7 +779,8 @@ namespace MobControl.EditorTools
             // the game's gate is its own picture, cut from the footage (GateBarrier.png): our camera is the game's, so a
             // quad facing it shows the gate with the right perspective baked in. Width in metres from the game's
             // frame: 3.3 m of screen for the x2 and x3 (halfWidth is the gameplay width, a little less than the picture)
-            float width = halfWidth * 2f + 0.3f;
+            // the picture a little narrower than the gameplay span: Ugo found them a bit big (2026-12-10)
+            float width = (halfWidth * 2f + 0.3f) * 0.88f;
             float height = width * 308f / 928f;
             Quaternion facing = Quaternion.Euler(CAMERA_PITCH, 0f, 0f);
             SceneryBuilder.Decal(root.transform, "Pad shade", "SoftRect.png", new Color(0.62f, 0.34f, 0.12f, 0.45f), at + new Vector3(-0.1f, 0f, 0.2f), width + 0.4f, 1.2f, 0f);
@@ -970,7 +987,7 @@ namespace MobControl.EditorTools
                 second.effectColor = new Color(0.06f, 0.05f, 0.22f, 1f);
                 second.effectDistance = new Vector2(-5f, 5f);
                 // stored 512 x 256: the box keeps that 2:1, every number at the same scale
-                Image picture = Panel(plate.rectTransform, "Picture", null, Color.white, new Vector2(0f, 4f), new Vector2(204f, 102f));
+                Image picture = Panel(plate.rectTransform, "Picture", null, Color.white, new Vector2(0f, 4f), new Vector2(184f, 92f));
                 picture.raycastTarget = false;
                 pictures.GetArrayElementAtIndex(i).objectReferenceValue = picture;
                 labels.GetArrayElementAtIndex(i).objectReferenceValue = label;

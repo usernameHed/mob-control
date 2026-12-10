@@ -120,6 +120,9 @@ namespace MobControl.Gameplay
         // the next level, built ahead on the lane: after a win the cannon drives there and the ad ends on its call to play
         [SerializeField] private Gate[] _nextGates = new Gate[0];
         [SerializeField] private float _nextLevelZ = 40f;
+        // the level's props (gates, beams, pipe, their shades): they pop away after the win, as in the game
+        [SerializeField] private Transform[] _levelParts = new Transform[0];
+        private Vector3[] _levelScales;
         [LunaPlaygroundField("Intro: the cannon drives in from (m back), 0 = none", 38, "Gameplay")]
         [SerializeField] private float _introDistance = 16f;
         [SerializeField] private Obstacle[] _obstacles = new Obstacle[0];
@@ -314,6 +317,8 @@ namespace MobControl.Gameplay
                 _phase = Phase.Intro;
                 StartDrive(-_introDistance, 0f);
                 _cannon.DriveZ = -_introDistance;
+                // it arrives driving: hull along the lane, turned to its rail once there
+                _cannon.HullYaw = 90f;
                 _cameraZ = -_introDistance;
                 _hud.SuspendTutorial();
                 _hud.SetMeterVisible(false);
@@ -326,6 +331,13 @@ namespace MobControl.Gameplay
                 _puffs.gameObject.SetActive(false);
             }
             _waveTimer = 7f;
+            // the first press fires at once; the cooldown comes after it
+            _shotTimer = 1f / _fireRate;
+            _levelScales = new Vector3[_levelParts.Length];
+            for (int i = 0; i < _levelParts.Length; i++)
+            {
+                _levelScales[i] = _levelParts[i] != null ? _levelParts[i].localScale : Vector3.one;
+            }
             LunaBridge.TutorialStarted();
         }
 
@@ -986,6 +998,31 @@ namespace MobControl.Gameplay
         private float _driveStartX;
         private float _dustAt;
 
+        /// <summary>The level's props pop away one after another: a little swell, then down to nothing.</summary>
+        private void PopLevel(float t)
+        {
+            for (int i = 0; i < _levelParts.Length; i++)
+            {
+                Transform part = _levelParts[i];
+                if (part == null || !part.gameObject.activeSelf)
+                {
+                    continue;
+                }
+                float k = (t - Mathf.Min(i * 0.025f, 0.5f)) / 0.32f;
+                if (k <= 0f)
+                {
+                    continue;
+                }
+                if (k >= 1f)
+                {
+                    part.gameObject.SetActive(false);
+                    continue;
+                }
+                float size = k < 0.3f ? 1f + 0.15f * (k / 0.3f) : 1.15f * (1f - Ease((k - 0.3f) / 0.7f));
+                part.localScale = _levelScales[i] * size;
+            }
+        }
+
         private void StartDrive(float from, float to)
         {
             _driveClock = 0f;
@@ -1011,10 +1048,24 @@ namespace MobControl.Gameplay
         {
             _driveClock += dt;
             float t = _driveClock;
+            bool leaving = _phase == Phase.Driving;
+            // leaving: the level pops away and the hull turns along the lane before it drives off
+            float start = leaving ? 0.8f : 0.35f;
+            if (leaving)
+            {
+                PopLevel(t);
+                _cannon.HullYaw = 90f * Ease((t - 0.45f) / 0.3f);
+            }
             _cannon.X = Mathf.Lerp(_driveStartX, 0f, Ease(t / 0.45f));
             float before = _cannon.DriveZ;
-            _cannon.DriveZ = Mathf.Lerp(_driveFrom, _driveTo, Ease((t - 0.35f) / 1.6f));
-            _cameraZ = Mathf.Lerp(_driveFrom, _driveTo, Ease((t - 0.35f) / 2.15f));
+            _cannon.DriveZ = Mathf.Lerp(_driveFrom, _driveTo, Ease((t - start) / 1.6f));
+            _cameraZ = Mathf.Lerp(_driveFrom, _driveTo, Ease((t - start) / 2.15f));
+            // there: the hull turns back across, onto its rail
+            float arrive = start + 1.6f;
+            if (t > arrive)
+            {
+                _cannon.HullYaw = 90f * (1f - Ease((t - arrive) / 0.35f));
+            }
             float speed = (_cannon.DriveZ - before) / Mathf.Max(dt, 0.0001f);
             if (speed > 1.5f && t >= _dustAt)
             {
@@ -1022,10 +1073,11 @@ namespace MobControl.Gameplay
                 _puffs.Burst(_cannon.X - 0.42f, _cannon.DriveZ - 0.5f, PuffRenderer.SMOKE, _fxTime);
                 _puffs.Burst(_cannon.X + 0.42f, _cannon.DriveZ - 0.5f, PuffRenderer.SMOKE, _fxTime);
             }
-            if (t < 2.6f)
+            if (t < start + 2.25f)
             {
                 return;
             }
+            _cannon.HullYaw = 0f;
             _cannon.DriveZ = _driveTo;
             _cameraZ = _driveTo;
             if (_phase == Phase.Intro)

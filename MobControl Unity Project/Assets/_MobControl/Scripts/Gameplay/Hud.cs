@@ -249,6 +249,13 @@ namespace MobControl.Gameplay
                 label.anchoredPosition = Project(gates[i].LabelPoint);
                 float p = gates[i].Punch;
                 float scale = 1f + 0.45f * p * p;
+                // a gate popping out of the level (Game.Drive) takes its number with it
+                bool shown = gates[i].gameObject.activeInHierarchy;
+                if (label.gameObject.activeSelf != shown)
+                {
+                    label.gameObject.SetActive(shown);
+                }
+                scale *= gates[i].transform.localScale.x;
                 label.localScale = new Vector3(scale, scale, 1f);
             }
 
