@@ -80,7 +80,7 @@ namespace MobControl.EditorTools
         {
             const int size = 128;
             const int samples = 4;
-            const float outline = 0.035f;
+            const float outline = 0.03f;
             Color navy = new Color(0.07f, 0.11f, 0.33f);
             Texture2D texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
             Color[] pixels = new Color[size * size];
@@ -119,7 +119,7 @@ namespace MobControl.EditorTools
         private static float SpeakerGlyph(float u, float v, bool off)
         {
             // the waves stand clear of the cone: at phone size (about 30 px) the outlines of the first wave and the cone
-            // ran together (Ugo, 2026-12-10)
+            // ran together, then the two waves' did (Ugo, 2026-12-10): thinner waves, further apart, a thinner outline
             const float scale = 0.9f;
             u = u * scale + 0.04f;
             v *= scale;
@@ -144,8 +144,8 @@ namespace MobControl.EditorTools
             }
             else
             {
-                d = Mathf.Min(d, Arc(u, v, 0.08f, 0.15f, 0.04f, 0.8f));
-                d = Mathf.Min(d, Arc(u, v, 0.08f, 0.28f, 0.04f, 0.8f));
+                d = Mathf.Min(d, Arc(u, v, 0.08f, 0.12f, 0.034f, 0.8f));
+                d = Mathf.Min(d, Arc(u, v, 0.08f, 0.31f, 0.034f, 0.8f));
             }
             return (d / scale);
         }
