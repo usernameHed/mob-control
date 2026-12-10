@@ -38,6 +38,8 @@ namespace MobControl.Rendering
         // the drive's dust, as the game's: two unbroken lines of grey balls, one burst per stretch of road (not per
         // time), so the lines stay dense at any speed; lives longer than the rail dust so the lines reach the screen's foot
         public const int DRIVE_DUST = 15;
+        // the tower's doorway spitting soldiers: a red flash in the door, sparks scattering down the lane
+        public const int DOOR = 16;
         // metres of road one DRIVE_DUST burst covers (three balls a side, the shader spaces them to fill it)
         public const float DRIVE_DUST_STEP = 1.2f;
         private const int QUADS = 7;

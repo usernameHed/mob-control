@@ -75,8 +75,9 @@ Shader "MobControl/Puff"
                 float dust = puff.w == 13.0 ? 1.0 : 0.0;
                 float bolt = puff.w == 14.0 ? 1.0 : 0.0;
                 float drive = puff.w == 15.0 ? 1.0 : 0.0;
+                float door = puff.w == 16.0 ? 1.0 : 0.0;
                 // a fight's stars hold a little longer than a blink: the game's stay readable for about a third of a second
-                float life = bolt > 0.5 ? BOLT_FLIGHT + BOLT_IMPACT : drive > 0.5 ? _Life * 3.2 : explode > 0.5 ? _Life * 2.6 : coin > 0.5 ? _Life * 3.0 : dust > 0.5 ? _Life * 2.2 : splash > 0.5 ? _Life * 0.9 : gulp > 0.5 ? _Life * 0.7 : charge > 0.5 ? _Life * 1.2 : launch > 0.5 ? _Life * 1.1 : smoke > 0.5 ? _Life * 2.4 : puff.w == 4.0 ? _Life * 0.8 : puff.w == 3.0 ? _Life * 0.6 : puff.w == 5.0 ? _Life * 0.7 : _Life;
+                float life = door > 0.5 ? 0.35 : bolt > 0.5 ? BOLT_FLIGHT + BOLT_IMPACT : drive > 0.5 ? _Life * 3.2 : explode > 0.5 ? _Life * 2.6 : coin > 0.5 ? _Life * 3.0 : dust > 0.5 ? _Life * 2.2 : splash > 0.5 ? _Life * 0.9 : gulp > 0.5 ? _Life * 0.7 : charge > 0.5 ? _Life * 1.2 : launch > 0.5 ? _Life * 1.1 : smoke > 0.5 ? _Life * 2.4 : puff.w == 4.0 ? _Life * 0.8 : puff.w == 3.0 ? _Life * 0.6 : puff.w == 5.0 ? _Life * 0.7 : _Life;
                 float t = saturate(age / life);
                 // not started, over, or an empty slot: no quad at all
                 float alive = (age >= 0.0 && age <= life && puff.w >= 0.0) ? 1.0 : 0.0;
@@ -164,10 +165,17 @@ Shader "MobControl/Puff"
                 size = drive > 0.5 ? isPetal * (0.18 + 0.2 * ballJitter * ballJitter) * saturate(t * 25.0) * (1.0 - t * t * t) : size;
                 rise = drive > 0.5 ? 0.22 + 0.15 * eased : rise;
 
+                // the door spit: a red glow filling the doorway, red sparks thrown out down the lane and sideways
+                size = door > 0.5 ? (isPetal > 0.5 ? 0.1 * (1.0 - t) : 0.5 * sin(min(t * 4.0, 3.1416))) : size;
+                fly = door > 0.5 ? isPetal * (0.2 + 1.3 * eased) : fly;
+                rise = door > 0.5 ? 0.35 + isPetal * (0.3 - 0.6 * t * t) : rise;
+
                 // camera-facing: the view matrix rows are the camera's right and up in world space
                 float3 right = float3(UNITY_MATRIX_V[0].x, UNITY_MATRIX_V[0].y, UNITY_MATRIX_V[0].z);
                 float3 up = float3(UNITY_MATRIX_V[1].x, UNITY_MATRIX_V[1].y, UNITY_MATRIX_V[1].z);
                 float3 centre = float3(puff.x, rise, puff.y) + (right * cos(angle) + up * sin(angle)) * fly;
+                // the door's sparks fan out on the ground toward the player, not round the screen
+                centre = door > 0.5 ? float3(puff.x + cos(angle) * fly * 0.6, rise, puff.y - abs(sin(angle)) * fly - 0.2 * fly) : centre;
                 centre += coin * (right * -7.0 + up * 9.0) * away;
                 float jitter = frac(sin(input.which.x * 12.9898 + petal * 78.233) * 43758.5453);
                 // on the rail it rolls sideways: one line behind its front wheels, one behind its back wheels, along the rail
@@ -246,6 +254,7 @@ Shader "MobControl/Puff"
                 colour = coin > 0.5 ? white : colour;
                 // the game's fireball red #f02a2a, its flash orange #ff8c28 (linear)
                 half3 boltRed = half3(0.87, 0.023, 0.023);
+                colour = door > 0.5 ? (isPetal > 0.5 ? half3(1.0, 0.3, 0.2) : half3(1.0, 0.12, 0.1)) : colour;
                 colour = bolt > 0.5 ? (petal > 5.5 ? boltRed : petal > 4.5 ? half3(1.0, 0.26, 0.02) : lerp(boltRed, half3(1.0, 0.12, 0.02), petal * 0.15)) : colour;
                 colour = drive > 0.5 ? half3(0.275, 0.258, 0.338) : colour;
                 // the game's dust #8f8b9d
@@ -267,7 +276,7 @@ Shader "MobControl/Puff"
                 // the game leaves grey-beige dust behind its wheels, not white clouds
                 output.colour = smoke > 0.5 ? half4(0.8, 0.76, 0.72, (1.0 - t * t) * 0.9) : output.colour;
                 output.star = (charge > 0.5 && isPetal > 0.5) ? 1.0 : kind == 5.0 ? 1.0 : mark > 0.5 ? 1.0 : 0.0;
-                output.form = (cube > 0.5 || debris > 0.5) ? 1.0 : (tower > 0.5 && isPetal < 0.5) ? 2.0 : coin > 0.5 ? 3.0
+                output.form = (door > 0.5 && isPetal < 0.5) ? 6.0 : (cube > 0.5 || debris > 0.5) ? 1.0 : (tower > 0.5 && isPetal < 0.5) ? 2.0 : coin > 0.5 ? 3.0
                     : ((splash > 0.5 && (isPetal < 0.5 || tinted > 0.5)) || (bolt > 0.5 && petal > 5.5)) ? 4.0 : (splash > 0.5 || dust > 0.5 || drive > 0.5) ? 5.0
                     : ((explode > 0.5 && isPetal < 0.5) || (kind == 4.0 && petal < 1.5)) ? 6.0 : (bolt > 0.5 && petal < 0.5) ? 7.0 : 0.0;
                 // the fireball's white heart sits toward where it flies: its way on screen, in the cloud slot (no cloud here)

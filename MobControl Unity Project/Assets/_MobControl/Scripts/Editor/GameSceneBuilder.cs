@@ -435,6 +435,8 @@ namespace MobControl.EditorTools
                 }
                 p = pivot + tilt * (new Vector3(radial.x * scale, BARREL_AXIS_Y + radial.y * scale, z) - pivot);
                 p.y -= BARREL_DROP;
+                // and forward: the egg sat behind the wheels' centre (Ugo, 2026-12-10)
+                p.z += BARREL_FORWARD;
                 vertices[v] = part.InverseTransformPoint(cannon.TransformPoint(p));
                 normals[v] = part.InverseTransformDirection(cannon.TransformDirection(tilt * n)).normalized;
             }
@@ -458,6 +460,7 @@ namespace MobControl.EditorTools
         // as sunk into the chassis (Ugo, 2026-12-10)
         private const float BREECH_LENGTH = 1.3f;
         private const float BARREL_DROP = -0.04f;
+        private const float BARREL_FORWARD = 0.16f;
 
         /// <summary>
         /// One wheel mesh per corner, in the cannon's own space, centred on its hub and turned a quarter round the
@@ -1525,7 +1528,7 @@ namespace MobControl.EditorTools
             handImage.transform.SetAsLastSibling();
             serialized.FindProperty("_tutorial").objectReferenceValue = tutorialGroup;
             // the last screen after a win: the game's logo over the next level, the tutorial hand under it
-            Image nextLogo = Panel(canvasRect, "Next level logo", logo, Color.white, new Vector2(0f, 640f), new Vector2(700f, 375f));
+            Image nextLogo = Panel(canvasRect, "Next level logo", logo, Color.white, new Vector2(0f, 800f), new Vector2(700f, 375f));
             nextLogo.preserveAspect = true;
             nextLogo.raycastTarget = false;
             nextLogo.gameObject.SetActive(false);

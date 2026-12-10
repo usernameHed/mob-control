@@ -828,16 +828,19 @@ namespace MobControl.Gameplay
             Vector3 mouth = _tower.Mouth;
             for (int k = 0; k < count; k++)
             {
-                float x = mouth.x + (Random.value - 0.5f) * 1.4f;
-                _sim.Spawn(CrowdState.RED, CrowdState.SOLDIER, x, mouth.z - Random.value * 0.4f, -_redSpeed * 1.6f, 1f, 1f, _time);
+                // born inside the tower, behind its doorway: they run out from under it (Ugo, 2026-12-10)
+                float x = mouth.x + (Random.value - 0.5f) * 0.8f;
+                _sim.Spawn(CrowdState.RED, CrowdState.SOLDIER, x, mouth.z + 0.5f + Random.value * 0.3f, -_redSpeed * 1.6f, 1f, 1f, _time);
             }
+            _puffs.Burst(mouth.x, mouth.z - 0.1f, PuffRenderer.DOOR, _fxTime);
             _tower.Kick();
         }
 
         private void SpawnWave(int count)
         {
             // dropped on the player's side of the lane: they fall onto the stream, as the game's red blobs do
-            float centre = Mathf.Clamp(_cannon.X * 0.7f + (Random.value - 0.5f) * 3f, -3.2f, 3.2f);
+            // never over the pipe's corridor (x > ~1.6): a red wave dropped there walks into the pipe's dead end
+            float centre = Mathf.Clamp(_cannon.X * 0.7f + (Random.value - 0.5f) * 3f, -3.2f, 1.0f);
             if (_time >= _frontAt)
             {
                 // the front: out of the tower, rushing down to their line above the x2 (CrowdSim.RedRush), across the
