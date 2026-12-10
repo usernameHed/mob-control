@@ -207,6 +207,12 @@ land on the same project.
 - **Upload without the window**: `TARGET_PLATFORM=playground PROJECT_PATH=<clone> Luna/jake project:deploy` builds
   `stage4/create-hub/<creativeName>_build.zip` and posts it, but `postPackage` throws unless luna.json has an
   `applicationID` (an App made on Playworks). `jake package:upload` alone puts the zip on Luna's S3 and prints its URL.
+- **A texture without alpha ships as a JPEG**: an 8x1 palette came out blended (red #ed3345 became #a45769). Keep an
+  alpha channel on small colour tables (Palette_Tower.png.meta), a luna.json override does not change the format.
+- **Shader code Luna cannot convert is dropped silently** (soldiers drew magenta): `step(a, b) * step(c, d)` broke it,
+  plain arithmetic works. Check every shader change in a Luna build.
+- Colour space is Linear: colours picked from the game's screen must go through `Color.linear` before vertex colours
+  or shader constants, or they come out pale.
 - A new texture imported as Sprite defaults to **Multiple**: set `spriteImportMode = Single` or `LoadAssetAtPath<Sprite>` is null.
 
 ## Traps met on 2026-12-04

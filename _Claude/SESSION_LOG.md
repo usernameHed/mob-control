@@ -64,6 +64,14 @@ about 300 lines, move the oldest entries word for word to `SESSION_HISTORY.md` (
 
 ---
 
+## 2026-12-10 (night): graphics pass from the game's full recording, 6 agents
+
+- Ugo: new audit on his 107 s recording, agents per element, keep only what beats the old look, then an FPS check.
+- Done (64869f1): audit `_Claude/brief/reference/audit3/AUDIT.md`; agents in own clones (`.mcw-*`, harness /tmp/harness:
+  ClaudeShots renders 1170x2532 frames, luna-on-clone.sh) for tower, crowd, vfx, scenery, ui, cannon; merged 3-way.
+  Chrome FPS 60 steady at CPU x1/x4/x6 (worst 34 ms). Unity Ads 3.65 MB re-downloaded (Playworks "MobControl v1").
+- Kept Ugo's 0.88 gate width though the game's x2/x3 measure ~13% wider. Open: phone FPS (palm leaves 38k verts + shadows).
+
 ## 2026-12-10: earlier messages and videos findable
 
 - Ugo: Claude could not find two videos sent in earlier messages. Every message + its files now kept in
