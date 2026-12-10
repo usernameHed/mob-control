@@ -392,6 +392,8 @@ namespace MobControl.Gameplay
                 {
                     LunaBridge.OpenStore(_replayOnEnd);
                 }
+                // the cannon's springs settle after the drive's turn (frozen mid-swing otherwise, Ugo 2026-12-10)
+                _cannon.Tick(dt);
                 Draw();
                 _fxTime += dt;
                 _hud.Tick(dt, _labelGates, _tower, _cannon.transform.position, _charge / _championCharge, false);
