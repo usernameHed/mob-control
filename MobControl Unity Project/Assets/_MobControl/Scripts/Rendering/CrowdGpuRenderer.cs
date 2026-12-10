@@ -121,7 +121,8 @@ namespace MobControl.Rendering
             bool cool = h > 0.42f && h < 0.75f;
             // audit 2026-12-10: the game's blue shades to #0a3492 (#012360 at its darkest), its red to a pure deep red #7d0d11, its lemon to #c79a12
             float turn = yellow ? -0.03f : cool ? 0.035f : 0f;
-            float value = yellow ? 0.78f : cool ? 0.5f : 0.52f;
+            // deeper than the first measure (Ugo, 2026-12-10: lights lighter, darks darker, as the game's)
+            float value = yellow ? 0.78f : cool ? 0.36f : 0.4f;
             return (Color.HSVToRGB(Mathf.Repeat(h + turn, 1f), Mathf.Clamp01(s + 0.15f), v * value));
         }
 
@@ -138,7 +139,7 @@ namespace MobControl.Rendering
             // a yellow's top stays lemon (the champion), a red's turns a little warmer
             float hue = cool ? Mathf.Lerp(h, 0.54f, 0.9f) : yellow ? h + 0.01f : Mathf.Repeat(h - 0.015f, 1f);
             // audit 2026-12-10: the game's blue tops are a pale sky blue (#55cdff), its red ones a pink (#fb6580)
-            float sat = cool ? 0.9f : yellow ? Mathf.Clamp01(s * 0.95f) : Mathf.Clamp01(s * 0.88f);
+            float sat = cool ? 0.66f : yellow ? Mathf.Clamp01(s * 0.95f) : Mathf.Clamp01(s * 0.7f);
             return (Color.HSVToRGB(hue, sat, 1f));
         }
 

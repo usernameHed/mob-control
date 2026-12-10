@@ -125,6 +125,37 @@ namespace MobControl.Gameplay
             _kick = 1f;
         }
 
+        /// <summary>
+        /// Where the two tyre tracks are laid (world, on the ground): the middle of each side's wheels, the sides being
+        /// left and right while the hull drives along the lane, front and back while it rolls across on the rail.
+        /// </summary>
+        public void TrackPoints(out Vector3 first, out Vector3 second)
+        {
+            Vector3 centre = transform.position;
+            Vector3 a = Vector3.zero;
+            Vector3 b = Vector3.zero;
+            int na = 0;
+            int nb = 0;
+            bool along = HullYaw > 45f;
+            for (int i = 0; i < _wheels.Length; i++)
+            {
+                Vector3 p = _wheels[i].position;
+                bool firstSide = along ? p.x < centre.x : p.z < centre.z;
+                if (firstSide)
+                {
+                    a += p;
+                    na++;
+                }
+                else
+                {
+                    b += p;
+                    nb++;
+                }
+            }
+            first = na > 0 ? a / na : centre;
+            second = nb > 0 ? b / nb : centre;
+        }
+
         public void Shake()
         {
             _shake = 1f;
@@ -148,12 +179,12 @@ namespace MobControl.Gameplay
             _lean = Mathf.Lerp(_lean, Mathf.Clamp(-speed * 2.2f, -14f, 14f), 1f - Mathf.Exp(-dt * 12f));
             _pitch = Mathf.Lerp(_pitch, -9f * k, 1f - Mathf.Exp(-dt * 30f));
             transform.rotation = Quaternion.Euler(_pitch, _lean * 0.6f, _lean);
-            // the wheels roll: a turn of 2 pi radius per 2 pi radius of rail (radius about 0.35 m before scale)
+            // the wheels roll: a turn of 2 pi radius per 2 pi radius of rail (radius about 0.45 m before scale)
             float forward = dt > 0f ? (DriveZ - _lastDriveZ) / dt : 0f;
             _lastDriveZ = DriveZ;
             // turned along the lane, the wheels roll with the drive; across, with the rail
             float roll = HullYaw > 45f ? -forward : speed;
-            _wheelTurn -= roll * dt / (0.35f * transform.localScale.x) * Mathf.Rad2Deg;
+            _wheelTurn -= roll * dt / (0.45f * transform.localScale.x) * Mathf.Rad2Deg;
             for (int i = 0; i < _wheels.Length; i++)
             {
                 _wheels[i].localRotation = Quaternion.Euler(0f, 0f, _wheelTurn);

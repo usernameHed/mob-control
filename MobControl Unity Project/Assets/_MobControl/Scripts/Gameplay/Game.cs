@@ -113,6 +113,8 @@ namespace MobControl.Gameplay
         [SerializeField] private CrowdGpuRenderer _red = null;
         // the player's champions: their own body (a brute, SoldierBaker.BakeBrute)
         [SerializeField] private CrowdGpuRenderer _champions = null;
+        // the red giant: the champion's brute, in red
+        [SerializeField] private CrowdGpuRenderer _redChampions = null;
         [SerializeField] private PuffRenderer _puffs = null;
         [SerializeField] private Cannon _cannon = null;
         [SerializeField] private Tower _tower = null;
@@ -291,6 +293,11 @@ namespace MobControl.Gameplay
             _blue.SetGiantColor(_championColor);
             _red.SetColor(_redColor);
             _red.SetGiantColor(_redColor);
+            if (_redChampions != null)
+            {
+                _redChampions.SetColor(_redColor);
+                _redChampions.SetGiantColor(_redColor);
+            }
             if (_champions != null)
             {
                 _champions.SetColor(_championColor);
@@ -528,12 +535,7 @@ namespace MobControl.Gameplay
                 float back = _cannon.Speed > 0f ? -0.75f : 0.75f;
                 _puffs.Burst(_cannon.X + back * 0.6f, -0.3f + (Random.value - 0.5f) * 0.3f, PuffRenderer.DUST, _time);
             }
-            // and its tyres print the sand as it rolls, as the game's (Ugo, 2026-12-10)
-            if (Mathf.Abs(_cannon.Speed) > 0.8f && _fxTime >= _trackAt)
-            {
-                _trackAt = _fxTime + 0.05f;
-                _puffs.Burst(_cannon.X, 0f, PuffRenderer.TRACK_ACROSS, _fxTime);
-            }
+
 
             // between the front's start and the turn the reds hold their line; at the turn the wall charges
             _sim.RedHoldZ = _time >= _frontAt && !_turned ? _frontLineZ : float.MinValue;
@@ -1084,7 +1086,6 @@ namespace MobControl.Gameplay
         private float _driveTo;
         private float _driveStartX;
         private float _dustAt;
-        private float _trackAt;
 
         /// <summary>The soldiers left on the level pop away with it, a few a frame, each in a small puff.</summary>
         private void PopCrowd()
@@ -1179,14 +1180,10 @@ namespace MobControl.Gameplay
             if (speed > 1.5f && t >= _dustAt)
             {
                 // one burst draws both wheels' lines
-                _dustAt = t + 0.06f;
+                _dustAt = t + 0.13f;
                 _puffs.Burst(_cannon.X, _cannon.DriveZ - 0.5f, PuffRenderer.DUST, _fxTime);
             }
-            if (speed > 1f && _fxTime >= _trackAt)
-            {
-                _trackAt = _fxTime + 0.03f;
-                _puffs.Burst(_cannon.X, _cannon.DriveZ - 0.1f, PuffRenderer.TRACK, _fxTime);
-            }
+
             if (t < start + 2.25f)
             {
                 return;
@@ -1231,6 +1228,10 @@ namespace MobControl.Gameplay
             _puffs.Now = _fxTime;
             _blue.Clear();
             _red.Clear();
+            if (_redChampions != null)
+            {
+                _redChampions.Clear();
+            }
             if (_champions != null)
             {
                 _champions.Clear();
@@ -1273,11 +1274,20 @@ namespace MobControl.Gameplay
                 }
                 else
                 {
+                    if (s.Kind[i] == CrowdState.GIANT && _redChampions != null)
+                    {
+                        _redChampions.Add(s.X[i], s.Z[i], scale * CHAMPION_BODY, cycle, 0f);
+                        continue;
+                    }
                     _red.Add(s.X[i], s.Z[i], scale, cycle, 0f);
                 }
             }
             _blue.Flush();
             _red.Flush();
+            if (_redChampions != null)
+            {
+                _redChampions.Flush();
+            }
             if (_champions != null)
             {
                 _champions.Flush();

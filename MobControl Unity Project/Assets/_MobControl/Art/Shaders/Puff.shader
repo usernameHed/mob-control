@@ -69,11 +69,8 @@ Shader "MobControl/Puff"
                 float coin = puff.w == 12.0 ? 1.0 : 0.0;
                 float dust = puff.w == 13.0 ? 1.0 : 0.0;
                 float bolt = puff.w == 14.0 ? 1.0 : 0.0;
-                // tyre marks: two short dark prints flat on the sand, along the lane (15) or across it (16)
-                float track = (puff.w == 15.0 || puff.w == 16.0) ? 1.0 : 0.0;
-                float across = puff.w == 16.0 ? 1.0 : 0.0;
                 // a fight's stars hold a little longer than a blink: the game's stay readable for about a third of a second
-                float life = track > 0.5 ? 1.1 : bolt > 0.5 ? 0.25 : explode > 0.5 ? _Life * 2.6 : coin > 0.5 ? _Life * 3.0 : dust > 0.5 ? _Life * 2.2 : splash > 0.5 ? _Life * 0.9 : gulp > 0.5 ? _Life * 0.7 : charge > 0.5 ? _Life * 1.2 : launch > 0.5 ? _Life * 1.1 : smoke > 0.5 ? _Life * 2.4 : puff.w == 4.0 ? _Life * 0.8 : puff.w == 3.0 ? _Life * 0.6 : puff.w == 5.0 ? _Life * 0.7 : _Life;
+                float life = bolt > 0.5 ? 0.25 : explode > 0.5 ? _Life * 2.6 : coin > 0.5 ? _Life * 3.0 : dust > 0.5 ? _Life * 2.2 : splash > 0.5 ? _Life * 0.9 : gulp > 0.5 ? _Life * 0.7 : charge > 0.5 ? _Life * 1.2 : launch > 0.5 ? _Life * 1.1 : smoke > 0.5 ? _Life * 2.4 : puff.w == 4.0 ? _Life * 0.8 : puff.w == 3.0 ? _Life * 0.6 : puff.w == 5.0 ? _Life * 0.7 : _Life;
                 float t = saturate(age / life);
                 // not started, over, or an empty slot: no quad at all
                 float alive = (age >= 0.0 && age <= life && puff.w >= 0.0) ? 1.0 : 0.0;
@@ -172,13 +169,6 @@ Shader "MobControl/Puff"
                 // a coin spins about its upright axis: its width breathes
                 float spin = coin > 0.5 ? abs(cos(t * 9.0 + petal * 1.3)) * 0.8 + 0.2 : 1.0;
                 float3 world = centre + (right * input.corner.x * spin + up * input.corner.y) * size * alive;
-                // a tyre mark lies flat: petals 1 and 2 are the two wheels' prints, the rest draw nothing
-                float wheel = (petal > 0.5 && petal < 2.5) ? 1.0 : 0.0;
-                float offset = petal < 1.5 ? -0.42 : 0.42;
-                float3 print = across > 0.5 ? float3(puff.x, 0.025, puff.y + offset * 0.8) : float3(puff.x + offset, 0.025, puff.y);
-                // long enough that prints a frame apart join into one tread line, a little wider than the dust over them
-                float2 extent = across > 0.5 ? float2(0.34, 0.2) : float2(0.2, 0.34);
-                world = track > 0.5 ? print + float3(input.corner.x * extent.x, 0.0, input.corner.y * extent.y) * wheel * alive : world;
 
                 // colours: 0 a cancel (white to pink), 1 a tower hit (orange), 2 confetti (a hue per burst), 3 a shot (light blue)
                 half3 white = half3(1.0, 1.0, 1.0);
@@ -217,15 +207,12 @@ Shader "MobControl/Puff"
                 half3 debrisColour = fmod(petal, 2.0) < 0.5 ? half3(0.012, 0.01, 0.016) : half3(0.71, 0.02, 0.04);
                 colour = explode > 0.5 ? (isPetal < 0.5 ? fire : debris > 0.5 ? debrisColour : half3(0.06, 0.055, 0.07)) : colour;
                 colour = coin > 0.5 ? white : colour;
-                // linear values: a dark warm brown, #4b3520 on screen
-                colour = track > 0.5 ? half3(0.07, 0.035, 0.012) : colour;
                 colour = bolt > 0.5 ? (isPetal > 0.5 ? half3(1.0, 0.35, 0.08) : half3(1.0, 0.9, 0.55)) : colour;
                 // the game's dust #8f8b9d
                 colour = dust > 0.5 ? half3(0.275, 0.258, 0.338) : colour;
                 half alpha = (1.0 - t * t) * (kind == 2.0 ? 1.0 : 0.95);
                 alpha = coin > 0.5 || debris > 0.5 ? 1.0 - pow(t, 8.0) : alpha;
                 alpha = dust > 0.5 ? 1.0 - pow(t, 6.0) : alpha;
-                alpha = track > 0.5 ? 0.7 * (1.0 - t * t) : alpha;
                 alpha = soot > 0.5 ? 1.0 - t * t * t : alpha;
                 alpha = charge > 0.5 ? (isPetal > 0.5 ? 1.0 : 0.6 + 0.4 * t) : alpha;
 
@@ -239,7 +226,7 @@ Shader "MobControl/Puff"
                 // the game leaves grey-beige dust behind its wheels, not white clouds
                 output.colour = smoke > 0.5 ? half4(0.8, 0.76, 0.72, (1.0 - t * t) * 0.9) : output.colour;
                 output.star = (charge > 0.5 && isPetal > 0.5) ? 1.0 : kind == 5.0 ? 1.0 : (kind == 4.0 && isPetal > 0.5) ? 1.0 : mark > 0.5 ? 1.0 : 0.0;
-                output.form = (cube > 0.5 || debris > 0.5 || track > 0.5) ? 1.0 : (tower > 0.5 && isPetal < 0.5) ? 2.0 : coin > 0.5 ? 3.0
+                output.form = (cube > 0.5 || debris > 0.5) ? 1.0 : (tower > 0.5 && isPetal < 0.5) ? 2.0 : coin > 0.5 ? 3.0
                     : (splash > 0.5 && (isPetal < 0.5 || tinted > 0.5)) ? 4.0 : (splash > 0.5 || dust > 0.5) ? 5.0
                     : ((explode > 0.5 || kind == 4.0) && isPetal < 0.5) ? 6.0 : 0.0;
                 return output;

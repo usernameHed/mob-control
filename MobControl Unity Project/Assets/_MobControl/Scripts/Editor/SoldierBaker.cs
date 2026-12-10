@@ -330,11 +330,12 @@ namespace MobControl.EditorTools
             builder.Ellipsoid(head, new Vector3(HEAD_RADIUS * 1.0f, HEAD_RADIUS * 0.76f, HEAD_RADIUS * 0.88f), 14, 9);
             for (int side = -1; side <= 1; side += 2)
             {
-                Vector3 earBase = head + new Vector3(side * HEAD_RADIUS * 0.6f, HEAD_RADIUS * 0.45f, 0f);
-                Vector3 earTip = head + new Vector3(side * HEAD_RADIUS * 1.02f, HEAD_RADIUS * 1.42f, -HEAD_RADIUS * 0.08f);
-                builder.Cone(earBase, earTip, HEAD_RADIUS * 0.48f, 8);
-                // a round tip: the game's ears are blunt nubs, not spikes
-                builder.Sphere(earTip + (earBase - earTip) * 0.14f, HEAD_RADIUS * 0.12f, 6, 4);
+                // the game's ears are the head's own top corners drawn up: wide, rooted inside the head, a soft round
+                // tip (small cones on top read as devil horns, Ugo 2026-12-10)
+                Vector3 earBase = head + new Vector3(side * HEAD_RADIUS * 0.52f, HEAD_RADIUS * 0.3f, 0f);
+                Vector3 earTip = head + new Vector3(side * HEAD_RADIUS * 1.0f, HEAD_RADIUS * 1.38f, -HEAD_RADIUS * 0.05f);
+                builder.Cone(earBase, earTip, HEAD_RADIUS * 0.8f, 8);
+                builder.Sphere(earTip + (earBase - earTip) * 0.16f, HEAD_RADIUS * 0.17f, 6, 4);
             }
             builder.Tag(0f, Vector3.zero);
             // Each arm swings with the opposite leg, as in a run. The game's arms are stubby and held out from the body,
