@@ -294,10 +294,14 @@ namespace MobControl.EditorTools
             // a deeper blue than the texture alone, with a strong shine and a navy shaded side, as the game's cannon
             cannonMaterial.SetColor("_BaseColor", new Color(0.72f, 0.8f, 1f));
             // the game's glossy plastic: a broad highlight, a hard white shine, a light rim, a clear blue shaded side
-            cannonMaterial.SetFloat("_Gloss", 0.6f);
-            cannonMaterial.SetFloat("_Shine", 0.95f);
-            cannonMaterial.SetFloat("_Fresnel", 0.3f);
-            cannonMaterial.SetColor("_ShadeColor", new Color(0.38f, 0.48f, 0.95f));
+            cannonMaterial.SetFloat("_Gloss", 1f);
+            cannonMaterial.SetFloat("_Shine", 1f);
+            cannonMaterial.SetFloat("_Fresnel", 0.2f);
+            // the game's shaded side is a deep navy blue, and the split between lit and shaded is crisp
+            cannonMaterial.SetColor("_ShadeColor", new Color(0.17f, 0.26f, 0.86f));
+            cannonMaterial.SetFloat("_Split", 1f);
+            // the game lights its cannon from the screen's upper left: the breech's big highlight sits there
+            cannonMaterial.SetVector("_KeyDir", new Vector4(-0.55f, 0.6f, -0.58f, 0f));
             cannonMaterial.SetFloat("_Contact", 0.25f);
             EditorUtility.SetDirty(cannonMaterial);
             List<Renderer> body = new List<Renderer>();
@@ -410,7 +414,7 @@ namespace MobControl.EditorTools
                     if (p.z < -0.3f)
                     {
                         // the round back grows in length too, so it stays round
-                        z = -0.3f * BAND_LENGTH + (p.z + 0.3f) * BREECH_GROW;
+                        z = -0.3f * BAND_LENGTH + (p.z + 0.3f) * BREECH_GROW * BREECH_LENGTH;
                     }
                 }
                 else
@@ -431,6 +435,7 @@ namespace MobControl.EditorTools
                     }
                 }
                 p = pivot + tilt * (new Vector3(radial.x * scale, BARREL_AXIS_Y + radial.y * scale, z) - pivot);
+                p.y -= BARREL_DROP;
                 vertices[v] = part.InverseTransformPoint(cannon.TransformPoint(p));
                 normals[v] = part.InverseTransformDirection(cannon.TransformDirection(tilt * n)).normalized;
             }
@@ -443,13 +448,16 @@ namespace MobControl.EditorTools
         // the barrel against the game's (audit 3): its axis height in the kit's model, the breech's growth, the tube's
         // radius, the mouth's shrink, the tube's length kept, the raise in degrees
         private const float BARREL_AXIS_Y = 1.31f;
-        private const float BREECH_GROW = 1.3f;
-        private const float BAND_GROW = 1.18f;
-        private const float TUBE_RADIUS = 0.37f;
-        private const float MOUTH_SHRINK = 0.56f;
-        private const float TUBE_LENGTH = 0.9f;
-        private const float BAND_LENGTH = 0.6f;
-        private const float BARREL_TILT = 20f;
+        private const float BREECH_GROW = 1.48f;
+        private const float BAND_GROW = 1.3f;
+        private const float TUBE_RADIUS = 0.45f;
+        private const float MOUTH_SHRINK = 0.68f;
+        private const float TUBE_LENGTH = 0.72f;
+        private const float BAND_LENGTH = 0.7f;
+        private const float BARREL_TILT = 4f;
+        // the game's breech is a long egg sitting low between the rear wheels: stretched back, and the barrel lowered
+        private const float BREECH_LENGTH = 1.3f;
+        private const float BARREL_DROP = 0.1f;
 
         /// <summary>
         /// One wheel mesh per corner, in the cannon's own space, centred on its hub and turned a quarter round the

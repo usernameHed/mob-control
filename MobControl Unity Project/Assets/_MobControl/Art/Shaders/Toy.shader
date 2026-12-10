@@ -16,6 +16,8 @@ Shader "MobControl/Toy"
         _Shine ("Hard white shine (glossy plastic)", Range(0, 1)) = 0
         _Fresnel ("Light rim on the edges", Range(0, 1)) = 0
         _WorldUv ("Sample the texture by world position (beams)", Float) = 0
+        _Split ("Hard light/shade split (the game's cannon)", Range(0, 1)) = 0
+        _KeyDir ("Key light of the split (world, toward the light)", Vector) = (0.64, 0.7, -0.34, 0)
     }
     SubShader
     {
@@ -45,6 +47,8 @@ Shader "MobControl/Toy"
             half _Shine;
             half _Fresnel;
             float _WorldUv;
+            half _Split;
+            half4 _KeyDir;
 
             struct Attributes
             {
@@ -82,6 +86,10 @@ Shader "MobControl/Toy"
                 Light sun = GetMainLight(TransformWorldToShadowCoord(input.world));
                 half3 n = normalize(input.normal);
                 half ndl = saturate(dot(n, sun.direction));
+                // the game's cannon: lit from the screen's upper left whatever the sun, and the lit and shaded sides
+                // meet in a crisp line, not a long gradient (_Split 0 = off, the sun alone)
+                half3 keyDir = normalize(_KeyDir.xyz);
+                ndl = lerp(ndl, smoothstep(0.3, 0.6, dot(n, keyDir)), _Split);
                 half shadow = lerp(0.45, 1.0, sun.shadowAttenuation);
                 // baked occlusion, made a bit stronger so creases read at the playable's distance
                 // never below a third: occlusion shades, it does not blacken
@@ -90,12 +98,12 @@ Shader "MobControl/Toy"
                 half contact = lerp(1.0 - _Contact, 1.0, saturate(input.world.y / _ContactHeight));
                 // a lit side and a cool shaded side, never black
                 half direct = ndl * shadow;
-                half3 light = lerp(_ShadeColor.rgb * 0.62, half3(1.0, 0.97, 0.92) * 1.12, direct);
+                half3 light = lerp(_ShadeColor.rgb * 0.62, half3(1.0, 0.97, 0.92) * (1.12 + 0.22 * _Split), direct);
                 light += saturate(n.y) * 0.12;
                 half3 colour = albedo * light * ao * contact;
                 // a broad soft highlight, the plastic of the game's toys
                 half3 toCamera = normalize(GetWorldSpaceViewDir(input.world));
-                half3 halfway = normalize(sun.direction + toCamera);
+                half3 halfway = normalize(lerp(sun.direction, keyDir, _Split) + toCamera);
                 half spec = pow(saturate(dot(n, halfway)), 24.0) * _Gloss * shadow * ao;
                 // the glossy plastic of the game's cannon: a small hard shine and a pale rim where the surface turns away
                 half shine = pow(saturate(dot(n, halfway)), 110.0) * _Shine * shadow;
