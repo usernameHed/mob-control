@@ -73,6 +73,8 @@ about 300 lines, move the oldest entries word for word to `SESSION_HISTORY.md` (
 - Done: old `GateLabel_*.png` at their old size (007ff72, published); speaker redrawn chunky with a navy outline, muted =
   a cross (`SpriteFactory.Speaker`); `SceneTweaks` keeps his scene edits across rebuilds (tested: a moved tower survived two).
 - Never copy `Playable.unity` back from a clone over his: rebuild only through the builder, which now keeps his edits.
+- Build Develop of his saved scene published 22:42 (phone link checked online). Chrome bot run: 60 FPS at CPU x1 and x4,
+  57.6 at x6 (p99 34 ms, worst 117 ms). Sound icon waves moved clear of the cone (cd02583).
 
 ## 2026-12-10 (late night): cannon feel, coins, balance by play
 
