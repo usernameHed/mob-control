@@ -50,6 +50,7 @@ Button.primary:hover { background-color: var(--unity-colors-highlight-background
 .note-error { color: rgb(255, 107, 107); }
 .working { flex-direction: row; align-items: center; margin-top: 4px; }
 .working Label { color: var(--unity-colors-label-text, #a0a0a0); margin-left: 8px; font-size: 12px; }
+.working-tasks { color: var(--unity-colors-label-text, #a0a0a0); font-size: 12px; white-space: normal; margin: 2px 0 0 22px; }
 
 /* ---- markdown ---- */
 .md { margin: 2px 0; }

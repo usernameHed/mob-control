@@ -34,6 +34,16 @@ namespace UnityEssentials.Claude
         public bool ok;
     }
 
+    /// <summary>A sub-agent ("agent") or background command ("command") Claude Code runs beside the answer, by the
+    /// description Claude gave it (the dashboard's AskTask)</summary>
+    [Serializable]
+    public class AskTask
+    {
+        public string kind;
+        public string text;
+        public string id; // Claude Code's task id (the guest mode's own runs only)
+    }
+
     /// <summary>How much of the model's context window the conversation uses</summary>
     [Serializable]
     public class AskContext
@@ -62,6 +72,24 @@ namespace UnityEssentials.Claude
         public string device;
         public AskContext context;
         public List<AskAdded> added = new List<AskAdded>(); // messages sent while it ran
+        public List<AskTask> tasks = new List<AskTask>(); // sub-agents and background commands running beside it now
+
+        /// <summary>"3 agents and 1 command running: Fix tower, ..."; empty when none</summary>
+        public string TasksLine
+        {
+            get
+            {
+                if (!IsWorking || tasks == null || tasks.Count == 0)
+                {
+                    return ("");
+                }
+                int agents = tasks.Count(t => t.kind == "agent"), commands = tasks.Count - agents;
+                string said = string.Join(" and ", new[] { Count(agents, "agent"), Count(commands, "command") }.Where(c => c != null));
+                return ($"{said} running: {string.Join(", ", tasks.Select(t => t.text))}");
+            }
+        }
+
+        private static string Count(int n, string what) { return (n == 0 ? null : $"{n} {what}{(n > 1 ? "s" : "")}"); }
 
         public bool IsWorking { get { return (status == "queued" || status == "running"); } }
 

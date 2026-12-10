@@ -46,6 +46,31 @@ namespace UnityEssentials.Claude
         public string result;     // on the "result" line: the answer's text, or the error
         public bool is_error;
         public CliMessage message;
+        public string parent_tool_use_id; // set on a sub-agent's own messages: its work, not the answer
+        // Claude Code's task lines (system "task_started", "task_notification", "task_updated", "background_tasks_changed"):
+        // the sub-agents and background commands running beside the answer
+        public string task_id;
+        public string task_type;   // local_agent, local_bash...
+        public string description;
+        public string subagent_type;
+        public string status;      // on "task_notification": completed, failed, killed, stopped
+        public CliTaskPatch patch; // on "task_updated"
+        public List<CliTask> tasks = new List<CliTask>(); // on "background_tasks_changed": every background task still running
+    }
+
+    [Serializable]
+    public class CliTask
+    {
+        public string task_id;
+        public string task_type;
+        public string description;
+        public string subagent_type;
+    }
+
+    [Serializable]
+    public class CliTaskPatch
+    {
+        public string status;
     }
 
     /// <summary>A message Claude Code read, said back (--replay-user-messages): a question or a message sent while it

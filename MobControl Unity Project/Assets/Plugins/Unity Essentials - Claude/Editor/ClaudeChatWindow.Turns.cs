@@ -643,7 +643,7 @@ namespace UnityEssentials.Claude
                 return (ask.status);
             }
             bool awake = _list?.machines?.Any(m => m.awake) ?? false;
-            return ("working|" + IsLocal(ask) + "|" + _offline + "|" + ask.status + "|" + awake);
+            return ("working|" + IsLocal(ask) + "|" + _offline + "|" + ask.status + "|" + awake + "|" + ask.TasksLine);
         }
 
         /// <summary>A question's own messages, each its own bubble with its pictures above it (several when written while
@@ -793,7 +793,18 @@ namespace UnityEssentials.Claude
                 : ask.status == "queued" ? (awake ? "Waiting for Claude..." : "Waiting for your Mac to wake up...")
                 : "Claude is working...";
             row.Add(new Label(what));
-            return (row);
+            // the sub-agents and background commands running beside it (the dashboard's same line), so none runs unseen
+            string tasks = ask.TasksLine;
+            if (tasks.Length == 0)
+            {
+                return (row);
+            }
+            VisualElement box = new VisualElement();
+            box.Add(row);
+            Label line = new Label(tasks);
+            line.AddToClassList("working-tasks");
+            box.Add(line);
+            return (box);
         }
 
         /// <summary>A file sent with a question, as the dashboard's chip: a picture or a video opens big here, any other

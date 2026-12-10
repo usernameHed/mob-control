@@ -168,6 +168,7 @@ namespace UnityEssentials.Claude
             ask.status = "error";
             ask.updatedAt = ClaudeText.NowMs();
             ask.blocks.Add(new AskBlock { kind = "note", text = "Stopped before the end (the editor reloaded its scripts). Ask again." });
+            NoteStoppedTasks(ask);
         }
 
         private static void KeepRuns()
@@ -213,9 +214,12 @@ namespace UnityEssentials.Claude
                 run.ReadNew();
                 while (ask != null && run.Lines.TryDequeue(out string line))
                 {
-                    if (Apply(ask, line))
+                    // the answer ended: Claude Code stops once done with what it read; not while a background sub-agent works,
+                    // so it hears the agent finish and answers again, as in a terminal (a result never comes while a
+                    // foreground one runs)
+                    if (Apply(ask, line) && !ask.tasks.Any(t => t.kind == "agent"))
                     {
-                        GuestClaude.EndInput(run); // the answer ended: Claude Code stops once done with what it read
+                        GuestClaude.EndInput(run);
                     }
                 }
                 if (ended && run.Lines.IsEmpty)
@@ -260,7 +264,11 @@ namespace UnityEssentials.Claude
                 }
                 ask.model = cli.model ?? ask.model;
             }
-            else if (cli.type == "assistant" && cli.message?.content != null)
+            else if (cli.type == "system")
+            {
+                ReadTask(ask, cli);
+            }
+            else if (cli.type == "assistant" && cli.message?.content != null && string.IsNullOrEmpty(cli.parent_tool_use_id))
             {
                 foreach (CliBlock block in cli.message.content)
                 {
@@ -291,6 +299,54 @@ namespace UnityEssentials.Claude
             ask.updatedAt = ClaudeText.NowMs();
             s_dirty = true;
             return (final);
+        }
+
+        private static readonly string[] TASK_ENDS = { "completed", "failed", "killed", "stopped", "cancelled" };
+
+        /// <summary>Claude Code's task lines into the ask's running tasks: a task started (a sub-agent, a background command),
+        /// the background list (one missed is added), a task ended</summary>
+        private static void ReadTask(Ask ask, CliLine cli)
+        {
+            ask.tasks ??= new List<AskTask>();
+            if (cli.subtype == "task_started")
+            {
+                AddTask(ask, cli.task_id, cli.task_type, cli.subagent_type, cli.description);
+            }
+            else if (cli.subtype == "background_tasks_changed")
+            {
+                foreach (CliTask t in cli.tasks ?? new List<CliTask>())
+                {
+                    AddTask(ask, t.task_id, t.task_type, t.subagent_type, t.description);
+                }
+            }
+            string ended = cli.subtype == "task_notification" ? cli.status : cli.subtype == "task_updated" ? cli.patch?.status : null;
+            if (ended != null && TASK_ENDS.Contains(ended))
+            {
+                ask.tasks.RemoveAll(t => t.id == cli.task_id);
+            }
+        }
+
+        private static void AddTask(Ask ask, string id, string type, string agentType, string description)
+        {
+            if (string.IsNullOrEmpty(id) || ask.tasks.Any(t => t.id == id))
+            {
+                return;
+            }
+            string kind = type == "local_agent" || !string.IsNullOrEmpty(agentType) ? "agent" : "command";
+            ask.tasks.Add(new AskTask { id = id, kind = kind, text = string.IsNullOrEmpty(description) ? agentType ?? "Task" : description });
+        }
+
+        /// <summary>What still ran when the answer ended stopped with it: said in a note, not silent</summary>
+        private static void NoteStoppedTasks(Ask ask)
+        {
+            if (ask.tasks == null || ask.tasks.Count == 0)
+            {
+                return;
+            }
+            int agents = ask.tasks.Count(t => t.kind == "agent"), commands = ask.tasks.Count - agents;
+            string what = string.Join(" and ", new[] { agents > 0 ? $"{agents} agent{(agents > 1 ? "s" : "")}" : null, commands > 0 ? $"{commands} background command{(commands > 1 ? "s" : "")}" : null }.Where(w => w != null));
+            ask.blocks.Add(new AskBlock { kind = "note", text = $"The run ended with {what} still running, stopped with it: {string.Join(", ", ask.tasks.Select(t => t.text))}." });
+            ask.tasks.Clear();
         }
 
         /// <summary>What Claude Code gets before a message sent while it works</summary>
@@ -401,6 +457,7 @@ namespace UnityEssentials.Claude
             {
                 return;
             }
+            NoteStoppedTasks(ask);
             if (run.ExitCode != 0)
             {
                 string why = run.ErrorTail();
