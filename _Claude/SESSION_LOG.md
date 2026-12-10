@@ -64,6 +64,13 @@ about 300 lines, move the oldest entries word for word to `SESSION_HISTORY.md` (
 
 ---
 
+## 2026-12-10: the final build, the video, the Playworks upload
+
+- Ugo: a bit easier (fewer reds mid and late game), final build, video, upload to Playworks (his yes, 2026-12-09).
+- Done: waves 12 (was 14), front waves 30 (36), front cap 56 (70), FPS plate off; build published; 42 s video recorded in
+  headed Chrome at phone size (`/tmp/mcvid/rec.mjs`: CDP screencast + scripted finger; headless gives 26 FPS, the Mac's
+  1080p screen caps the window height). Playworks upload without the window: `TARGET_PLATFORM=playground jake project:deploy`.
+
 ## 2026-12-07: copy a whole answer in the Claude window
 
 - Ugo: cannot select the full text of an answer. Each paragraph is its own UI Toolkit label (no selection across).

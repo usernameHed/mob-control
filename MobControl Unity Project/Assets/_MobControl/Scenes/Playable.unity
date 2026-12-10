@@ -1671,7 +1671,7 @@ MonoBehaviour:
     m_FontStyle: 1
     m_BestFit: 0
     m_MinSize: 10
-    m_MaxSize: 40
+    m_MaxSize: 64
     m_Alignment: 4
     m_AlignByGeometry: 0
     m_RichText: 1
@@ -2568,7 +2568,7 @@ MonoBehaviour:
   _blueSpeed: 3.8
   _redSpeed: 2.2
   _towerHp: 240
-  _waveSize: 14
+  _waveSize: 12
   _waveInterval: 4.6
   _introRed: 6
   _redGiantAt: 14
@@ -2584,14 +2584,14 @@ MonoBehaviour:
   _turnAt: 32
   _towerLeftAtTurn: 6
   _frontAt: 10
-  _frontWaveSize: 36
+  _frontWaveSize: 30
   _frontWaveInterval: 3
   _frontLineZ: 10.5
-  _frontMaxRed: 70
+  _frontMaxRed: 56
   _autoEndAt: 62
   _replayOnEnd: 0
   _soldierSize: 1
-  _showFps: 1
+  _showFps: 0
   _blueColor: {r: 0.03, g: 0.55, b: 1, a: 1}
   _redColor: {r: 0.99, g: 0.26, b: 0.32, a: 1}
   _championColor: {r: 1, g: 0.93, b: 0.12, a: 1}
@@ -3582,7 +3582,7 @@ MonoBehaviour:
     m_FontStyle: 1
     m_BestFit: 0
     m_MinSize: 10
-    m_MaxSize: 40
+    m_MaxSize: 64
     m_Alignment: 4
     m_AlignByGeometry: 0
     m_RichText: 1
@@ -4707,7 +4707,7 @@ MonoBehaviour:
     m_FontStyle: 1
     m_BestFit: 0
     m_MinSize: 10
-    m_MaxSize: 40
+    m_MaxSize: 150
     m_Alignment: 4
     m_AlignByGeometry: 0
     m_RichText: 1
@@ -4904,7 +4904,7 @@ MonoBehaviour:
     m_FontStyle: 1
     m_BestFit: 0
     m_MinSize: 10
-    m_MaxSize: 40
+    m_MaxSize: 64
     m_Alignment: 4
     m_AlignByGeometry: 0
     m_RichText: 1
@@ -6319,7 +6319,7 @@ MonoBehaviour:
     m_FontStyle: 1
     m_BestFit: 0
     m_MinSize: 10
-    m_MaxSize: 40
+    m_MaxSize: 96
     m_Alignment: 4
     m_AlignByGeometry: 0
     m_RichText: 1
@@ -6463,7 +6463,7 @@ Transform:
   m_GameObject: {fileID: 1339241670}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.6, y: 0, z: 15.6}
+  m_LocalPosition: {x: -0.01, y: 0, z: 15.6}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -6481,7 +6481,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 4ac1580e9ea0e49d6a2da9079b75f517, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  Radius: 4.5
+  Radius: 3
   Strength: 2.6
   Teams: 2
 --- !u!1 &1355595083
@@ -6866,7 +6866,7 @@ MonoBehaviour:
     m_FontStyle: 1
     m_BestFit: 0
     m_MinSize: 10
-    m_MaxSize: 40
+    m_MaxSize: 110
     m_Alignment: 4
     m_AlignByGeometry: 0
     m_RichText: 1
@@ -7028,7 +7028,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 4ac1580e9ea0e49d6a2da9079b75f517, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  Radius: 3.2
+  Radius: 2
   Strength: 1.6
   Teams: 1
 --- !u!1 &1470335210
@@ -8540,7 +8540,7 @@ MonoBehaviour:
     m_FontStyle: 1
     m_BestFit: 0
     m_MinSize: 10
-    m_MaxSize: 40
+    m_MaxSize: 76
     m_Alignment: 4
     m_AlignByGeometry: 0
     m_RichText: 1
@@ -9121,7 +9121,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 4ac1580e9ea0e49d6a2da9079b75f517, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  Radius: 4.2
+  Radius: 3.54
   Strength: 1.4
   Teams: 2
 --- !u!4 &1952361788

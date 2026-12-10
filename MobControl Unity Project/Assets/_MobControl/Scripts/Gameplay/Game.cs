@@ -23,7 +23,7 @@ namespace MobControl.Gameplay
         [LunaPlaygroundField("Tower hit points", 4, "Gameplay")]
         [SerializeField] private int _towerHp = 240;
         [LunaPlaygroundField("Red soldiers per wave", 5, "Gameplay")]
-        [SerializeField] private int _waveSize = 14;
+        [SerializeField] private int _waveSize = 12;
         [LunaPlaygroundField("Seconds between waves", 6, "Gameplay")]
         [SerializeField] private float _waveInterval = 4.6f;
         [LunaPlaygroundField("Red soldiers already running at start", 7, "Gameplay")]
@@ -64,14 +64,14 @@ namespace MobControl.Gameplay
         [LunaPlaygroundField("The front fills at (s)", 25, "Gameplay")]
         [SerializeField] private float _frontAt = 10f;
         [LunaPlaygroundField("Red soldiers per wave at the front", 26, "Gameplay")]
-        [SerializeField] private int _frontWaveSize = 36;
+        [SerializeField] private int _frontWaveSize = 30;
         [LunaPlaygroundField("Seconds between waves at the front", 27, "Gameplay")]
         [SerializeField] private float _frontWaveInterval = 3.0f;
         // the line the front holds, just above the x2: the left and middle routes are walled, the pipe is not
         [LunaPlaygroundField("The front holds the line at z", 28, "Gameplay")]
         [SerializeField] private float _frontLineZ = 10.5f;
         [LunaPlaygroundField("Most reds in the front", 30, "Gameplay")]
-        [SerializeField] private int _frontMaxRed = 70;
+        [SerializeField] private int _frontMaxRed = 56;
         [LunaPlaygroundField("Force the defeat at (s after the first hold)", 13, "Gameplay")]
         [SerializeField] private float _autoEndAt = 62f;
         // while we test on phones the end card's tap replays the scene; the shipped ad opens the store
