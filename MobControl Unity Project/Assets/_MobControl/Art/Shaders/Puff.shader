@@ -1,5 +1,5 @@
 // Bursts (soldiers cancelling, tower hits, the tower's explosion and coins, wheel dust), animated on the graphics chip.
-// The mesh holds 96 bursts of 7
+// The mesh holds 128 bursts of 7
 // camera-facing quads (a centre and six petals), built once; the CPU writes one float4 per burst when it starts
 // (_Puffs: x, z, start time, kind) and the time every frame. Each quad grows, flies out and fades by itself.
 Shader "MobControl/Puff"
@@ -27,12 +27,15 @@ Shader "MobControl/Puff"
             #pragma fragment Frag
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
 
-            float4 _Puffs[96];
+            float4 _Puffs[128];
             float _Now;
             // where the tower's turret bolts leave from (kind 14 flies from here to its x, z)
             float4 _BoltFrom;
             float _Life;
             sampler2D _MainTex;
+            // the turret's fireball: its flight (Game.Turret lands the hit after the same time), then the impact
+            #define BOLT_FLIGHT 0.4
+            #define BOLT_IMPACT 0.35
 
             struct Attributes
             {
@@ -69,8 +72,9 @@ Shader "MobControl/Puff"
                 float coin = puff.w == 12.0 ? 1.0 : 0.0;
                 float dust = puff.w == 13.0 ? 1.0 : 0.0;
                 float bolt = puff.w == 14.0 ? 1.0 : 0.0;
+                float drive = puff.w == 15.0 ? 1.0 : 0.0;
                 // a fight's stars hold a little longer than a blink: the game's stay readable for about a third of a second
-                float life = bolt > 0.5 ? 0.25 : explode > 0.5 ? _Life * 2.6 : coin > 0.5 ? _Life * 3.0 : dust > 0.5 ? _Life * 2.2 : splash > 0.5 ? _Life * 0.9 : gulp > 0.5 ? _Life * 0.7 : charge > 0.5 ? _Life * 1.2 : launch > 0.5 ? _Life * 1.1 : smoke > 0.5 ? _Life * 2.4 : puff.w == 4.0 ? _Life * 0.8 : puff.w == 3.0 ? _Life * 0.6 : puff.w == 5.0 ? _Life * 0.7 : _Life;
+                float life = bolt > 0.5 ? BOLT_FLIGHT + BOLT_IMPACT : drive > 0.5 ? _Life * 3.2 : explode > 0.5 ? _Life * 2.6 : coin > 0.5 ? _Life * 3.0 : dust > 0.5 ? _Life * 2.2 : splash > 0.5 ? _Life * 0.9 : gulp > 0.5 ? _Life * 0.7 : charge > 0.5 ? _Life * 1.2 : launch > 0.5 ? _Life * 1.1 : smoke > 0.5 ? _Life * 2.4 : puff.w == 4.0 ? _Life * 0.8 : puff.w == 3.0 ? _Life * 0.6 : puff.w == 5.0 ? _Life * 0.7 : _Life;
                 float t = saturate(age / life);
                 // not started, over, or an empty slot: no quad at all
                 float alive = (age >= 0.0 && age <= life && puff.w >= 0.0) ? 1.0 : 0.0;
@@ -153,6 +157,10 @@ Shader "MobControl/Puff"
                 float row = fmod(petal - 1.0, 3.0);
                 size = dust > 0.5 ? isPetal * (0.21 + 0.06 * eased) * (1.0 - t * t * t) * (0.8 + 0.2 * row) : size;
                 rise = dust > 0.5 ? 0.2 + 0.2 * eased : rise;
+                // the drive's dust: bigger balls of uneven size, popping in fast, holding, then shrinking away
+                float ballJitter = frac(sin(input.which.x * 4.1414 + petal * 17.17) * 2711.3);
+                size = drive > 0.5 ? isPetal * (0.18 + 0.2 * ballJitter * ballJitter) * saturate(t * 25.0) * (1.0 - t * t * t) : size;
+                rise = drive > 0.5 ? 0.22 + 0.15 * eased : rise;
 
                 // camera-facing: the view matrix rows are the camera's right and up in world space
                 float3 right = float3(UNITY_MATRIX_V[0].x, UNITY_MATRIX_V[0].y, UNITY_MATRIX_V[0].z);
@@ -161,13 +169,38 @@ Shader "MobControl/Puff"
                 centre += coin * (right * -7.0 + up * 9.0) * away;
                 float jitter = frac(sin(input.which.x * 12.9898 + petal * 78.233) * 43758.5453);
                 centre = dust > 0.5 ? float3(puff.x + side + (jitter - 0.5) * 0.16, rise, puff.y - row * 0.2 - jitter * 0.1) : centre;
-                // the turret's bolt: a hot ball flying in an arc to its target, its trail of shrinking embers behind
-                float trailT = saturate(t - (petal * 0.05));
-                float3 boltPos = lerp(_BoltFrom.xyz, float3(puff.x, 0.5, puff.y), trailT) + float3(0.0, sin(trailT * 3.1416) * 1.2, 0.0);
-                centre = bolt > 0.5 ? boltPos : centre;
-                size = bolt > 0.5 ? (isPetal > 0.5 ? 0.2 * (1.0 - petal / 7.0) : 0.34) : size;
+                // three balls a side spread over the burst's 1.2 m of road (PuffRenderer.DRIVE_DUST_STEP): touching lines
+                centre = drive > 0.5 ? float3(puff.x + side + (jitter - 0.5) * 0.26, rise, puff.y - row * 0.4 - jitter * 0.12) : centre;
+                // the turret's fireball, as the game's: a big red ball with a white heart (0) flying in an arc, red flame
+                // tongues trailing behind (1-4); where it lands an orange flash (5) and a red jagged burst (6)
+                float flightAge = _Now - puff.z;
+                float trailT = saturate((flightAge - petal * 0.016) / BOLT_FLIGHT);
+                float3 boltTo = float3(puff.x, 0.5, puff.y);
+                float3 boltPos = lerp(_BoltFrom.xyz, boltTo, trailT) + float3(0.0, sin(trailT * 3.1416) * 1.2, 0.0);
+                float flying = flightAge < BOLT_FLIGHT ? 1.0 : 0.0;
+                float impactT = saturate((flightAge - BOLT_FLIGHT) / BOLT_IMPACT);
+                float impact = (petal > 4.5 && flightAge >= BOLT_FLIGHT) ? 1.0 : 0.0;
+                float tongue = 0.46 - petal * 0.07;
+                float boltSize = petal < 0.5 ? 0.5 : petal < 4.5 ? tongue : 0.0;
+                boltSize = petal > 5.5 ? 1.15 * sin(min(impactT * 4.0, 3.1416) * 0.5 + 0.0) * (1.0 - impactT * 0.5) : petal > 4.5 ? 0.6 + 0.5 * impactT : boltSize * flying;
+                boltSize = petal > 4.5 ? boltSize * impact : boltSize;
+                // the impact pulled toward the camera so the soldiers round it do not hide it
+                centre = bolt > 0.5 ? (petal > 4.5 ? boltTo + float3(UNITY_MATRIX_V[2].x, UNITY_MATRIX_V[2].y, UNITY_MATRIX_V[2].z) * 1.2 : boltPos) : centre;
+                size = bolt > 0.5 ? boltSize : size;
                 // a coin spins about its upright axis: its width breathes
                 float spin = coin > 0.5 ? abs(cos(t * 9.0 + petal * 1.3)) * 0.8 + 0.2 : 1.0;
+                // the muzzle, as the game's: the glow sits at the barrel's mouth, pulled toward the camera so the barrel does
+                // not hide it; a warm halo rides with the fresh soldier (petal 1, its shot arc: Crowd.shader _ShotLift 1.1,
+                // flash 0.4 s); the other petals are off
+                float muzzle = kind == 4.0 ? 1.0 : 0.0;
+                float soldierAge = min(age, 0.4);
+                float3 soldierAt = float3(puff.x, 0.45 + 1.1 * sin(soldierAge / 0.4 * 3.1416), puff.y + 0.55 + 6.0 * soldierAge - 4.0 * soldierAge * soldierAge);
+                float3 towardCamera = float3(UNITY_MATRIX_V[2].x, UNITY_MATRIX_V[2].y, UNITY_MATRIX_V[2].z);
+                float haloFade = 1.0 - saturate(age / 0.3);
+                float muzzleSize = petal < 0.5 ? 0.8 * sin(glowPhase * 3.1416) : petal < 1.5 ? 0.55 * haloFade * saturate(age * 30.0) : 0.0;
+                float3 muzzleAt = petal < 0.5 ? float3(puff.x, 0.75, puff.y + 0.45) + towardCamera * 0.9 : soldierAt + towardCamera * 0.6;
+                centre = muzzle > 0.5 ? muzzleAt : centre;
+                size = muzzle > 0.5 ? muzzleSize : size;
                 float3 world = centre + (right * input.corner.x * spin + up * input.corner.y) * size * alive;
 
                 // colours: 0 a cancel (white to pink), 1 a tower hit (orange), 2 confetti (a hue per burst), 3 a shot (light blue)
@@ -184,7 +217,8 @@ Shader "MobControl/Puff"
                 // the game's flash: a white glow ball warming to yellow as it swells, then an orange-yellow star
                 half3 yellow = half3(1.0, 0.8, 0.18);
                 half3 flame = lerp(half3(1.0, 0.97, 0.8), half3(1.0, 0.72, 0.22), glowPhase);
-                colour = kind == 4.0 ? (isPetal > 0.5 ? yellow : flame) : colour;
+                // the halo round the fresh soldier a pale warm yellow
+                colour = kind == 4.0 ? (petal < 0.5 ? flame : half3(1.0, 0.85, 0.35)) : colour;
                 // the pad's sparkle: a white star with small electric-blue stars round it (the game's gate sparks)
                 colour = kind == 5.0 ? (isPetal > 0.5 ? half3(0.25, 0.75, 1.0) : white) : colour;
                 half3 team = kind == 6.0 ? half3(1.0, 0.36, 0.42) : half3(0.42, 0.78, 1.0);
@@ -207,12 +241,16 @@ Shader "MobControl/Puff"
                 half3 debrisColour = fmod(petal, 2.0) < 0.5 ? half3(0.012, 0.01, 0.016) : half3(0.71, 0.02, 0.04);
                 colour = explode > 0.5 ? (isPetal < 0.5 ? fire : debris > 0.5 ? debrisColour : half3(0.06, 0.055, 0.07)) : colour;
                 colour = coin > 0.5 ? white : colour;
-                colour = bolt > 0.5 ? (isPetal > 0.5 ? half3(1.0, 0.35, 0.08) : half3(1.0, 0.9, 0.55)) : colour;
+                // the game's fireball red #f02a2a, its flash orange #ff8c28 (linear)
+                half3 boltRed = half3(0.87, 0.023, 0.023);
+                colour = bolt > 0.5 ? (petal > 5.5 ? boltRed : petal > 4.5 ? half3(1.0, 0.26, 0.02) : lerp(boltRed, half3(1.0, 0.12, 0.02), petal * 0.15)) : colour;
+                colour = drive > 0.5 ? half3(0.275, 0.258, 0.338) : colour;
                 // the game's dust #8f8b9d
                 colour = dust > 0.5 ? half3(0.275, 0.258, 0.338) : colour;
                 half alpha = (1.0 - t * t) * (kind == 2.0 ? 1.0 : 0.95);
                 alpha = coin > 0.5 || debris > 0.5 ? 1.0 - pow(t, 8.0) : alpha;
-                alpha = dust > 0.5 ? 1.0 - pow(t, 6.0) : alpha;
+                alpha = dust > 0.5 || drive > 0.5 ? 1.0 - pow(t, 6.0) : alpha;
+                alpha = bolt > 0.5 ? (petal > 4.5 ? (petal < 5.5 ? 0.9 : 1.0) * (1.0 - impactT * impactT) : 1.0) : alpha;
                 alpha = soot > 0.5 ? 1.0 - t * t * t : alpha;
                 alpha = charge > 0.5 ? (isPetal > 0.5 ? 1.0 : 0.6 + 0.4 * t) : alpha;
 
@@ -225,10 +263,14 @@ Shader "MobControl/Puff"
                 output.cloud = float3(fmod(cellIndex, 4.0), floor(cellIndex / 4.0), max(smoke, soot));
                 // the game leaves grey-beige dust behind its wheels, not white clouds
                 output.colour = smoke > 0.5 ? half4(0.8, 0.76, 0.72, (1.0 - t * t) * 0.9) : output.colour;
-                output.star = (charge > 0.5 && isPetal > 0.5) ? 1.0 : kind == 5.0 ? 1.0 : (kind == 4.0 && isPetal > 0.5) ? 1.0 : mark > 0.5 ? 1.0 : 0.0;
+                output.star = (charge > 0.5 && isPetal > 0.5) ? 1.0 : kind == 5.0 ? 1.0 : mark > 0.5 ? 1.0 : 0.0;
                 output.form = (cube > 0.5 || debris > 0.5) ? 1.0 : (tower > 0.5 && isPetal < 0.5) ? 2.0 : coin > 0.5 ? 3.0
-                    : (splash > 0.5 && (isPetal < 0.5 || tinted > 0.5)) ? 4.0 : (splash > 0.5 || dust > 0.5) ? 5.0
-                    : ((explode > 0.5 || kind == 4.0) && isPetal < 0.5) ? 6.0 : 0.0;
+                    : ((splash > 0.5 && (isPetal < 0.5 || tinted > 0.5)) || (bolt > 0.5 && petal > 5.5)) ? 4.0 : (splash > 0.5 || dust > 0.5 || drive > 0.5) ? 5.0
+                    : ((explode > 0.5 && isPetal < 0.5) || (kind == 4.0 && petal < 1.5)) ? 6.0 : (bolt > 0.5 && petal < 0.5) ? 7.0 : 0.0;
+                // the fireball's white heart sits toward where it flies: its way on screen, in the cloud slot (no cloud here)
+                float3 way = boltTo - _BoltFrom.xyz;
+                float2 wayOnScreen = float2(dot(way, right), dot(way, up));
+                output.cloud.xy = (bolt > 0.5 && petal < 0.5) ? wayOnScreen / max(length(wayOnScreen), 0.001) : output.cloud.xy;
                 return output;
             }
 
@@ -246,6 +288,14 @@ Shader "MobControl/Puff"
                 half ring = saturate((0.16 - abs(d - 0.75)) * 12.0);
                 shape = input.form > 1.5 ? ring : input.form > 0.5 ? square : shape;
                 half3 tint = input.form > 0.5 && input.form < 1.5 ? lerp(0.75, 1.15, saturate(input.corner.y * 0.5 + 0.5)) : 1.0;
+                if (input.form > 6.5)
+                {
+                    // the fireball: a flat red ball with a white heart toward the front, a thin darker rim
+                    half ballA = saturate((0.95 - d) * 8.0);
+                    half heart = saturate((0.34 - length(input.corner - input.cloud.xy * 0.32)) * 10.0);
+                    half3 ballRgb = lerp(input.colour.rgb * lerp(0.55, 1.0, saturate((0.95 - d) * 6.0)), half3(1.0, 1.0, 1.0), heart);
+                    return half4(ballRgb, input.colour.a * ballA);
+                }
                 if (input.form > 2.5)
                 {
                     // a jagged star: nine spikes of uneven length round a fat heart

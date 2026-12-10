@@ -19,6 +19,8 @@ namespace MobControl.Gameplay
         private float _turretYaw;
         private float _aimYaw;
         private float _turretKick;
+        // the two barrels take turns, as the game's twin gun
+        private float _barrel = 1f;
         // a champion's blow: an anime hit, strobing white, a hard squash and a big shake (Smash), counts down from 1
         private float _smash;
         // a wave's throw: winding up (anticipation) for _windupLength, then the launch spring (_launch counts down)
@@ -73,9 +75,22 @@ namespace MobControl.Gameplay
 
         public Vector3 LabelPoint
         {
-            // on the black sign of its front (GameModels.BuildTower, local y 1.6, z -1.08, scaled), as the game's HP sign
-            get { return (_basePosition + new Vector3(0f, 1.6f * transform.localScale.y, -1.1f * transform.localScale.z)); }
+            // the centre of the black sign on its front (GameModels.BuildTower), so the HP reads as printed on it and
+            // rides along when it bobs or squashes
+            get { return (transform.TransformPoint(new Vector3(0f, SIGN_Y, SIGN_Z))); }
         }
+
+        /// <summary>The sign's top edge (world), for the HUD to size the HP text to it.</summary>
+        public Vector3 SignTop
+        {
+            get { return (transform.TransformPoint(new Vector3(0f, SIGN_Y + SIGN_HALF_HEIGHT, SIGN_Z))); }
+        }
+
+        // where GameModels.BuildTower puts the black sign (local)
+        private const float SIGN_Y = 1.6f;
+        private const float SIGN_Z = -1.09f;
+        private const float SIGN_HALF_HEIGHT = 0.3f;
+        private static readonly int s_fresnelId = Shader.PropertyToID("_Fresnel");
 
         public void Init(int hp)
         {
@@ -111,7 +126,8 @@ namespace MobControl.Gameplay
         {
             get
             {
-                Vector3 local = new Vector3(0f, 2.6f * _baseScale.y, -1.3f * _baseScale.z);
+                // the bore of the barrel whose turn it is (GameModels.BuildTower)
+                Vector3 local = new Vector3(_barrel * 0.37f * _baseScale.x, 2.6f * _baseScale.y, -1.5f * _baseScale.z);
                 return (_basePosition + Quaternion.Euler(0f, _turretYaw, 0f) * local);
             }
         }
@@ -119,6 +135,7 @@ namespace MobControl.Gameplay
         public void Fired()
         {
             _turretKick = 1f;
+            _barrel = -_barrel;
         }
 
         /// <summary>A heavy blow (a champion): strobes white three times, squashes hard, shakes, hops.</summary>
@@ -154,10 +171,11 @@ namespace MobControl.Gameplay
             if (_turret != null)
             {
                 _turretYaw = Mathf.MoveTowardsAngle(_turretYaw, _aimYaw, 420f * dt);
-                _turretKick = Mathf.Max(0f, _turretKick - dt * 6f);
-                // fired: it jerks back along its aim, then settles
-                Vector3 back = Quaternion.Euler(0f, _turretYaw, 0f) * new Vector3(0f, 0f, 0.25f * _turretKick * _turretKick);
-                _turret.localRotation = Quaternion.Euler(0f, _turretYaw, 0f);
+                _turretKick = Mathf.Max(0f, _turretKick - dt * 5f);
+                // fired: it jerks back along its aim and twists toward the barrel that fired, then settles
+                float kick = _turretKick * _turretKick;
+                Vector3 back = Quaternion.Euler(0f, _turretYaw, 0f) * new Vector3(0f, 0.04f * kick, 0.32f * kick);
+                _turret.localRotation = Quaternion.Euler(0f, _turretYaw - _barrel * 7f * kick, 0f);
                 _turret.localPosition = back;
             }
             if (_collapse >= 0f)
@@ -240,21 +258,23 @@ namespace MobControl.Gameplay
                 for (int i = 0; i < _materials.Length; i++)
                 {
                     _materials[i].SetColor(_baseColorId, Color.Lerp(_baseColors[i], new Color(1.5f, 0.55f, 0.45f), warm * 0.45f));
+                    _materials[i].SetFloat(s_fresnelId, 0f);
                 }
             }
             if (_punch > 0f)
             {
                 _punch = Mathf.Max(0f, _punch - dt * 5f);
                 float p = _punch * _punch;
-                // the game's hit flash is a hard white blink, not a soft fade: full white for the first frames
-                float flash = Mathf.Clamp01((_punch - 0.7f) / 0.2f);
+                // the game's hit flash is a short blink that keeps the colours readable: brighter, with a white rim
+                float flash = Mathf.Clamp01((_punch - 0.6f) / 0.25f);
                 transform.localScale = new Vector3(_baseScale.x * (1f + 0.12f * p), _baseScale.y * (1f - 0.10f * p), _baseScale.z * (1f + 0.12f * p));
                 // and shakes, as the game's tower does under fire
                 transform.position += new Vector3(Mathf.Sin(_idle * 70f) * 0.09f * p, 0f, Mathf.Sin(_idle * 53f) * 0.05f * p);
                 for (int i = 0; i < _materials.Length; i++)
                 {
-                    // flashes white on each blow, as the game's tower
-                    _materials[i].SetColor(_baseColorId, Color.Lerp(_baseColors[i], new Color(8f, 8f, 8f), flash * 0.85f));
+                    // a light flash (a champion's Smash is the one that turns it all white)
+                    _materials[i].SetColor(_baseColorId, Color.Lerp(_baseColors[i], new Color(2f, 2f, 2f), flash * 0.45f));
+                    _materials[i].SetFloat(s_fresnelId, flash * 1.6f);
                 }
             }
             if (_smash > 0f && _collapse < 0f)

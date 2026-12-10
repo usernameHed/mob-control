@@ -96,29 +96,36 @@ namespace MobControl.EditorTools
             {
                 parts.Add(PrimitiveType.Cube, PartsMesh.At(new Vector3(i * 0.15f, 1.0f, -1.08f), new Vector3(0f, 0f, -20f), new Vector3(0.12f, 0.26f, 0.06f)), T_RED);
             }
-            parts.Add(PrimitiveType.Cube, PartsMesh.At(new Vector3(0f, 1.6f, -1.04f), Vector3.zero, new Vector3(1.6f, 0.52f, 0.08f)), T_DARK);
+            // the sign as the game's: nearly the body's width, tall enough for big white numbers (Tower.SIGN_*)
+            parts.Add(PrimitiveType.Cube, PartsMesh.At(new Vector3(0f, 1.6f, -1.04f), Vector3.zero, new Vector3(1.78f, 0.6f, 0.08f)), T_DARK);
             // the red collar, standing out under the eyes as in the game
             parts.Add(PrimitiveType.Cylinder, PartsMesh.At(new Vector3(0f, 2.12f, -0.1f), Vector3.zero, new Vector3(2.2f, 0.13f, 2.2f)), T_RED);
-            // the turret (its own mesh: it turns to fire at blue soldiers near the tower): the eyes' grey box and its
-            // two pale square eyes with dark glass, the drum, the dome, the antennas
+            // the turret (its own mesh: it turns to fire at blue soldiers near the tower), the game's gun pod: an
+            // eight-sided drum with a bevelled top, two square barrels sticking out of a dark panel at its front, red
+            // ear pads on its sides, the dome and the antennas
             PartsMesh body = parts;
             parts = new PartsMesh();
-            parts.Add(PrimitiveType.Cube, PartsMesh.At(new Vector3(0f, 2.6f, -0.5f), Vector3.zero, new Vector3(1.8f, 0.84f, 1.2f)), T_GREY);
+            Mesh drum = Prism(8, 1.0f, 1.0f, 0.86f);
+            Mesh bevel = Prism(8, 1.0f, 0.84f, 0.16f);
+            parts.Add(drum, PartsMesh.At(new Vector3(0f, 2.22f, 0.1f), Vector3.zero, Vector3.one), T_TRIM);
+            parts.Add(bevel, PartsMesh.At(new Vector3(0f, 3.08f, 0.1f), Vector3.zero, Vector3.one), T_GREY);
+            parts.Add(PrimitiveType.Cube, PartsMesh.At(new Vector3(0f, 2.62f, -0.78f), Vector3.zero, new Vector3(1.5f, 0.72f, 0.3f)), T_DARK);
             for (int side = -1; side <= 1; side += 2)
             {
-                parts.Add(PrimitiveType.Cube, PartsMesh.At(new Vector3(side * 0.43f, 2.6f, -1.1f), Vector3.zero, new Vector3(0.76f, 0.66f, 0.2f)), T_WALL);
-                parts.Add(PrimitiveType.Cube, PartsMesh.At(new Vector3(side * 0.43f, 2.6f, -1.21f), Vector3.zero, new Vector3(0.44f, 0.38f, 0.04f)), T_TRIM);
+                // a square tube: pale walls round a dark bore, long enough to read from the steep camera
+                parts.Add(PrimitiveType.Cube, PartsMesh.At(new Vector3(side * 0.37f, 2.6f, -1.12f), Vector3.zero, new Vector3(0.6f, 0.56f, 0.7f)), T_WALL);
+                parts.Add(PrimitiveType.Cube, PartsMesh.At(new Vector3(side * 0.37f, 2.6f, -1.46f), Vector3.zero, new Vector3(0.38f, 0.34f, 0.04f)), T_DARK);
+                parts.Add(PrimitiveType.Cube, PartsMesh.At(new Vector3(side * 1.02f, 2.7f, 0.1f), Vector3.zero, new Vector3(0.12f, 0.42f, 0.4f)), T_RED);
             }
-            // drum, dark trim, red dome with a lighter top
-            parts.Add(PrimitiveType.Cylinder, PartsMesh.At(new Vector3(0f, 2.75f, 0.1f), Vector3.zero, new Vector3(2.05f, 0.5f, 2.05f)), T_GREY);
-            parts.Add(PrimitiveType.Cylinder, PartsMesh.At(new Vector3(0f, 3.27f, 0.1f), Vector3.zero, new Vector3(1.85f, 0.04f, 1.85f)), T_DARK);
-            parts.Add(PrimitiveType.Cylinder, PartsMesh.At(new Vector3(0f, 3.42f, 0.1f), Vector3.zero, new Vector3(1.75f, 0.14f, 1.75f)), T_RED);
-            parts.Add(PrimitiveType.Sphere, PartsMesh.At(new Vector3(0f, 3.54f, 0.1f), Vector3.zero, new Vector3(1.75f, 0.4f, 1.75f)), T_RED);
-            parts.Add(PrimitiveType.Cylinder, PartsMesh.At(new Vector3(0f, 3.73f, 0.1f), Vector3.zero, new Vector3(1.1f, 0.02f, 1.1f)), T_REDLIGHT);
+            // dark trim, red dome with a lighter top
+            parts.Add(PrimitiveType.Cylinder, PartsMesh.At(new Vector3(0f, 3.25f, 0.1f), Vector3.zero, new Vector3(1.54f, 0.03f, 1.54f)), T_DARK);
+            parts.Add(PrimitiveType.Cylinder, PartsMesh.At(new Vector3(0f, 3.38f, 0.1f), Vector3.zero, new Vector3(1.5f, 0.12f, 1.5f)), T_RED);
+            parts.Add(PrimitiveType.Sphere, PartsMesh.At(new Vector3(0f, 3.5f, 0.1f), Vector3.zero, new Vector3(1.5f, 0.38f, 1.5f)), T_RED);
+            parts.Add(PrimitiveType.Cylinder, PartsMesh.At(new Vector3(0f, 3.68f, 0.1f), Vector3.zero, new Vector3(0.92f, 0.02f, 0.92f)), T_REDLIGHT);
             // antennas at the back corners
             for (int side = -1; side <= 1; side += 2)
             {
-                parts.Add(PrimitiveType.Cylinder, PartsMesh.At(new Vector3(side * 0.98f, 3.6f, 0.55f), Vector3.zero, new Vector3(0.08f, 0.75f, 0.08f)), T_DARK);
+                parts.Add(PrimitiveType.Cylinder, PartsMesh.At(new Vector3(side * 0.86f, 3.6f, 0.62f), Vector3.zero, new Vector3(0.08f, 0.75f, 0.08f)), T_DARK);
             }
             tower = SceneryMeshes.SaveCopy(body.ToMesh("Game_Tower"));
             turret = SceneryMeshes.SaveCopy(parts.ToMesh("Game_TowerTurret"));
@@ -129,6 +136,54 @@ namespace MobControl.EditorTools
                 new Color(0.6f, 0.08f, 0.14f), new Color(1f, 0.42f, 0.46f), new Color(0.42f, 0.38f, 0.43f), Color.white,
             };
             palette = SavePalette(PartsMesh.Palette(colours), "Palette_Tower.png");
+        }
+
+        /// <summary>A flat-sided prism along y, from y 0 to `height`: `sides` faces, `bottom` and `top` its apothems (a
+        /// smaller top makes a bevel), a flat face toward -z, a top cap. The game's gun pod is faceted, not round.</summary>
+        private static Mesh Prism(int sides, float bottom, float top, float height)
+        {
+            System.Collections.Generic.List<Vector3> vertices = new System.Collections.Generic.List<Vector3>();
+            System.Collections.Generic.List<int> triangles = new System.Collections.Generic.List<int>();
+            float step = Mathf.PI * 2f / sides;
+            float corner = 1f / Mathf.Cos(step * 0.5f);
+            for (int i = 0; i < sides; i++)
+            {
+                float a0 = -Mathf.PI * 0.5f - step * 0.5f + i * step;
+                float a1 = a0 + step;
+                Vector3 d0 = new Vector3(Mathf.Cos(a0), 0f, Mathf.Sin(a0)) * corner;
+                Vector3 d1 = new Vector3(Mathf.Cos(a1), 0f, Mathf.Sin(a1)) * corner;
+                int first = vertices.Count;
+                vertices.Add(d0 * bottom);
+                vertices.Add(d1 * bottom);
+                vertices.Add(d1 * top + Vector3.up * height);
+                vertices.Add(d0 * top + Vector3.up * height);
+                triangles.Add(first); triangles.Add(first + 2); triangles.Add(first + 1);
+                triangles.Add(first); triangles.Add(first + 3); triangles.Add(first + 2);
+            }
+            int centre = vertices.Count;
+            vertices.Add(Vector3.up * height);
+            for (int i = 0; i < sides; i++)
+            {
+                float a0 = -Mathf.PI * 0.5f - step * 0.5f + i * step;
+                float a1 = a0 + step;
+                int first = vertices.Count;
+                vertices.Add(new Vector3(Mathf.Cos(a0), 0f, Mathf.Sin(a0)) * corner * top + Vector3.up * height);
+                vertices.Add(new Vector3(Mathf.Cos(a1), 0f, Mathf.Sin(a1)) * corner * top + Vector3.up * height);
+                triangles.Add(centre); triangles.Add(first + 1); triangles.Add(first);
+            }
+            // split vertices, so flat normals per face
+            Vector3[] flat = new Vector3[triangles.Count];
+            int[] indices = new int[triangles.Count];
+            for (int i = 0; i < triangles.Count; i++)
+            {
+                flat[i] = vertices[triangles[i]];
+                indices[i] = i;
+            }
+            Mesh mesh = new Mesh();
+            mesh.vertices = flat;
+            mesh.triangles = indices;
+            mesh.RecalculateNormals();
+            return (mesh);
         }
 
         private static Texture2D SavePalette(Texture2D texture, string name)

@@ -810,7 +810,8 @@ namespace MobControl.Gameplay
             _puffs.Burst(state.X[target], state.Z[target], PuffRenderer.BOLT, _fxTime);
             _tower.Fired();
             _boltTarget = target;
-            _boltHitAt = _time + 0.25f;
+            // the fireball's flight (Puff.shader BOLT_FLIGHT): the soldier dies as it lands
+            _boltHitAt = _time + 0.4f;
         }
 
         /// <summary>A few soldiers out of the tower's door, fast at first, as if shot out.</summary>
@@ -1086,7 +1087,8 @@ namespace MobControl.Gameplay
         private float _driveFrom;
         private float _driveTo;
         private float _driveStartX;
-        private float _dustAt;
+        // the road the drive's dust has covered so far: one burst per stretch, however fast the cannon goes
+        private float _dustZ;
 
         /// <summary>The soldiers left on the level pop away with it, a few a frame, each in a small puff.</summary>
         private void PopCrowd()
@@ -1139,7 +1141,7 @@ namespace MobControl.Gameplay
             _driveFrom = from;
             _driveTo = to;
             _driveStartX = _cannon.X;
-            _dustAt = 0f;
+            _dustZ = from;
         }
 
         // smootherstep: eases in and out with no jerk at either end
@@ -1178,11 +1180,18 @@ namespace MobControl.Gameplay
                 _cannon.HullYaw = 90f * (1f - Ease((t - arrive) / 0.35f));
             }
             float speed = (_cannon.DriveZ - before) / Mathf.Max(dt, 0.0001f);
-            if (speed > 1.5f && t >= _dustAt)
+            if (speed > 1.5f)
             {
-                // one burst draws both wheels' lines
-                _dustAt = t + 0.13f;
-                _puffs.Burst(_cannon.X, _cannon.DriveZ - 0.5f, PuffRenderer.DUST, _fxTime);
+                // one burst draws both wheels' lines over a stretch of road; at full speed a frame covers several
+                while (_cannon.DriveZ - _dustZ >= PuffRenderer.DRIVE_DUST_STEP)
+                {
+                    _dustZ += PuffRenderer.DRIVE_DUST_STEP;
+                    _puffs.Burst(_cannon.X, _dustZ - 0.5f, PuffRenderer.DRIVE_DUST, _fxTime);
+                }
+            }
+            else
+            {
+                _dustZ = _cannon.DriveZ;
             }
 
             if (t < start + 2.25f)
@@ -1256,6 +1265,8 @@ namespace MobControl.Gameplay
                 {
                     // fresh out of the cannon: white, back to blue in a quarter second; the champion always glows
                     float flash = age < FLASH_TIME ? 1f - age / FLASH_TIME : 0f;
+                    // a gate's clone pops white, only a cannon shot glows gold (negative: Crowd.shader tells them apart)
+                    flash = s.GateMask[i] != 0 ? -flash : flash;
                     if (s.Kind[i] == CrowdState.GIANT)
                     {
                         if (now >= _trailAt)

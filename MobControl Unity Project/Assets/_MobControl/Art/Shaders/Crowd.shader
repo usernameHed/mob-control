@@ -61,7 +61,7 @@ Shader "MobControl/Crowd"
             {
                 float3 position : POSITION;
                 float3 normal : NORMAL;
-                float2 swing : TEXCOORD0; // x: -1, 0 or 1 (which way the limb swings), 2 the shadow disc; y: the soldier's index
+                float2 swing : TEXCOORD0; // x: -1, 0 or 1 (which way the limb swings), 2 the shadow disc, 3 the head; y: the soldier's index
                 float2 joint : TEXCOORD1; // the joint's height and depth in the rest pose
                 half4 colour : COLOR;     // r: baked ambient occlusion
             };
@@ -86,8 +86,12 @@ Shader "MobControl/Crowd"
             Varyings Vert(Attributes input)
             {
                 float4 unit = _Units[(int)input.swing.y];
-                float shade = input.swing.x > 1.5 ? 1.0 : 0.0;
-                float direction = input.swing.x * (1.0 - shade);
+                // tag 2: the shadow disc; tag 3: the head, built around the camera's view (SoldierBaker.CatHead), so it is
+                // never turned round for the team facing the camera, only moved with the body (its centre's depth in
+                // joint.y). Plain arithmetic, no step pair (see Frag).
+                float head = saturate((input.swing.x - 2.5) * 4.0);
+                float shade = saturate((input.swing.x - 1.5) * 4.0) - head;
+                float direction = input.swing.x * (1.0 - shade - head);
                 float stride = sin(unit.z);
 
                 // Turn the limb around its joint, around the side axis (forward and back).
@@ -100,11 +104,17 @@ Shader "MobControl/Crowd"
 
                 // Up twice per stride, once per foot; the shadow stays on the ground.
                 position.y += abs(stride) * _Bob * (1.0 - shade);
-                position.xz *= _Facing;
-                normal.xz *= _Facing;
+                position.x = lerp(position.x * _Facing, position.x, head);
+                normal.x = lerp(normal.x * _Facing, normal.x, head);
+                position.z = lerp(position.z * _Facing, position.z + (_Facing - 1.0) * input.joint.y, head);
+                normal.z = lerp(normal.z * _Facing, normal.z, head);
                 position = position * unit.w + float3(unit.x, 0.0, unit.y);
                 // fresh out of the cannon it is thrown in a small arc and lands (the flash counts its first 0.4 s down)
-                float fresh = saturate(floor(unit.z / 6.2831853) / 31.0);
+                // levels 32-63: a gate's clone (CrowdGpuRenderer), same arc, coloured apart
+                float level = floor(unit.z / 6.2831853);
+                float clone = level > 31.5 ? 1.0 : 0.0;
+                level -= clone * 32.0;
+                float fresh = saturate(level / 31.0);
                 position.y += sin(fresh * 3.1416) * _ShotLift * (1.0 - shade);
 
                 Varyings output;
@@ -114,7 +124,8 @@ Shader "MobControl/Crowd"
                 output.ao = input.colour.r;
                 output.accent = input.colour.b;
                 output.height = saturate(input.position.y / 1.15);
-                output.flash = floor(unit.z / 6.2831853) / 31.0;
+                // negative for a clone
+                output.flash = (level / 31.0) * (1.0 - 2.0 * clone);
                 // a giant is drawn at least twice a soldier's size (Game: size 3): the champion's own colours
                 output.giant = step(1.8, unit.w);
                 return output;
@@ -136,30 +147,41 @@ Shader "MobControl/Crowd"
                 half3 baseColour = lerp(_BaseColor.rgb, _GiantColor.rgb, input.giant);
                 half3 shadeColour = lerp(_ShadeColor.rgb, _GiantShadeColor.rgb, input.giant);
                 half3 lightColour = lerp(_LightColor.rgb, _GiantLightColor.rgb, input.giant);
-                // the game's soldiers sit mostly in their team colour, the deep shade only under and away from the sun
-                half3 lit = lerp(shadeColour, baseColour, smoothstep(-0.1, 0.45, light + up * 0.45));
-                lit = lerp(lit, lightColour, smoothstep(0.5, 0.95, max(up, light * 0.8)));
-                // the game's soldier heads catch a small near-white sheen on their crown (#eef6fc on the blue): a spot,
-                // not the whole top, or the crowd seen from above turns pale
-                lit = lerp(lit, half3(0.94, 0.97, 1.0), smoothstep(0.93, 1.0, up) * step(0.72, input.height) * (1.0 - input.giant) * 0.45);
-                // baked: occlusion (arms against the body, under the head) and a darker bottom near the sand, pulling
-                // toward the shade colour rather than black
-                // light enough that the bulk of a soldier stays its team colour (the game's median is its base colour)
+                // the champion (giants): its own ramp, sheen and gloss, as tuned on the game's brute
+                half3 champ = lerp(shadeColour, baseColour, smoothstep(-0.1, 0.45, light + up * 0.45));
+                champ = lerp(champ, lightColour, smoothstep(0.5, 0.95, max(up, light * 0.8)));
                 half ao = lerp(0.72, 1.0, saturate(input.ao * 1.3)) * lerp(0.88, 1.0, saturate(input.height * 1.8));
-                lit = lerp(shadeColour * 0.8, lit, ao);
-                // the shine: a tight white spot toward the sun, and a thin bright rim on the top edges
+                champ = lerp(shadeColour * 0.8, champ, ao);
                 half3 halfway = normalize(sun.direction + toCamera);
                 half spot = pow(saturate(dot(n, halfway)), 64.0) * 0.35;
                 half rim = pow(1.0 - saturate(dot(n, toCamera)), 3.0) * saturate(n.y + 0.3) * 0.5;
-                // the champion is glossy metal: a hard bright spot and a strong rim
-                lit += spot * (1.0 + input.giant * 2.5) * half3(1.0, 1.0, 1.0) + rim * lightColour * (1.0 + input.giant);
-                // a thin darker edge at the very outline, where the surface turns away from the camera
+                champ += spot * 3.5 + rim * lightColour * 2.0;
                 half edge = 1.0 - saturate(dot(n, toCamera));
                 edge = edge * edge * edge * edge * edge * edge;
-                lit = lerp(lit, shadeColour * 0.7, edge * 0.6);
-                // just shot: gold, then white, then its own colour (the game's pop out of the cannon)
+                champ = lerp(champ, shadeColour * 0.7, edge * 0.6);
+
+                // the soldier, as the game's (measured on its packed crowd: 5% #0e489e, 25% #0063ec, median #048fff,
+                // 75% #05aeff, 95% #03edfa): saturated all over, lit from the screen's top left whatever the sun does
+                // (the game's heads are cyan on their upper left edge, deep blue at the bottom right), so the cat
+                // head's crown and ears catch the bright cyan and its lower half sinks into deep blue
+                half3 screenLight = normalize(UNITY_MATRIX_V[1].xyz * 0.85 - UNITY_MATRIX_V[0].xyz * 0.45 + toCamera * 0.3);
+                half key = dot(n, screenLight);
+                half3 deep = lerp(shadeColour, baseColour, 0.65);
+                half3 soldier = lerp(shadeColour, deep, smoothstep(-0.45, 0.0, key));
+                soldier = lerp(soldier, baseColour, smoothstep(0.1, 0.4, key));
+                soldier = lerp(soldier, lerp(baseColour, lightColour, 0.25), smoothstep(0.5, 0.75, key));
+                soldier = lerp(soldier, lightColour, smoothstep(0.82, 0.97, key));
+                soldier = lerp(shadeColour, soldier, lerp(0.5, 1.0, saturate(input.ao * 1.3)));
+                half3 lit = lerp(soldier, champ, input.giant);
+                // just shot, as the game's: it leaves the barrel glowing yellow, turns orange, then back to its own colour
+                // (#ffd728 then #fa9628, linear); no white phase, the halo round it is the Puff muzzle's
+                half3 hot = lerp(half3(0.95, 0.3, 0.02), half3(1.0, 0.68, 0.02), saturate((saturate(input.flash) - 0.45) * 4.0));
+                hot = hot * (0.8 + 0.4 * light) + spot;
+                // a gate's clone keeps the old pop: gold for an instant, then white, then its own colour
+                half cloneFlash = saturate(-input.flash);
                 half3 gold = half3(1.0, 0.8, 0.25) * (0.75 + 0.35 * light);
-                half early = saturate((input.flash - 0.6) * 4.0);
+                half early = saturate((cloneFlash - 0.6) * 4.0);
+                half shotFlash = saturate(input.flash);
                 // the champion's wristbands and hair: their own glossy blue, over the yellow's rim and shine
                 half ramp = smoothstep(0.05, 0.7, light + up * 0.4);
                 half3 accent = lerp(_AccentShade.rgb, _AccentColor.rgb, ramp) + spot * 0.6;
@@ -167,7 +189,8 @@ Shader "MobControl/Crowd"
                 // plain arithmetic, no step pair: two steps multiplied made a shader Luna's WebGL export dropped
                 lit = lerp(lit, accent, saturate(input.accent * 4.0 - 3.0));
                 lit = lerp(lit, head, saturate(1.0 - abs(input.accent - 0.5) * 4.0));
-                lit = lerp(lit, half3(1.0, 1.0, 1.0), saturate(input.flash / 0.6) * 0.85);
+                lit = lerp(lit, hot, saturate(shotFlash * 3.0));
+                lit = lerp(lit, half3(1.0, 1.0, 1.0), saturate(cloneFlash / 0.6) * 0.85);
                 lit = lerp(lit, gold, early);
                 half3 colour = lerp(lit, _ShadowColor.rgb, input.shade);
                 return half4(colour, 1.0);

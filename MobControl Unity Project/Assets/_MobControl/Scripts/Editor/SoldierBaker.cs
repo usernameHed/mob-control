@@ -30,6 +30,14 @@ namespace MobControl.EditorTools
         private const float LIMB_RADIUS = 0.1f;
         private const float BODY_RADIUS = 0.24f;
         private const float HEAD_RADIUS = 0.31f;
+        // The cat head, in metres, as seen from the game's camera: half width, half height (ears not counted), half
+        // depth along the view, and how far the ear tips stand above the round outline. The camera's pitch (53 degrees)
+        // gives the view axis the head is built around.
+        private const float HEAD_WIDTH = 0.26f;
+        private const float HEAD_HEIGHT = 0.205f;
+        private const float HEAD_DEPTH = 0.23f;
+        private const float EAR_HEIGHT = 0.12f;
+        private const float VIEW_PITCH = 53f;
         // Six sides on the limbs, nine on the body: round from the game's camera without a faceted outline.
         private const int LIMB_SIDES = 6;
         private const int BODY_SIDES = 9;
@@ -184,7 +192,7 @@ namespace MobControl.EditorTools
             for (int t = 0; t < triangles.Length; t += 3)
             {
                 // the shadow disc on the sand is not part of the body
-                if (tags[triangles[t]].x > 1.5f)
+                if (IsDisc(tags[triangles[t]].x))
                 {
                     continue;
                 }
@@ -195,12 +203,18 @@ namespace MobControl.EditorTools
             float[] ao = AoBaker.Bake(vertices, mesh.normals, body, 0.35f, 0f, true);
             for (int v = 0; v < ao.Length; v++)
             {
-                if (tags[v].x > 1.5f)
+                if (IsDisc(tags[v].x))
                 {
                     ao[v] = 1f;
                 }
             }
             return (ao);
+        }
+
+        // tag 2 is the shadow disc, 3 the head (see Crowd.shader)
+        private static bool IsDisc(float tag)
+        {
+            return (tag > 1.5f && tag < 2.5f);
         }
 
         private static Vector3[][] SamplePoses(GameObject model, AnimationClip clip, int count)
@@ -323,41 +337,34 @@ namespace MobControl.EditorTools
             Vector3 head = p[(int)Joint.Neck] + neckDirection * HEAD_RADIUS * 0.85f;
             // The body starts a little above the hips so its round end does not swallow the thighs.
             Vector3 bodyBottom = Vector3.Lerp(p[(int)Joint.Hips], p[(int)Joint.Neck], 0.2f);
-            builder.Tube(new[] { bodyBottom, p[(int)Joint.Neck] }, BODY_RADIUS, BODY_SIDES);
-            // the game's head is a cat's: wider than tall, two pointed ears on its top corners leaning out; small enough
-            // that a packed crowd shows gaps, ears and limbs between heads (a full-size ball read as a carpet of circles)
-            // the game's head is a wide dome (about 1.3x the body) with two short blunt ears
-            builder.Ellipsoid(head, new Vector3(HEAD_RADIUS * 0.84f, HEAD_RADIUS * 0.66f, HEAD_RADIUS * 0.8f), 14, 9);
-            for (int side = -1; side <= 1; side += 2)
-            {
-                // the game's ears are the head's own top corners drawn up: wide, rooted inside the head, a soft round
-                // tip (small cones on top read as devil horns, Ugo 2026-12-10)
-                // big triangles rising from the top, not knobs on the corners: the game's cat silhouette
-                // leaning forward too: the camera looks down at 53 degrees, an upright cone shows as a point
-                // the ears' bases span the head's top corners, so head and ears read as one cat silhouette
-                Vector3 earBase = head + new Vector3(side * HEAD_RADIUS * 0.48f, HEAD_RADIUS * 0.3f, HEAD_RADIUS * 0.1f);
-                Vector3 earTip = head + new Vector3(side * HEAD_RADIUS * 0.8f, HEAD_RADIUS * 1.3f, HEAD_RADIUS * 0.35f);
-                builder.Cone(earBase, earTip, HEAD_RADIUS * 0.5f, 8);
-                builder.Sphere(earTip + (earBase - earTip) * 0.12f, HEAD_RADIUS * 0.15f, 6, 4);
-            }
+            // the game's body is narrow under its big head (about 0.6 of the head's width from behind)
+            builder.Tube(new[] { bodyBottom, p[(int)Joint.Neck] }, BODY_RADIUS * 0.7f, BODY_SIDES);
             builder.Tag(0f, Vector3.zero);
-            // Each arm swings with the opposite leg, as in a run. The game's arms are stubby and held out from the body,
-            // about 40 degrees below the horizontal, so from its high camera the silhouette is a head with two arms
-            // poking out beside it; the clip's idle arms hang down and hide under the head. Their swing is 1.4x a leg's
-            // (the shader takes the size of the tag as the amplitude).
+            // The game's head and ears are ONE cat-head silhouette seen from its high camera (a dome with cones on top
+            // read as horns, five tries). So the head is built around the camera's view axis: its outline across the
+            // view is the cat head drawn in 2D, its depth along the view a rounded bulge. Tag 3: the crowd shader
+            // never flips it for the team that faces the camera, so both teams show the same outline.
+            builder.CatHead(head, HEAD_WIDTH, HEAD_HEIGHT, HEAD_DEPTH, EAR_HEIGHT, VIEW_PITCH);
+            builder.Tag(3f, new Vector3(0f, head.y, head.z));
+            builder.Tag(0f, Vector3.zero);
+            // Each arm swings with the opposite leg, as in a run. The game's arms are thin and held straight out from
+            // the body, a little below the horizontal, so from its high camera they poke out on both sides under the
+            // head (thick arms angled down read as flaps). Their swing is 1.4x a leg's (the shader takes the size of
+            // the tag as the amplitude).
             for (int side = -1; side <= 1; side += 2)
             {
                 Vector3 shoulder = p[side < 0 ? (int)Joint.RShoulder : (int)Joint.LShoulder];
-                shoulder.y = Mathf.Min(shoulder.y, head.y - HEAD_RADIUS * 0.55f);
-                Vector3 outward = new Vector3(Mathf.Sign(shoulder.x == 0f ? side : shoulder.x) * Mathf.Cos(40f * Mathf.Deg2Rad), -Mathf.Sin(40f * Mathf.Deg2Rad), 0.12f).normalized;
-                Vector3 elbow = shoulder + outward * 0.14f;
-                Vector3 hand = shoulder + outward * 0.25f + new Vector3(0f, -0.02f, 0.02f);
-                builder.Tube(new[] { shoulder, elbow, hand }, LIMB_RADIUS * 1.3f, LIMB_SIDES);
+                shoulder.y = Mathf.Min(shoulder.y, head.y - HEAD_RADIUS * 0.6f);
+                shoulder.x = Mathf.Sign(shoulder.x == 0f ? side : shoulder.x) * BODY_RADIUS * 0.55f;
+                Vector3 outward = new Vector3(Mathf.Sign(shoulder.x) * Mathf.Cos(18f * Mathf.Deg2Rad), -Mathf.Sin(18f * Mathf.Deg2Rad), 0.1f).normalized;
+                Vector3 elbow = shoulder + outward * 0.15f;
+                Vector3 hand = shoulder + outward * 0.29f;
+                builder.Tube(new[] { shoulder, elbow, hand }, LIMB_RADIUS * 0.7f, LIMB_SIDES);
                 builder.Tag(side > 0 ? 1.4f : -1.4f, shoulder);
             }
-            builder.Tube(new[] { p[(int)Joint.LHip], p[(int)Joint.LKnee], p[(int)Joint.LFoot] }, LIMB_RADIUS * 1.2f, LIMB_SIDES);
+            builder.Tube(new[] { p[(int)Joint.LHip], p[(int)Joint.LKnee], p[(int)Joint.LFoot] }, LIMB_RADIUS * 0.9f, LIMB_SIDES);
             builder.Tag(-1f, p[(int)Joint.LHip]);
-            builder.Tube(new[] { p[(int)Joint.RHip], p[(int)Joint.RKnee], p[(int)Joint.RFoot] }, LIMB_RADIUS * 1.2f, LIMB_SIDES);
+            builder.Tube(new[] { p[(int)Joint.RHip], p[(int)Joint.RKnee], p[(int)Joint.RFoot] }, LIMB_RADIUS * 0.9f, LIMB_SIDES);
             builder.Tag(1f, p[(int)Joint.RHip]);
             if (!tagSwing)
             {
@@ -490,6 +497,8 @@ namespace MobControl.EditorTools
             private readonly List<int> _triangles = new List<int>();
             private readonly List<Vector2> _swing = new List<Vector2>();
             private readonly List<Vector2> _pivot = new List<Vector2>();
+            // normals set by hand (the cat head), kept over the recalculated ones
+            private readonly Dictionary<int, Vector3> _normals = new Dictionary<int, Vector3>();
             private readonly List<int> _accentFrom = new List<int>();
             private readonly List<int> _accentTo = new List<int>();
             // 1 the champion's blue, 0.5 its pink head (Crowd.shader reads the vertex colour's blue channel)
@@ -613,6 +622,91 @@ namespace MobControl.EditorTools
                 }
             }
 
+            /// <summary>
+            /// A cat head built around the camera's view axis (pitch in degrees, the camera looking down the lane): a
+            /// sphere whose poles face toward and away from the camera, its outline across the view stretched to the
+            /// cat's: a rounded box with two broad triangular ears rising from its top corners. Seen from the game's
+            /// camera, head and ears are one silhouette; the face toward the camera bulges round for the shading.
+            /// </summary>
+            public void CatHead(Vector3 centre, float halfWidth, float halfHeight, float halfDepth, float earHeight, float pitch)
+            {
+                float radians = pitch * Mathf.Deg2Rad;
+                Vector3 right = Vector3.right;
+                Vector3 up = new Vector3(0f, Mathf.Cos(radians), Mathf.Sin(radians));
+                Vector3 toCamera = new Vector3(0f, Mathf.Sin(radians), -Mathf.Cos(radians));
+                // around the outline (0 is the screen's up, clockwise): dense over the ears, sparse round the chin the
+                // body hides
+                float[] half = { 0f, 9f, 17f, 24f, 29f, 33f, 37f, 43f, 52f, 63f, 76f, 92f, 110f, 130f, 155f };
+                List<float> around = new List<float>();
+                for (int i = 0; i < half.Length; i++)
+                {
+                    around.Add(half[i]);
+                }
+                around.Add(180f);
+                for (int i = half.Length - 1; i > 0; i--)
+                {
+                    around.Add(360f - half[i]);
+                }
+                // from the camera's pole to the far one; 90 is the outline itself; the far half is never seen
+                float[] rings = { 30f, 60f, 90f, 125f, 155f };
+                int first = _vertices.Count;
+                _vertices.Add(centre + toCamera * halfDepth);
+                _normals[first] = toCamera;
+                for (int r = 0; r < rings.Length; r++)
+                {
+                    float polar = rings[r] * Mathf.Deg2Rad;
+                    for (int a = 0; a < around.Count; a++)
+                    {
+                        Vector2 outline = CatOutline(around[a], halfWidth, halfHeight, earHeight);
+                        _vertices.Add(centre + (right * outline.x + up * outline.y) * Mathf.Sin(polar) + toCamera * (Mathf.Cos(polar) * halfDepth));
+                        // shaded as the round head under the ears: the ears carry on the head's own light, as the game's,
+                        // and the outline's corners leave no creases running to the middle
+                        float t = around[a] * Mathf.Deg2Rad;
+                        Vector3 normal = right * (Mathf.Sin(polar) * Mathf.Sin(t) / halfWidth) + up * (Mathf.Sin(polar) * Mathf.Cos(t) / halfHeight) + toCamera * (Mathf.Cos(polar) / halfDepth);
+                        _normals[_vertices.Count - 1] = normal.normalized;
+                    }
+                }
+                int far = _vertices.Count;
+                _vertices.Add(centre - toCamera * halfDepth);
+                _normals[far] = -toCamera;
+                int count = around.Count;
+                for (int a = 0; a < count; a++)
+                {
+                    int next = (a + 1) % count;
+                    AddTriangle(first, first + 1 + a, first + 1 + next);
+                    for (int r = 0; r < rings.Length - 1; r++)
+                    {
+                        int i0 = first + 1 + r * count + a;
+                        int i1 = first + 1 + r * count + next;
+                        AddTriangle(i0, i0 + count, i1);
+                        AddTriangle(i1, i0 + count, i1 + count);
+                    }
+                    int last = first + 1 + (rings.Length - 1) * count;
+                    AddTriangle(far, last + next, last + a);
+                }
+            }
+
+            /// <summary>A point of the cat's outline at an angle (degrees from up, clockwise): a slightly square round
+            /// head, plus an ear on each top corner whose flanks fall straight to a broad base and whose tip is just
+            /// rounded.</summary>
+            private static Vector2 CatOutline(float degrees, float halfWidth, float halfHeight, float earHeight)
+            {
+                float t = degrees * Mathf.Deg2Rad;
+                float sx = Mathf.Sin(t);
+                float sy = Mathf.Cos(t);
+                // superellipse, exponent 2.6: rounder than a box, fuller in the corners than an ellipse
+                float n = 2.6f;
+                float r = Mathf.Pow(Mathf.Pow(Mathf.Abs(sx) / halfWidth, n) + Mathf.Pow(Mathf.Abs(sy) / halfHeight, n), -1f / n);
+                // the ear: a triangle in angle, centred 33 degrees off the top, its base 2 x 28 degrees wide
+                float fromTip = Mathf.Abs(Mathf.Abs(Mathf.DeltaAngle(0f, degrees)) - EAR_ANGLE);
+                float ear = Mathf.Clamp01(1f - Mathf.Sqrt(fromTip * fromTip + 25f) / EAR_HALF_BASE);
+                r += earHeight * ear;
+                return (new Vector2(sx * r, sy * r));
+            }
+
+            private const float EAR_ANGLE = 33f;
+            private const float EAR_HALF_BASE = 28f;
+
             /// <summary>A flat disc facing up (a fan around its centre).</summary>
             public void Disc(Vector3 centre, float radius, int sides)
             {
@@ -722,6 +816,15 @@ namespace MobControl.EditorTools
                     mesh.SetUVs(1, _pivot);
                 }
                 mesh.RecalculateNormals();
+                if (_normals.Count > 0)
+                {
+                    Vector3[] normals = mesh.normals;
+                    foreach (KeyValuePair<int, Vector3> pair in _normals)
+                    {
+                        normals[pair.Key] = pair.Value;
+                    }
+                    mesh.normals = normals;
+                }
                 mesh.RecalculateBounds();
                 return (mesh);
             }

@@ -66,6 +66,8 @@ namespace MobControl.Gameplay
 
         private string[] _hpTexts;
         private int _shownHp = -1;
+        // the sign height the tower's HP label is laid out for (GameSceneBuilder.BuildHud)
+        private const float TOWER_SIGN_LAYOUT = 40f;
         private float _meterHeight;
         private float _tutorialAlpha = 1f;
         // the hand's own clock, fed by the game's dt: it pauses with the game (Time.time would not)
@@ -337,7 +339,13 @@ namespace MobControl.Gameplay
 
             if (tower.gameObject.activeSelf && !tower.Collapsed)
             {
-                _towerPill.anchoredPosition = Project(tower.LabelPoint);
+                // printed on the tower's own black sign (the 3D model draws the plate): centred on it, scaled to its
+                // height on screen (its 40-unit font fills a 40-unit sign), so it squashes and bobs with the tower
+                Vector2 centre = Project(tower.LabelPoint);
+                float signHeight = 2f * Mathf.Abs(Project(tower.SignTop).y - centre.y);
+                float signScale = signHeight / TOWER_SIGN_LAYOUT;
+                _towerPill.anchoredPosition = centre;
+                _towerPill.localScale = new Vector3(signScale, signScale, 1f);
             }
             else if (_towerPill.gameObject.activeSelf)
             {

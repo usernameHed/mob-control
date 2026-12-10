@@ -3,13 +3,13 @@ using UnityEngine;
 namespace MobControl.Rendering
 {
     /// <summary>
-    /// The game's bursts (MobControl/Puff shader): 96 slots of 7 quads built once; starting a burst writes one float4
+    /// The game's bursts (MobControl/Puff shader): 128 slots of 7 quads built once; starting a burst writes one float4
     /// (x, z, time, kind) into the next slot, and each frame sends the time. The shader animates and fades them: no
     /// particle system, no per-particle work in JavaScript.
     /// </summary>
     public sealed class PuffRenderer : MonoBehaviour
     {
-        public const int SLOTS = 96;
+        public const int SLOTS = 128;
         // the last slots belong to the tower's explosion and coins: the win also pops every red at once, and those
         // bursts would otherwise reuse the explosion's slots before it is over
         private const int BIG_SLOTS = 16;
@@ -35,6 +35,11 @@ namespace MobControl.Rendering
         public const int DUST = 13;
         // the tower turret's shot at a blue soldier near it: flies from BoltFrom to its target
         public const int BOLT = 14;
+        // the drive's dust, as the game's: two unbroken lines of grey balls, one burst per stretch of road (not per
+        // time), so the lines stay dense at any speed; lives longer than the rail dust so the lines reach the screen's foot
+        public const int DRIVE_DUST = 15;
+        // metres of road one DRIVE_DUST burst covers (three balls a side, the shader spaces them to fill it)
+        public const float DRIVE_DUST_STEP = 1.2f;
         private const int QUADS = 7;
 
         [SerializeField] private Material _material = null;

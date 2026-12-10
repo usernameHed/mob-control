@@ -1238,10 +1238,12 @@ namespace MobControl.EditorTools
                 plates.GetArrayElementAtIndex(i).objectReferenceValue = plate.rectTransform;
             }
 
-            // the tower's hit points in a dark pill
-            Image pill = Panel(canvasRect, "Tower HP", rounded, new Color(0.08f, 0.07f, 0.10f, 0.95f), Vector2.zero, new Vector2(150f, 54f));
+            // the tower's hit points, printed on its model's black sign (the Image draws nothing: the sign is 3D);
+            // the HUD scales it to the sign's size on screen (Hud.TOWER_SIGN_LAYOUT)
+            Image pill = Panel(canvasRect, "Tower HP", null, Color.black, Vector2.zero, new Vector2(150f, 54f));
+            pill.enabled = false;
             Projected(pill.rectTransform);
-            Text hp = Label(pill.rectTransform, "Text", font, 38, Color.white, "3.0K", Vector2.zero, new Vector2(150f, 54f));
+            Text hp = Label(pill.rectTransform, "Text", font, 40, Color.white, "3.0K", new Vector2(0f, 1f), new Vector2(150f, 54f));
             hp.GetComponent<Outline>().enabled = false;
             serialized.FindProperty("_towerPill").objectReferenceValue = pill.rectTransform;
             serialized.FindProperty("_towerLabel").objectReferenceValue = hp;

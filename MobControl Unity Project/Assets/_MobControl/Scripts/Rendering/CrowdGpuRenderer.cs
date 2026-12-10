@@ -83,7 +83,9 @@ namespace MobControl.Rendering
         public void SetColor(Color color)
         {
             Initialise();
-            Color shade = Shade(color);
+            // a red soldier's shade stays a red (the game's darkest 5% are #991727): the soldier ramp leans on its shade
+            // more than the giants' does, and 0.3 turned the red crowd brown
+            Color shade = Shade(color, 0.45f);
             Color light = Light(color);
             for (int b = 0; b < _batchMaterials.Length; b++)
             {
@@ -111,6 +113,12 @@ namespace MobControl.Rendering
         /// (measured on its footage: blue #137eec shades to #0d389f, red #e8404f to #a5262e).</summary>
         private static Color Shade(Color color)
         {
+            return (Shade(color, 0.3f));
+        }
+
+        /// <param name="warmValue">How bright a red's shade stays (a fraction of its value).</param>
+        private static Color Shade(Color color, float warmValue)
+        {
             float h;
             float s;
             float v;
@@ -122,7 +130,8 @@ namespace MobControl.Rendering
             // audit 2026-12-10: the game's blue shades to #0a3492 (#012360 at its darkest), its red to a pure deep red #7d0d11, its lemon to #c79a12
             float turn = yellow ? -0.03f : cool ? 0.035f : 0f;
             // deeper than the first measure (Ugo, 2026-12-10: lights lighter, darks darker, as the game's)
-            float value = yellow ? 0.78f : cool ? 0.26f : 0.3f;
+            // blue measured again on a packed crowd (heads pass): its deepest 5% are #0e489e, a lighter navy than 0.26 gave
+            float value = yellow ? 0.78f : cool ? 0.5f : warmValue;
             return (Color.HSVToRGB(Mathf.Repeat(h + turn, 1f), Mathf.Clamp01(s + 0.15f), v * value));
         }
 
@@ -137,9 +146,10 @@ namespace MobControl.Rendering
             bool cool = h > 0.42f && h < 0.75f;
             bool yellow = h > 0.06f && h < 0.25f;
             // a yellow's top stays lemon (the champion), a red's turns a little warmer
-            float hue = cool ? Mathf.Lerp(h, 0.54f, 0.9f) : yellow ? h + 0.01f : Mathf.Repeat(h - 0.015f, 1f);
-            // audit 2026-12-10: the game's blue tops are a pale sky blue (#55cdff), its red ones a pink (#fb6580)
-            float sat = cool ? 0.66f : yellow ? Mathf.Clamp01(s * 0.95f) : Mathf.Clamp01(s * 0.7f);
+            float hue = cool ? Mathf.Lerp(h, 0.505f, 0.9f) : yellow ? h + 0.01f : Mathf.Repeat(h - 0.015f, 1f);
+            // audit 2026-12-10: the game's red tops are a pink (#fb6580); its blue tops measured again on a packed crowd
+            // (heads pass, 2026-12-10): a saturated cyan (#03edfa), the old pale sky blue washed the crowd out
+            float sat = cool ? 0.9f : yellow ? Mathf.Clamp01(s * 0.95f) : Mathf.Clamp01(s * 0.7f);
             return (Color.HSVToRGB(hue, sat, 1f));
         }
 
@@ -217,7 +227,9 @@ namespace MobControl.Rendering
             units[i].x = x;
             units[i].y = z;
             // 32 levels: fine enough for the shot's arc (Crowd.shader lifts a fresh soldier by it) to move every frame
-            units[i].z = (cycle + (int)(flash * 31.99f)) * TWO_PI;
+            // a negative flash (a gate's clone) rides 32 turns higher, so the shader can colour it apart from a shot
+            int level = (int)(Mathf.Abs(flash) * 31.99f) + (flash < 0f ? 32 : 0);
+            units[i].z = (cycle + level) * TWO_PI;
             units[i].w = scale;
             _count++;
         }
