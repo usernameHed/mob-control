@@ -67,6 +67,13 @@ about 300 lines, move the oldest entries word for word to `SESSION_HISTORY.md` (
 
 ---
 
+## 2026-12-10 (night 3): old gate digits, new sound icon, hand edits kept
+
+- Ugo: put back the previous x2/x3/x10 digits; a better sound on/off icon; he moves and scales objects by hand: keep them.
+- Done: old `GateLabel_*.png` at their old size (007ff72, published); speaker redrawn chunky with a navy outline, muted =
+  a cross (`SpriteFactory.Speaker`); `SceneTweaks` keeps his scene edits across rebuilds (tested: a moved tower survived two).
+- Never copy `Playable.unity` back from a clone over his: rebuild only through the builder, which now keeps his edits.
+
 ## 2026-12-10 (late night): cannon feel, coins, balance by play
 
 - Ugo, playing in the editor: tyre tracks no longer swing with the lean; cannon on springs (nose up pulling away, dip

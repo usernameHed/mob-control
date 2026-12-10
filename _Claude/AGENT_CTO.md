@@ -68,7 +68,9 @@ compute). What carries over is the thinking, which matters more:
   tutorial state: the hand plays over the live game until the first touch. `_autoEndAt` (40 s) forces the win.
 - **Puffs**: `PuffRenderer` + `Puff.shader`: 64 slots x 7 quads built once, one float4 per burst, animated in the shader.
 - **The scene is generated** by `Editor/GameSceneBuilder.cs` (menu `Mob Control/Setup/Build playable scene`): change the
-  builder, re-run it, never hand-edit `Playable.unity` (it would be lost at the next run).
+  builder, re-run it. Ugo's hand edits (moves, turns, sizes of 3D objects) survive a rebuild since 2026-12-10:
+  `SceneTweaks` diffs the scene against `SceneBuilt.json` (the last build) into `SceneTweaks.json` and puts them back
+  (menu `Forget my scene edits` clears them). Objects added or deleted by hand and the interface are not kept.
 - **Props look like the game's, not the kit's**: `GameModels` builds the cannon and tower from simple shapes
   (`PartsMesh`: one mesh, one 8x1 palette texture, a second palette swaps colours, e.g. the gold cannon); `Toy.shader`
   on every prop (baked AO from `AoBaker` in vertex colours, contact darkening, shaded tint, soft gloss). Editor fades:

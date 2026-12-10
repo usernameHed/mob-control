@@ -73,45 +73,108 @@ namespace MobControl.EditorTools
             Save(texture, pixels, FOLDER + "Ring.png");
         }
 
-        /// <summary>The HUD's speaker: a white speaker with two sound arcs, or crossed by a bar when the sound is off.
-        /// Drawn as distance fields so the edges are soft at any size.</summary>
+        /// <summary>The HUD's speaker, in the game's UI style (Ugo, 2026-12-10: the thin one read poorly): a chunky white
+        /// speaker with round corners and two thick sound arcs with round ends, or a white cross beside it when the
+        /// sound is off; a navy outline and a navy drop shadow, as the gate digits. Distance fields, 4x4 supersampled.</summary>
         private static void Speaker(bool off)
         {
-            int size = 96;
+            const int size = 128;
+            const int samples = 4;
+            const float outline = 0.04f;
+            Color navy = new Color(0.07f, 0.11f, 0.33f);
             Texture2D texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
             Color[] pixels = new Color[size * size];
+            float edgeSoft = 1.2f / (size * samples);
             for (int y = 0; y < size; y++)
             {
                 for (int x = 0; x < size; x++)
                 {
-                    float u = (x + 0.5f) / size - 0.5f;
-                    float v = (y + 0.5f) / size - 0.5f;
-                    // the box and the cone
-                    float box = Mathf.Max(Mathf.Abs(u + 0.3f) - 0.09f, Mathf.Abs(v) - 0.1f);
-                    float cone = Mathf.Max(Mathf.Abs(u + 0.06f) - 0.17f, Mathf.Abs(v) - (0.1f + (u + 0.23f) * 0.72f));
-                    float d = Mathf.Min(box, cone);
-                    if (!off)
+                    Color sum = Color.clear;
+                    for (int sy = 0; sy < samples; sy++)
                     {
-                        // two arcs to the right of the cone
-                        float r = Mathf.Sqrt((u + 0.1f) * (u + 0.1f) + v * v);
-                        float arcs = Mathf.Min(Mathf.Abs(r - 0.28f), Mathf.Abs(r - 0.4f)) - 0.035f;
-                        if (u > -0.02f && Mathf.Abs(v) < (u + 0.1f) * 1.1f)
+                        for (int sx = 0; sx < samples; sx++)
                         {
-                            d = Mathf.Min(d, arcs);
+                            float u = (x + (sx + 0.5f) / samples) / size - 0.5f;
+                            float v = (y + (sy + 0.5f) / samples) / size - 0.5f;
+                            float d = SpeakerGlyph(u, v, off);
+                            float shadowD = SpeakerGlyph(u, v + 0.03f, off);
+                            float fill = Mathf.Clamp01(0.5f - d / edgeSoft);
+                            float edge = Mathf.Clamp01(0.5f - (d - outline) / edgeSoft);
+                            float shadow = Mathf.Clamp01(0.5f - (shadowD - outline) / edgeSoft) * 0.55f;
+                            // a faint warm-to-cool shade at the bottom of the white, as the game's digits
+                            float low = Mathf.Clamp(-v - 0.05f, 0f, 0.3f);
+                            Color white = new Color(1f - 0.35f * low, 1f - 0.2f * low, 1f);
+                            Color rgb = edge > 0.001f ? Color.Lerp(navy, white, fill) : navy;
+                            rgb.a = Mathf.Max(edge, shadow);
+                            sum += rgb;
                         }
                     }
-                    float a = Mathf.Clamp01(0.5f - d * size * 0.9f);
-                    if (off)
-                    {
-                        // a bar across, with a dark gap round it so it reads over the speaker
-                        float bar = Mathf.Abs(u + v) * 0.7071f - 0.03f;
-                        float gap = Mathf.Clamp01(0.5f - (bar - 0.04f) * size * 0.9f);
-                        a = Mathf.Max(a * (1f - gap), Mathf.Clamp01(0.5f - bar * size * 0.9f));
-                    }
-                    pixels[y * size + x] = new Color(1f, 1f, 1f, a);
+                    pixels[y * size + x] = sum / (samples * samples);
                 }
             }
             Save(texture, pixels, FOLDER + (off ? "SoundOff.png" : "SoundOn.png"));
+        }
+
+        /// <summary>Signed distance to the speaker glyph (negative inside), in the icon's -0.5..0.5 square.</summary>
+        private static float SpeakerGlyph(float u, float v, bool off)
+        {
+            const float scale = 0.8f;
+            u = u * scale + (off ? 0.03f : 0f);
+            v *= scale;
+            float body = RoundBox(u + 0.25f, v, 0.075f, 0.1f, 0.035f);
+            // the cone: a trapezoid widening to the right, its corners rounded by an inset
+            const float x0 = -0.2f;
+            const float x1 = 0.03f;
+            const float h0 = 0.1f;
+            const float h1 = 0.25f;
+            const float round = 0.035f;
+            float slope = (h1 - h0) / (x1 - x0);
+            float h = h0 + (h1 - h0) * Mathf.Clamp01((u - x0) / (x1 - x0)) - round;
+            float side = (Mathf.Abs(v) - h) / Mathf.Sqrt(1f + slope * slope);
+            float cone = Mathf.Max(Mathf.Max(side, x0 + round - u), u - (x1 - round)) - round;
+            float d = Mathf.Min(body, cone);
+            if (off)
+            {
+                const float cx = 0.25f;
+                const float arm = 0.1f;
+                float cross = Mathf.Min(Segment(u, v, cx - arm, -arm, cx + arm, arm), Segment(u, v, cx - arm, arm, cx + arm, -arm)) - 0.045f;
+                d = Mathf.Min(d, cross);
+            }
+            else
+            {
+                d = Mathf.Min(d, Arc(u, v, 0.02f, 0.15f, 0.042f, 0.85f));
+                d = Mathf.Min(d, Arc(u, v, 0.02f, 0.29f, 0.042f, 0.85f));
+            }
+            return (d / scale);
+        }
+
+        private static float RoundBox(float u, float v, float halfX, float halfY, float radius)
+        {
+            float qx = Mathf.Abs(u) - halfX + radius;
+            float qy = Mathf.Abs(v) - halfY + radius;
+            float outside = new Vector2(Mathf.Max(qx, 0f), Mathf.Max(qy, 0f)).magnitude;
+            return (outside + Mathf.Min(Mathf.Max(qx, qy), 0f) - radius);
+        }
+
+        private static float Segment(float u, float v, float ax, float ay, float bx, float by)
+        {
+            Vector2 p = new Vector2(u - ax, v - ay);
+            Vector2 ab = new Vector2(bx - ax, by - ay);
+            float t = Mathf.Clamp01(Vector2.Dot(p, ab) / ab.sqrMagnitude);
+            return ((p - ab * t).magnitude);
+        }
+
+        /// <summary>A sound arc round (cx, 0) opening to the right, half-angle limit in radians, round ends.</summary>
+        private static float Arc(float u, float v, float cx, float radius, float thickness, float limit)
+        {
+            float angle = Mathf.Atan2(v, u - cx);
+            if (Mathf.Abs(angle) < limit)
+            {
+                return (Mathf.Abs(new Vector2(u - cx, v).magnitude - radius) - thickness);
+            }
+            Vector2 end = new Vector2(cx + radius * Mathf.Cos(limit), radius * Mathf.Sin(limit));
+            float cap = Mathf.Min(new Vector2(u - end.x, v - end.y).magnitude, new Vector2(u - end.x, v + end.y).magnitude);
+            return (cap - thickness);
         }
 
         /// <summary>The tutorial finger's motion streak: thick and solid at its head (right), thinning and fading to its

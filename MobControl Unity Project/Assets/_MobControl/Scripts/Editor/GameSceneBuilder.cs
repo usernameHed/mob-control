@@ -43,6 +43,8 @@ namespace MobControl.EditorTools
         [MenuItem("Mob Control/Setup/Build playable scene")]
         public static void Build()
         {
+            // Ugo's hand edits of the last scene (moves, turns, sizes) are kept and put back after the rebuild
+            SceneTweaks.Capture(SCENE);
             if (AssetDatabase.LoadAssetAtPath<Sprite>(ROOT + "/UI/Hand.png") == null || AssetDatabase.LoadAssetAtPath<Sprite>(ROOT + "/UI/Swish.png") == null || AssetDatabase.LoadAssetAtPath<Sprite>(ROOT + "/UI/SoundOff.png") == null)
             {
                 SpriteFactory.BakeAll();
@@ -176,6 +178,7 @@ namespace MobControl.EditorTools
             BakeOcclusion(cannon, tower);
             Debug.Log("[Time] occlusion " + clock.Elapsed.TotalSeconds.ToString("F1")); clock.Restart();
             Organise(cannon, tower, gates, nextGates);
+            SceneTweaks.ApplyAndRecord(EditorSceneManager.GetActiveScene());
             EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene(), SCENE);
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(SCENE, true) };
             AssetDatabase.SaveAssets();
