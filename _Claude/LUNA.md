@@ -196,6 +196,19 @@ clone (the editor keeps the real project open), copies `stage4/develop` back and
 Playworks login ("Authorized using stored user info"); `LunaTemp/PROJECTID` is copied to the clone so diagnostics
 land on the same project.
 
+## Facts found 2026-12-10
+
+- **Textures**: every texture is capped by luna.json `assets.rules.texture.default` (512, `quantSize` colour
+  quantisation) and its size is rounded **down to powers of two** (928x308 became 512x128). Big or smooth pictures: store
+  them at power-of-two sizes and add an override (`"name": "*GateBarrier"` matches any asset whose path contains it,
+  `^` = regex), `compression: none`. The importer's own max size still applies (the hand's meta said 256).
+- **UGUI Outline and Shadow are dropped** in Luna: text outlines must be baked into pictures (`UI/HoldToShoot.png`,
+  `UI/GateLabel_x*.png`).
+- **Upload without the window**: `TARGET_PLATFORM=playground PROJECT_PATH=<clone> Luna/jake project:deploy` builds
+  `stage4/create-hub/<creativeName>_build.zip` and posts it, but `postPackage` throws unless luna.json has an
+  `applicationID` (an App made on Playworks). `jake package:upload` alone puts the zip on Luna's S3 and prints its URL.
+- A new texture imported as Sprite defaults to **Multiple**: set `spriteImportMode = Single` or `LoadAssetAtPath<Sprite>` is null.
+
 ## Traps met on 2026-12-04
 
 - **A scene copied into the project while the editor has it open** is reloaded the instant it is imported, before

@@ -64,6 +64,15 @@ about 300 lines, move the oldest entries word for word to `SESSION_HISTORY.md` (
 
 ---
 
+## 2026-12-10 (afternoon): Ugo's long list, then a close win
+
+- Ugo: sharper barrier and shadows, game-like palms, soldiers and champion, the game's hand, tower spits + winds up its
+  waves, reds not stuck, team-only walls, pipe gulp, tower further, a close win, a snappy human-like player, level 2 next.
+- Done (3877f43): all of it except level 2; hand redrawn with fal.ai through Rina's Recipes' `improve` function (admin
+  `endpoint` path, x-photos-token from `app_secrets`); `?bot=1` autoplay; bot round wins at ~31 s. Label HUD: only the dot blinks.
+- Open: level 2 + the cannon driving forward (no transition in our recording: Ugo to record a win); Playworks upload needs
+  an App id (`applicationID` in luna.json is 0; Chrome extension was off), then the Unity Ads HTML; final video after level 2.
+
 ## 2026-12-10: the final build, the video, the Playworks upload
 
 - Ugo: a bit easier (fewer reds mid and late game), final build, video, upload to Playworks (his yes, 2026-12-09).
