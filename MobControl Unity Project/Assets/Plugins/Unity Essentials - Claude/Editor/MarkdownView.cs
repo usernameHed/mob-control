@@ -261,6 +261,21 @@ namespace UnityEssentials.Claude
             VisualElement box = new VisualElement();
             box.AddToClassList("md-code");
             box.Add(Text(code, "md-code-text", rich: false));
+            // Copy and Run side by side under the block (as Claude's own chat): Copy on every block, Run on a command.
+            // A "! " before a command is Claude Code's prompt prefix, not part of it: left out of both
+            code = Regex.Replace(code, @"^\s*!\s+", "");
+            VisualElement actions = new VisualElement();
+            actions.AddToClassList("md-code-actions");
+            box.Add(actions);
+            Button copy = null;
+            copy = new Button(() =>
+            {
+                UnityEditor.EditorGUIUtility.systemCopyBuffer = code.TrimEnd();
+                copy.text = "Copied";
+                copy.schedule.Execute(() => copy.text = "Copy").StartingIn(1500);
+            }) { text = "Copy", tooltip = "Copy this to the clipboard" };
+            copy.AddToClassList("md-code-run");
+            actions.Add(copy);
             if (IsCommand(code, language))
             {
                 // a command Claude asks the person to run: run in a terminal in front, where they see it run and answer its
@@ -270,7 +285,7 @@ namespace UnityEssentials.Claude
                 Button run = new Button(() => ConfirmAndRun(code, where)) { text = "Run in " + where };
                 run.tooltip = $"Shows this command, then runs it in a new {where} window if you say so";
                 run.AddToClassList("md-code-run");
-                box.Add(run);
+                actions.Add(run);
             }
             return (box);
         }
@@ -305,7 +320,9 @@ namespace UnityEssentials.Claude
             }
             string first = code.TrimStart();
             int end = first.IndexOfAny(new[] { ' ', '\t', '\n' });
-            return (CommandWords.Contains(end < 0 ? first : first.Substring(0, end)));
+            string word = end < 0 ? first : first.Substring(0, end);
+            // a script by its path ("Assets/_Claude/build_agent.sh" send-server prod, ./run.sh, /usr/bin/...) is a command too
+            return (CommandWords.Contains(word) || word.StartsWith("\"") || word.StartsWith("./") || word.StartsWith("/") || word.Contains(".sh"));
         }
 
         private static VisualElement Table(List<string> rows)

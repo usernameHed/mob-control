@@ -65,7 +65,8 @@ Button.primary:hover { background-color: var(--unity-colors-highlight-background
 .md-code { background-color: rgba(0, 0, 0, 0.22); border-radius: 8px; padding: 8px 10px; margin: 2px 0 10px 0; border-width: 1px; border-color: var(--unity-colors-default-border, #232323); }
 .md-code-text { font-size: 12px; white-space: normal; color: var(--unity-colors-default-text, #d2d2d2); }
 /* a command's "Open in Terminal": the file chip's look (.file-chip), under the code on its right */
-.md-code-run { align-self: flex-end; margin: 6px 0 0 0; padding: 4px 10px; border-radius: 10px; border-width: 0; font-size: 11px; background-color: var(--unity-colors-button-background, #585858); color: var(--unity-colors-default-text, #d2d2d2); }
+.md-code-actions { flex-direction: row; justify-content: flex-end; }
+.md-code-run { margin: 6px 0 0 6px; padding: 4px 10px; border-radius: 10px; border-width: 0; font-size: 11px; background-color: var(--unity-colors-button-background, #585858); color: var(--unity-colors-default-text, #d2d2d2); }
 .md-code-run:hover { background-color: var(--unity-colors-button-background-hover, #676767); }
 .md-table { border-width: 1px; border-color: var(--unity-colors-default-border, #232323); border-radius: 6px; margin: 2px 0 10px 0; }
 .md-tr { flex-direction: row; border-bottom-width: 1px; border-color: var(--unity-colors-default-border, #232323); }
