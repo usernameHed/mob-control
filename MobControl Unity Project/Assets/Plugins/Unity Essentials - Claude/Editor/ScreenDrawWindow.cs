@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Runtime.InteropServices;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -49,6 +50,8 @@ namespace UnityEssentials.Claude
         private Vector2 _captureSize; // the capture in points: the screen's size as the editor counts it
         private Vector2 _captureOrigin; // the captured screen's top-left in the editor's screen points (Windows: the screen
                                         // under the mouse, maybe not the main one; elsewhere 0,0)
+        private Vector2? _shownAt;    // where macOS really put the window, before the editor hears of it
+        private Vector2 _staleAt;     // where the editor says it is meanwhile
         private Rect _cancelArea;     // the chat's draw button on the screen: a click on its picture cancels, as a toggle
         private VisualElement _bar;
         private Vector2? _barScreen;  // the bar's top-left on the screen once placed or dragged; null: its first place
@@ -116,8 +119,25 @@ namespace UnityEssentials.Claude
             float scale = Mathf.Max(1f, EditorGUIUtility.pixelsPerPoint);
             window._captureSize = new Vector2(capture.width / scale, capture.height / scale);
             window._captureOrigin = CaptureOrigin(path, scale);
+            // placed and sized before it shows, and again after (the OS may move it): never a first frame at the default size
+            window.position = new Rect(window._captureOrigin, window._captureSize);
+#if UNITY_EDITOR_OSX
+            IntPtr[] before = MacWindows.All();
+            window.ShowPopup();
+            // macOS keeps it below the menu bar but the editor hears of it a frame later (the picture then jumped): its
+            // real place read now and told to the editor, so the picture is shifted back on its first frame
+            Rect? real = MacWindows.Frame(MacWindows.Added(before));
+            MacWindows.ShowWithoutAnimation(before); // macOS grows a new window from smaller: the capture seen scaling
+            if (real != null)
+            {
+                window._shownAt = real.Value.position;
+                window._staleAt = window.position.position;
+            }
+#else
             window.ShowPopup();
             window.position = new Rect(window._captureOrigin, window._captureSize);
+#endif
+            window.AlignPicture(); // the OS kept it below the menu bar: the picture shifted back before its first frame
             window.Focus(); // Esc and Enter must reach it at once, without a click first
             return (window);
         }
@@ -217,7 +237,12 @@ $bmp.Dispose()
         /// <summary>This window's top-left inside the capture, in points (the OS may keep it a little off the screen's corner)</summary>
         private Vector2 Offset
         {
-            get { return (position.position - _captureOrigin); }
+            get
+            {
+                // the editor still says where it asked for the window: the place macOS gave it, read at once (macOS only)
+                bool stale = _shownAt != null && position.position == _staleAt;
+                return ((stale ? _shownAt.Value : position.position) - _captureOrigin);
+            }
         }
 
         private void CreateGUI()
@@ -236,6 +261,7 @@ $bmp.Dispose()
             _picture = new Image { image = _capture, scaleMode = ScaleMode.StretchToFill };
             _picture.style.position = Position.Absolute;
             root.Add(_picture);
+            root.RegisterCallback<GeometryChangedEvent>(_ => AlignPicture()); // moved or resized: aligned in the same frame
             AlignPicture();
             root.schedule.Execute(AlignPicture).Every(50);
 
@@ -246,6 +272,7 @@ $bmp.Dispose()
             _canvas.style.right = 0;
             _canvas.style.bottom = 0;
             _canvas.generateVisualContent += Paint;
+            _canvas.style.cursor = PenCursor(_color);
             _canvas.RegisterCallback<PointerDownEvent>(OnDown);
             _canvas.RegisterCallback<PointerMoveEvent>(OnMove);
             _canvas.RegisterCallback<PointerUpEvent>(OnUp);
@@ -258,6 +285,10 @@ $bmp.Dispose()
 
         private void AlignPicture()
         {
+            if (_picture == null)
+            {
+                return; // not built yet: CreateGUI aligns it
+            }
             Vector2 origin = Offset;
             _picture.style.left = -origin.x;
             _picture.style.top = -origin.y;
@@ -358,7 +389,11 @@ $bmp.Dispose()
             foreach (Color color in Colors)
             {
                 Color picked = color;
-                Button dot = new Button(() => _color = picked);
+                Button dot = new Button(() =>
+                {
+                    _color = picked;
+                    _canvas.style.cursor = PenCursor(picked);
+                });
                 dot.style.width = dot.style.height = 22 * BAR_SCALE;
                 float round = 11 * BAR_SCALE;
                 dot.style.borderTopLeftRadius = dot.style.borderTopRightRadius = dot.style.borderBottomLeftRadius = dot.style.borderBottomRightRadius = round;
@@ -408,6 +443,48 @@ $bmp.Dispose()
             button.style.paddingLeft = button.style.paddingRight = 8 * BAR_SCALE;
             button.style.paddingTop = button.style.paddingBottom = 3 * BAR_SCALE;
             return (button);
+        }
+
+        private static readonly Dictionary<Color, Texture2D> s_pens = new Dictionary<Color, Texture2D>();
+
+        /// <summary>The mouse as a pen, its tip (the hotspot) bottom left, painted the colour it draws with; made once per colour</summary>
+        private static UnityEngine.UIElements.Cursor PenCursor(Color color)
+        {
+            float ppp = Mathf.Max(1f, EditorGUIUtility.pixelsPerPoint);
+            int size = Mathf.RoundToInt(28 * ppp);
+            Vector2 tip = new Vector2(0.08f, 0.92f) * size, end = new Vector2(0.9f, 0.1f) * size; // top-left origin
+            if (!s_pens.TryGetValue(color, out Texture2D pen) || pen == null)
+            {
+                pen = new Texture2D(size, size, TextureFormat.RGBA32, false) { hideFlags = HideFlags.HideAndDontSave };
+                Color[] pixels = new Color[size * size];
+                Vector2 axis = end - tip;
+                float length = axis.magnitude, radius = 0.11f * size, edge = 1.2f * ppp;
+                Color wood = new Color(0.96f, 0.86f, 0.7f), cap = new Color(0.55f, 0.55f, 0.58f), outline = new Color(0.08f, 0.08f, 0.08f);
+                for (int y = 0; y < size; y++)
+                {
+                    for (int x = 0; x < size; x++)
+                    {
+                        Vector2 p = new Vector2(x + 0.5f, y + 0.5f) - tip;
+                        float t = Vector2.Dot(p, axis) / (length * length);
+                        float clamped = Mathf.Clamp01(t);
+                        float d = (p - axis * clamped).magnitude;
+                        float r = clamped < 0.28f ? Mathf.Lerp(0.35f * ppp, radius, clamped / 0.28f) : radius;
+                        float outside = d - r;
+                        if (outside > edge + 1f)
+                        {
+                            continue;
+                        }
+                        Color fill = clamped < 0.12f ? color : clamped < 0.28f ? wood : clamped > 0.86f ? cap : color;
+                        Color c = outside > 0f ? outline : Color.Lerp(fill, outline, Mathf.Clamp01(outside + edge));
+                        c.a = Mathf.Clamp01(edge + 1f - outside);
+                        pixels[(size - 1 - y) * size + x] = c; // the texture counts rows from the bottom
+                    }
+                }
+                pen.SetPixels(pixels);
+                pen.Apply();
+                s_pens[color] = pen;
+            }
+            return (new UnityEngine.UIElements.Cursor { texture = pen, hotspot = tip });
         }
 
         private void OnKey(KeyDownEvent e)
@@ -623,4 +700,119 @@ $bmp.Dispose()
             }
         }
     }
+#if UNITY_EDITOR_OSX
+    /// <summary>
+    /// The editor's own AppKit windows, reached through the Objective-C runtime: a window Unity just showed is shown again
+    /// without macOS' opening animation (it grows from smaller, a capture shown full screen looked as if it scaled)
+    /// </summary>
+    internal static class MacWindows
+    {
+        private const string OBJC = "/usr/lib/libobjc.A.dylib";
+        private const long ANIMATION_NONE = 2; // NSWindowAnimationBehaviorNone
+
+        [DllImport(OBJC)] private static extern IntPtr objc_getClass(string name);
+        [DllImport(OBJC)] private static extern IntPtr sel_registerName(string name);
+        [DllImport(OBJC, EntryPoint = "objc_msgSend")] private static extern IntPtr Send(IntPtr target, IntPtr selector);
+        [DllImport(OBJC, EntryPoint = "objc_msgSend")] private static extern IntPtr Send(IntPtr target, IntPtr selector, IntPtr argument);
+        [DllImport(OBJC, EntryPoint = "objc_msgSend")] private static extern IntPtr Send(IntPtr target, IntPtr selector, long argument);
+
+        /// <summary>Every window the editor has now (none when the runtime cannot be reached)</summary>
+        public static IntPtr[] All()
+        {
+            try
+            {
+                IntPtr app = Send(objc_getClass("NSApplication"), sel_registerName("sharedApplication"));
+                IntPtr windows = Send(app, sel_registerName("windows"));
+                long count = (long)Send(windows, sel_registerName("count"));
+                IntPtr[] all = new IntPtr[count];
+                for (long i = 0; i < count; i++)
+                {
+                    all[i] = Send(windows, sel_registerName("objectAtIndex:"), i);
+                }
+                return (all);
+            }
+            catch (Exception)
+            {
+                return (new IntPtr[0]);
+            }
+        }
+
+        [StructLayout(LayoutKind.Sequential)]
+        private struct NSRect
+        {
+            public double X, Y, Width, Height;
+        }
+
+        [DllImport(OBJC, EntryPoint = "objc_msgSend")] private static extern NSRect SendRect(IntPtr target, IntPtr selector);
+        [DllImport(OBJC, EntryPoint = "objc_msgSend_stret")] private static extern NSRect SendRectStret(IntPtr target, IntPtr selector);
+
+        /// <summary>The first window not in <paramref name="before"/>, or zero</summary>
+        public static IntPtr Added(IntPtr[] before)
+        {
+            foreach (IntPtr window in All())
+            {
+                if (Array.IndexOf(before, window) < 0)
+                {
+                    return (window);
+                }
+            }
+            return (IntPtr.Zero);
+        }
+
+        /// <summary>The windows not in <paramref name="before"/> taken off the screen and put back at once, unanimated (all
+        /// in one main thread step: nothing is drawn in between)</summary>
+        public static void ShowWithoutAnimation(IntPtr[] before)
+        {
+            try
+            {
+                foreach (IntPtr window in All())
+                {
+                    if (Array.IndexOf(before, window) >= 0)
+                    {
+                        continue;
+                    }
+                    Send(window, sel_registerName("setAnimationBehavior:"), ANIMATION_NONE);
+                    Send(window, sel_registerName("orderOut:"), IntPtr.Zero);
+                    Send(window, sel_registerName("makeKeyAndOrderFront:"), IntPtr.Zero);
+                }
+            }
+            catch (Exception)
+            {
+                // the runtime out of reach: the window keeps its animation
+            }
+        }
+
+        /// <summary>Where the window really is, in the editor's points (top left origin), or null</summary>
+        public static Rect? Frame(IntPtr window)
+        {
+            if (window == IntPtr.Zero)
+            {
+                return (null);
+            }
+            try
+            {
+                IntPtr screens = Send(objc_getClass("NSScreen"), sel_registerName("screens"));
+                IntPtr main = Send(screens, sel_registerName("objectAtIndex:"), 0L);
+                NSRect screen = Rect(main), frame = Rect(window);
+                if (frame.Width <= 0 || frame.Height <= 0)
+                {
+                    return (null);
+                }
+                return (new Rect((float)frame.X, (float)(screen.Height - frame.Y - frame.Height), (float)frame.Width, (float)frame.Height));
+            }
+            catch (Exception)
+            {
+                return (null);
+            }
+        }
+
+        // a struct back from objc_msgSend: in registers on Apple silicon, through objc_msgSend_stret on Intel
+        private static NSRect Rect(IntPtr target)
+        {
+            return (RuntimeInformation.ProcessArchitecture == Architecture.Arm64
+                ? SendRect(target, sel_registerName("frame"))
+                : SendRectStret(target, sel_registerName("frame")));
+        }
+    }
+#endif
 }

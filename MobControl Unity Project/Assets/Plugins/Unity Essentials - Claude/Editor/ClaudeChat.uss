@@ -80,12 +80,46 @@ Button.primary:hover { background-color: var(--unity-colors-highlight-background
 .pic-ready { background-color: rgba(0, 0, 0, 0); min-height: 0; min-width: 0; }
 .pic-missing { border-width: 1px; border-color: var(--unity-colors-default-border, #232323); }
 
+/* ---- where you are in the editor: one quiet line above the box, Unity's status-bar tone ---- */
+.ctx { flex-direction: row; align-items: center; flex-shrink: 0; height: 18px; margin: 0 2px 5px 2px; overflow: hidden; }
+.ctx-chip { flex-direction: row; align-items: center; flex-shrink: 0; height: 18px; padding: 0 5px; margin-right: 2px; border-radius: 4px; }
+.ctx-scenes { flex-direction: row; align-items: center; flex-shrink: 0.3; min-width: 40px; overflow: hidden; }
+.ctx-scenes > .ctx-chip { flex-shrink: 1; min-width: 0; overflow: hidden; }
+/* narrow window: the target, then git, give way before the scenes and the selection */
+/* the frame rate changes twice a second: a fixed width so nothing beside it moves */
+#ctx-fps { width: 50px; flex-shrink: 0; }
+#ctx-fps > .ctx-text { -unity-text-align: middle-right; flex-grow: 1; }
+#ctx-target { flex-shrink: 8; min-width: 0; overflow: hidden; }
+#ctx-git { flex-shrink: 3; min-width: 0; overflow: hidden; }
+#ctx-selection { flex-shrink: 0.5; min-width: 0; overflow: hidden; }
+.ctx-spacer { flex-grow: 1; flex-shrink: 1; min-width: 6px; }
+.ctx-icon { width: 12px; height: 12px; flex-shrink: 0; margin: 0 4px 0 0; -unity-background-scale-mode: scale-to-fit; }
+.ctx-faint .ctx-icon { opacity: 0.6; }
+.ctx-good .ctx-icon { -unity-background-image-tint-color: rgb(79, 209, 139); }
+.ctx-warn .ctx-icon { -unity-background-image-tint-color: rgb(240, 180, 60); }
+/* the selection: a thin light green frame */
+#ctx-selection { border-width: 1px; border-color: rgba(196, 238, 204, 0.55); border-radius: 3px; height: 16px; margin-left: 2px; }
+.ctx-glyph { margin: 0 4px 0 0; padding: 0; font-size: 10px; -unity-text-align: middle-center; min-width: 9px; }
+.ctx-text { flex-shrink: 1; min-width: 0; margin: 0; padding: 0; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ctx-faint .ctx-glyph, .ctx-faint .ctx-text { color: rgba(160, 160, 160, 0.72); }
+.ctx-on .ctx-glyph, .ctx-on .ctx-text { color: var(--unity-colors-default-text, #d2d2d2); }
+.ctx-select .ctx-glyph, .ctx-select .ctx-text { color: rgb(196, 238, 204); }
+.ctx-good .ctx-glyph, .ctx-good .ctx-text { color: rgb(79, 209, 139); }
+.ctx-warn .ctx-glyph, .ctx-warn .ctx-text { color: rgb(240, 180, 60); }
+.ctx-bad .ctx-glyph, .ctx-bad .ctx-text { color: rgb(240, 96, 80); }
+.ctx-click { cursor: link; }
+.ctx-click:hover { background-color: rgba(255, 255, 255, 0.08); }
+.ctx-click:hover .ctx-text, .ctx-click:hover .ctx-glyph { color: var(--unity-colors-default-text, #d2d2d2); }
+
 /* ---- the box to ask ---- */
 .composer { flex-shrink: 0; padding: 8px 12px 10px 17px; border-top-width: 1px; border-color: var(--unity-colors-default-border, #232323); background-color: var(--unity-colors-toolbar-background, #3c3c3c); }
 .pics { flex-direction: row; flex-wrap: wrap; }
 .pic-chip { margin: 0 6px 6px 0; }
 .pic-remove { position: absolute; top: 0; right: 0; width: 18px; height: 18px; padding: 0; border-radius: 999px; background-color: rgba(0, 0, 0, 0.6); border-width: 0; font-size: 11px; }
 .field { flex-direction: row; align-items: center; min-height: 40px; background-color: var(--unity-colors-input_field-background, #2a2a2a); border-width: 1px; border-color: var(--unity-colors-default-border, #232323); border-radius: 12px; padding: 4px; }
+/* past 3 lines: the buttons on a row under the text (ClaudeChatWindow.Field.cs places them) */
+.field-tall { padding-bottom: 38px; }
+.field-tall > .input { margin-left: 6px; }
 .field-focus { border-color: var(--unity-colors-input_field-border-focus, #3a79bb); }
 .input { flex-grow: 1; flex-shrink: 1; min-width: 0; margin: 0 4px; }
 .input > #unity-text-input { background-color: rgba(0, 0, 0, 0); border-width: 0; color: var(--unity-colors-default-text, #d2d2d2); font-size: 13px; padding: 6px 0 6px 4px; min-height: 28px; max-height: 180px; white-space: normal; }

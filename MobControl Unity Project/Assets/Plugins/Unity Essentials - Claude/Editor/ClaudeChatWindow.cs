@@ -74,6 +74,7 @@ namespace UnityEssentials.Claude
         private bool _settled;               // first drawn at the bottom: from then on, reaching the top means the user scrolled up
 
         private VisualElement _signIn, _chat, _tabs, _composerPics;
+        private EditorContextStrip _context;
         private ScrollView _body;
         private TextSpanSelection _spanSelection;
         private Label _state, _signInError;
@@ -216,6 +217,7 @@ namespace UnityEssentials.Claude
             foreach (ClaudeChatWindow w in Resources.FindObjectsOfTypeAll<ClaudeChatWindow>())
             {
                 w.rootVisualElement.style.fontSize = ClaudePreferences.FontSize;
+                w._context?.Refresh(true);
             }
         }
 
@@ -324,6 +326,7 @@ namespace UnityEssentials.Claude
             _composerPics = new VisualElement();
             _composerPics.AddToClassList("pics");
             composer.Add(_composerPics);
+            composer.Add(_context = new EditorContextStrip()); // where the person is in the editor, in one quiet line
             VisualElement field = new VisualElement();
             field.AddToClassList("field");
             Button attach = new Button(AttachFile) { text = "+", tooltip = "Add a picture, a video or any file (or drop them on the window)" };
@@ -380,6 +383,7 @@ namespace UnityEssentials.Claude
             {
                 RememberTyping(e.previousValue);
                 DraftChanged();
+                FitField();
             });
             field.Add(_input);
             // click to talk (2026-12-01; everyone on a Mac since 2026-12-02): the words land in the box where the caret was
@@ -397,6 +401,7 @@ namespace UnityEssentials.Claude
             _send.AddToClassList("send");
             field.Add(_send);
             composer.Add(field);
+            HookFieldFit(field); // past 3 lines: the text full width, the buttons on a row under it
 
             chat.Add(composer);
             AcceptDrops(chat); // files dropped anywhere on the chat join the question
@@ -423,6 +428,10 @@ namespace UnityEssentials.Claude
             }
             menu.AddDisabledItem(new GUIContent($"Project: {_project}"));
             menu.AddItem(new GUIContent("Settings"), false, () => SettingsService.OpenProjectSettings(ClaudePreferences.PATH));
+            menu.AddItem(new GUIContent("Editor context above the box"), EditorContextStrip.Shown, () =>
+            {
+                EditorContextStrip.Shown = !EditorContextStrip.Shown;
+            });
             menu.AddItem(new GUIContent("Claude button while Unity is busy"), BusyCompanion.On, () =>
             {
                 BusyCompanion.On = !BusyCompanion.On;

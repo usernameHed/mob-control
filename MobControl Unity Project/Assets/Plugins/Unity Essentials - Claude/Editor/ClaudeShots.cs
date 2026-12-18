@@ -250,6 +250,12 @@ namespace UnityEssentials.Claude
             {
                 window.TypeForShot("A draft that must survive a recompile"); // words in the box
             }
+            if (parts.Length > 1 && (parts[1] == "typelong" || parts[1] == "typeshort" || parts[1] == "typeclear"))
+            {
+                // the box past 3 lines (buttons on a row under the text), at 2 lines (one row), or empty again
+                window.TypeForShot(parts[1] == "typeclear" ? "" : parts[1] == "typeshort" ? "Two lines of question:\nthe buttons stay on the same row." :
+                    "Pour les scenes... Si il y en a 2 ou +, alors montre l'enum.\n\nQuand right clic pour le context menu: show a button settings that redirect to the settings.\n\nthe selected game-Object: put a rectangle outline on it.\n\nGreat job so far!");
+            }
             if (parts.Length > 1 && parts[1] == "spandrag")
             {
                 window.SpanDragForShot(); // a selection dragged over three texts of the last answer

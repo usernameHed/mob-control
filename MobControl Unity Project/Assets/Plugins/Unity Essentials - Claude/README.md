@@ -30,8 +30,13 @@ game). Editor only: nothing of it goes into your builds.
 - **✦ panel**: what Claude knows and can do here: the files it reads, its skills, its connections (the Unity editor, the
   editor bridge, builds, Chrome, MCP servers).
 - **Usage ring**: your plan's weekly use, the model and the effort Claude uses.
-- **Stop** (■) stops Claude at any time. Claude also sees the open scene, the selection and the console errors with each
-  question.
+- **Stop** (■) stops Claude at any time.
+- **Where you are**: one quiet line above the box, like Unity's status bar: the mode (Editor, Play, paused, compiling, shown with Unity's Play and Pause icons; the
+  frame rate and the time scale in Play), a prefab open in isolation, the open scenes (the active one brighter, ● when
+  unsaved; 2 or more fold into one list, a pick selects the scene), the selection, the console's errors and warnings, the profiler, the git branch and how many files changed, the
+  build target and the render pipeline. Faint when all is normal, coloured when something matters; each chip opens or
+  pings its thing. Claude gets the same facts with every question. Right-click a part to hide it (Undo brings it back, the menu also opens Settings;
+  Settings shows or hides each part).
 - Settings: Project Settings > UnityEssentials > Claude (text size, let Claude run commands or only edit files).
   Right-click the main toolbar to show, hide or move the Claude button.
 - To keep Claude from changing a project, put an empty file named `.claude-read-only` at its root: it then only reads.

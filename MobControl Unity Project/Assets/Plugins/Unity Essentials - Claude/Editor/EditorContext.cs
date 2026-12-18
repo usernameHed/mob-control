@@ -8,6 +8,8 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEditorInternal;
 using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.SceneManagement;
 
 namespace UnityEssentials.Claude
 {
@@ -58,31 +60,134 @@ namespace UnityEssentials.Claude
             }
         }
 
+        /// <summary>One open scene, as the strip shows it</summary>
+        public struct SceneFact
+        {
+            public string Name, Path;
+            public bool Active, Dirty;
+        }
+
+        /// <summary>The editor's state, read once for the strip and the question's context</summary>
+        public class Facts
+        {
+            public bool Playing, Paused, Compiling, Importing, CompileErrors;
+            public string ModeText;
+            public float Fps, TimeScale;
+            public string PrefabStage;
+            public UnityEngine.Object PrefabAsset;
+            public List<SceneFact> Scenes = new List<SceneFact>();
+            public string Selection, SelectionTip;
+            public bool SelectionIsAsset;
+            public UnityEngine.Object SelectionObject;
+            public int Errors, Warnings, Logs;
+            public bool ProfilerRecording;
+            public int ProfilerFrames;
+            public string GitBranch;
+            public int GitChanged;
+            public string Target, Pipeline;
+
+            /// <summary>What the strip shows: equal keys, nothing to redraw</summary>
+            public string Key()
+            {
+                return ($"{ModeText}|{TimeScale}|{PrefabStage}|{string.Join(",", Scenes.Select(s => s.Name + s.Active + s.Dirty))}|{Selection}|{Errors}|{Warnings}|{ProfilerRecording}|{ProfilerFrames}|{GitBranch}|{GitChanged}|{Target}|{Pipeline}");
+            }
+        }
+
+        public static Facts Read(float fps = 0f)
+        {
+            Facts f = new Facts();
+            f.Playing = EditorApplication.isPlaying;
+            f.Paused = EditorApplication.isPaused;
+            f.Compiling = EditorApplication.isCompiling;
+            f.Importing = EditorApplication.isUpdating;
+            f.CompileErrors = EditorUtility.scriptCompilationFailed;
+            f.ModeText = f.CompileErrors ? "Compile errors" : f.Compiling ? "Compiling" : f.Importing ? "Importing" : f.Playing ? (f.Paused ? "Paused" : "Play") : EditorApplication.isPlayingOrWillChangePlaymode ? "Entering Play" : "Editor";
+            f.Fps = fps;
+            f.TimeScale = Time.timeScale;
+            PrefabStage stage = PrefabStageUtility.GetCurrentPrefabStage();
+            if (stage != null)
+            {
+                f.PrefabStage = "Prefab " + Path.GetFileNameWithoutExtension(stage.assetPath);
+                f.PrefabAsset = AssetDatabase.LoadMainAssetAtPath(stage.assetPath);
+            }
+            Scene active = SceneManager.GetActiveScene();
+            for (int i = 0; i < SceneManager.sceneCount; i++)
+            {
+                Scene scene = SceneManager.GetSceneAt(i);
+                f.Scenes.Add(new SceneFact { Name = string.IsNullOrEmpty(scene.name) ? "Untitled" : scene.name, Path = scene.path, Active = scene == active, Dirty = scene.isDirty });
+            }
+            GameObject[] selected = UnityEditor.Selection.gameObjects;
+            if (selected.Length > 0)
+            {
+                f.Selection = selected[0].name + (selected.Length > 1 ? $" +{selected.Length - 1}" : "");
+                f.SelectionTip = string.Join("\n", selected.Take(8).Select(g => PathOf(g) + (g.scene.IsValid() ? "  (" + g.scene.name + ")" : "")));
+                f.SelectionObject = selected[0];
+            }
+            else if (UnityEditor.Selection.activeObject != null)
+            {
+                string path = AssetDatabase.GetAssetPath(UnityEditor.Selection.activeObject);
+                f.Selection = string.IsNullOrEmpty(path) ? UnityEditor.Selection.activeObject.name : Path.GetFileName(path);
+                f.SelectionTip = string.IsNullOrEmpty(path) ? UnityEditor.Selection.activeObject.name : path;
+                f.SelectionIsAsset = true;
+                f.SelectionObject = UnityEditor.Selection.activeObject;
+            }
+            ConsoleCounts(out f.Errors, out f.Warnings, out f.Logs);
+            f.ProfilerRecording = ProfilerDriver.enabled;
+            f.ProfilerFrames = ProfilerDriver.lastFrameIndex >= 0 ? ProfilerDriver.lastFrameIndex - ProfilerDriver.firstFrameIndex + 1 : 0;
+            f.GitBranch = ProjectGit.Branch;
+            f.GitChanged = ProjectGit.Changed;
+            f.Target = TargetName();
+            RenderPipelineAsset rp = GraphicsSettings.currentRenderPipeline;
+            f.Pipeline = rp == null ? "Built-in" : rp.GetType().Name.Contains("Universal") ? "URP" : rp.GetType().Name.Contains("HDRender") ? "HDRP" : rp.GetType().Name;
+            return (f);
+        }
+
+        private static string TargetName()
+        {
+            BuildTarget target = EditorUserBuildSettings.activeBuildTarget;
+            switch (target)
+            {
+                case BuildTarget.StandaloneOSX: return ("macOS");
+                case BuildTarget.StandaloneWindows:
+                case BuildTarget.StandaloneWindows64: return (EditorUserBuildSettings.standaloneBuildSubtarget == StandaloneBuildSubtarget.Server ? "Windows server" : "Windows");
+                case BuildTarget.StandaloneLinux64: return (EditorUserBuildSettings.standaloneBuildSubtarget == StandaloneBuildSubtarget.Server ? "Linux server" : "Linux");
+                default: return (target.ToString());
+            }
+        }
+
         public static string Snapshot()
         {
+            Facts f = Read();
             StringBuilder sb = new StringBuilder();
-            sb.AppendLine($"Unity {Application.unityVersion}, project {ClaudePaths.Project}, target {EditorUserBuildSettings.activeBuildTarget}.");
-            sb.AppendLine($"Mode: {Mode()}.");
-            if (EditorUtility.scriptCompilationFailed)
+            sb.AppendLine($"Unity {Application.unityVersion}, project {ClaudePaths.Project}, target {f.Target}, render pipeline {f.Pipeline}.");
+            sb.AppendLine($"Mode: {Mode()}{(f.Playing && Mathf.Abs(f.TimeScale - 1f) > 0.001f ? $", Time.timeScale {f.TimeScale:0.##}" : "")}.");
+            if (f.CompileErrors)
             {
                 sb.AppendLine("Scripts: compile errors (the console has them).");
             }
-            List<string> scenes = Enumerable.Range(0, EditorSceneManager.sceneCount).Select(EditorSceneManager.GetSceneAt)
-                .Select(s => (string.IsNullOrEmpty(s.path) ? "untitled" : s.path) + (s.isDirty ? " (unsaved changes)" : "")).ToList();
+            if (f.PrefabStage != null)
+            {
+                sb.AppendLine($"Prefab open in isolation: {PrefabStageUtility.GetCurrentPrefabStage().assetPath}.");
+            }
+            List<string> scenes = f.Scenes.Select(s => (string.IsNullOrEmpty(s.Path) ? "untitled" : s.Path) + (s.Active && f.Scenes.Count > 1 ? " (active)" : "") + (s.Dirty ? " (unsaved changes)" : "")).ToList();
             sb.AppendLine($"Scene{(scenes.Count > 1 ? "s" : "")} open: {string.Join(", ", scenes)}.");
-            GameObject[] selected = Selection.gameObjects;
+            GameObject[] selected = UnityEditor.Selection.gameObjects;
             if (selected.Length > 0)
             {
                 sb.AppendLine($"Selected: {string.Join(", ", selected.Take(5).Select(PathOf))}{(selected.Length > 5 ? $" and {selected.Length - 5} more" : "")}.");
             }
-            else if (Selection.activeObject != null)
+            else if (UnityEditor.Selection.activeObject != null)
             {
-                sb.AppendLine($"Selected: {AssetDatabase.GetAssetPath(Selection.activeObject)}.");
+                sb.AppendLine($"Selected: {AssetDatabase.GetAssetPath(UnityEditor.Selection.activeObject)}.");
             }
-            sb.AppendLine($"Profiler: {(ProfilerDriver.enabled ? "recording" : "not recording")}{(ProfilerDriver.lastFrameIndex >= 0 ? $", frames {ProfilerDriver.firstFrameIndex}-{ProfilerDriver.lastFrameIndex} captured" : "")}.");
+            sb.AppendLine($"Profiler: {(f.ProfilerRecording ? "recording" : "not recording")}{(f.ProfilerFrames > 0 ? $", {f.ProfilerFrames} frames captured" : "")}.");
             if (ConsoleCounts(out int errors, out int warnings, out int logs))
             {
                 sb.AppendLine($"Console: {errors} error{(errors == 1 ? "" : "s")}, {warnings} warning{(warnings == 1 ? "" : "s")}, {logs} message{(logs == 1 ? "" : "s")}.");
+            }
+            if (f.GitBranch != null)
+            {
+                sb.AppendLine($"Git: branch {f.GitBranch}{(f.GitChanged >= 0 ? $", {f.GitChanged} changed file{(f.GitChanged == 1 ? "" : "s")}" : "")}.");
             }
             string[] last;
             lock (Lock)
@@ -115,26 +220,32 @@ namespace UnityEssentials.Claude
         }
 
         /// <summary>The console's own counts (UnityEditor.LogEntries is internal); false when Unity changed it</summary>
-        private static bool ConsoleCounts(out int errors, out int warnings, out int logs)
+        private delegate void CountsByType(ref int errors, ref int warnings, ref int logs);
+        private static CountsByType s_counts;
+        private static bool s_countsLooked;
+
+        /// <summary>The Console's counts, through a delegate made once: no allocation per read (the strip polls it)</summary>
+        internal static bool ConsoleCounts(out int errors, out int warnings, out int logs)
         {
             errors = warnings = logs = 0;
-            MethodInfo method = typeof(EditorWindow).Assembly.GetType("UnityEditor.LogEntries")?.GetMethod("GetCountsByType", BindingFlags.Static | BindingFlags.Public);
-            if (method == null)
+            if (!s_countsLooked)
+            {
+                s_countsLooked = true;
+                MethodInfo method = typeof(EditorWindow).Assembly.GetType("UnityEditor.LogEntries")?.GetMethod("GetCountsByType", BindingFlags.Static | BindingFlags.Public);
+                try
+                {
+                    s_counts = method == null ? null : (CountsByType)Delegate.CreateDelegate(typeof(CountsByType), method);
+                }
+                catch (Exception)
+                {
+                    s_counts = null;
+                }
+            }
+            if (s_counts == null)
             {
                 return (false);
             }
-            object[] args = new object[] { 0, 0, 0 };
-            try
-            {
-                method.Invoke(null, args);
-            }
-            catch (Exception)
-            {
-                return (false);
-            }
-            errors = (int)args[0];
-            warnings = (int)args[1];
-            logs = (int)args[2];
+            s_counts(ref errors, ref warnings, ref logs);
             return (true);
         }
 

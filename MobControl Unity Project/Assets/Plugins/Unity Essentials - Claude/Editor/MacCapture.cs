@@ -40,9 +40,9 @@ import CoreMedia
 //     <max seconds> pass; <out.mp4>.go is written when the first frames are being recorded; while <out.mp4>.draw exists the
 //     mouse draws live on the recorded area (filmed), with a small bar beside it (not filmed); then writes
 //     ""<code>\n<reason>"" in <done file> (0: the clip is written, 4: not allowed or failed, 3: not on this macOS, 5: cancelled).
-// Meanwhile a red outline goes round what is captured (every screen for a capture, the recorded area for a recording) with
-// a red label (""● Capturing"", or ""● Recording 0:12"" counting, a click on it stops the recording), so the person always sees when the screen is recorded, kept
-// out of the picture itself, at least 0.7 s so it is seen.
+// While recording a red outline goes round the recorded area with a red label (""● Recording 0:12"" counting, a click on it
+// stops the recording), so the person always sees when the screen is recorded, kept out of the picture itself, at least
+// 0.7 s so it is seen. A still capture shows nothing: it is taken at once.
 var args = CommandLine.arguments
 let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
@@ -956,9 +956,7 @@ if recording {
     finish(3, ""this Mac's Swift tools cannot record the screen"")
     #endif
 } else {
-    // a capture: the outline round every screen, the label on the main one
-    let main = NSScreen.main?.frame
-    showOutline((main.map { [$0] } ?? []) + NSScreen.screens.map { $0.frame }.filter { $0 != main })
+    // a capture: a single still taken at once, no outline nor label (the drawing window shows it right after)
     DispatchQueue.global().async {
         let run = Process()
         run.executableURL = URL(fileURLWithPath: ""/usr/sbin/screencapture"")
@@ -966,8 +964,7 @@ if recording {
         var code: Int32 = 1
         do { try run.run(); run.waitUntilExit(); code = run.terminationStatus } catch { code = 127 }
         try? String(code).write(toFile: args[1], atomically: true, encoding: .utf8)
-        let rest = max(0, 0.7 - Date().timeIntervalSince(shown))
-        DispatchQueue.main.asyncAfter(deadline: .now() + rest) { exit(code) }
+        exit(code)
     }
 }
 app.run()

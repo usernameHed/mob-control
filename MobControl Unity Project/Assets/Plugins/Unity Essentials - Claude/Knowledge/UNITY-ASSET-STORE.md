@@ -11,6 +11,7 @@ something new (see README.md). Submitting, publishing, deprecating and prices ar
 - A new throwaway upload project needs `Assets/` and `ProjectSettings/` folders before Unity 6.6 opens it with -executeMethod (else it quits at once on an empty project path assertion).
 - Keep an empty Unity project used only for uploading, so the tools never touch the real project. Build the .unitypackage elsewhere and upload it as "pre-exported".
 - A scripted upload works: `AssetStoreApi` + `CloudTokenAuthentication(CloudProjectSettings.accessToken)` + `UnityPackageUploader`, from a temporary script added to the tools' assembly with an `.asmref`.
+- Newer tools install as an embedded package (`Packages/com.unity.asset-store-tools`): an `.asmref` in Assets then finds no target. Put the temporary script inside that package's Editor folder instead. The tools' .unitypackage stays cached in the user's Unity "Asset Store-5.x" folder after the first download.
 - That scripted upload needs a signed-in editor with a window, run with `-executeMethod`, not batch mode. Wait for the editor's sign-in: it was still anonymous after 5 s.
 - The API's package id is the store id, not the number in the portal URL. Find the draft by name and status "draft".
 - Opening an older upload project in a newer editor can break on its old default packages (an obsolete XR helper package failed to compile, the editor went to Safe Mode and the upload script was never found). Keep the upload project's manifest to the tools and a few built-in modules.

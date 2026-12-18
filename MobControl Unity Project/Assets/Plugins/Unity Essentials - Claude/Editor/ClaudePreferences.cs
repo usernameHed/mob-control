@@ -120,6 +120,24 @@ namespace UnityEssentials.Claude
             {
                 EditorPrefs.SetBool(RUN_COMMANDS_KEY, run);
             }
+            bool strip = EditorGUILayout.ToggleLeft(new GUIContent("Editor context above the box", "One quiet line: mode, scenes, selection, console, profiler, git branch, target. The same facts go to Claude with each question either way."), EditorContextStrip.Shown);
+            if (strip != EditorContextStrip.Shown)
+            {
+                EditorContextStrip.Shown = strip;
+            }
+            using (new EditorGUI.DisabledScope(!strip))
+            {
+                EditorGUI.indentLevel++;
+                foreach ((string id, string label) in EditorContextStrip.Parts)
+                {
+                    bool shown = EditorContextStrip.IsShown(id);
+                    if (EditorGUILayout.ToggleLeft(label, shown) != shown)
+                    {
+                        EditorContextStrip.SetShown(id, !shown);
+                    }
+                }
+                EditorGUI.indentLevel--;
+            }
             int font = EditorGUILayout.IntSlider("Text size", FontSize, 10, 20);
             if (font != FontSize)
             {
