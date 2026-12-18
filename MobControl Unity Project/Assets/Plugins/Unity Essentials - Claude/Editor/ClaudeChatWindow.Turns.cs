@@ -546,7 +546,7 @@ namespace UnityEssentials.Claude
             {
                 parts.tail?.RemoveFromHierarchy();
                 parts.tail = ask.IsWorking ? Working(ask)
-                    : ask.status == "error" ? MarkdownView.Text("Claude stopped on an error.", "note note-error", rich: false)
+                    : ask.status == "error" ? ErrorTail(last.answer)
                     : ask.status == "cancelled" ? MarkdownView.Text("Stopped.", "note", rich: false)
                     : null;
                 parts.tailKey = tailKey;
@@ -555,6 +555,44 @@ namespace UnityEssentials.Claude
                     turn.Add(parts.tail);
                 }
             }
+        }
+
+        /// <summary>"Claude stopped on an error", and when Claude Code's own message says what fixes it (too old for the model,
+        /// signed out), that fix as a button: no Claude ran to explain it (Coralie, 2026-12-18: "Claude Code 2.1.207 does
+        /// not support this model", repeated with nothing to click)</summary>
+        private static VisualElement ErrorTail(List<AskBlock> blocks)
+        {
+            VisualElement tail = new VisualElement();
+            tail.Add(MarkdownView.Text("Claude stopped on an error.", "note note-error", rich: false));
+            string said = string.Join("\n", (blocks ?? new List<AskBlock>()).Where(b => b.kind == "text" || b.kind == "note").Select(b => b.text));
+            string why = null, label = null, command = null;
+            if (Regex.IsMatch(said, @"does not support this model|claude update|version [\d.]+ or newer is required", RegexOptions.IgnoreCase))
+            {
+                why = "Claude Code on this computer is too old for this model: update it, then ask again.";
+                label = "Update Claude Code";
+                command = "claude update";
+            }
+            else if (Regex.IsMatch(said, @"/login|not logged in|Invalid API key|OAuth token has expired|authentication_error", RegexOptions.IgnoreCase))
+            {
+                why = "Claude Code is signed out on this computer: sign in again, then ask again.";
+                label = "Sign in to Claude";
+                command = ClaudeConnect.SIGN_IN_COMMAND;
+            }
+            if (command == null)
+            {
+                return (tail);
+            }
+            VisualElement fix = new VisualElement();
+            fix.AddToClassList("md-code");
+            fix.Add(MarkdownView.Text(why, "md-code-text", rich: false));
+            VisualElement actions = new VisualElement();
+            actions.AddToClassList("md-code-actions");
+            Button run = new Button(() => ClaudeConnect.RunInTerminal(command)) { text = label, tooltip = "Runs `" + command + "` in a terminal" };
+            run.AddToClassList("md-code-run");
+            actions.Add(run);
+            fix.Add(actions);
+            tail.Add(fix);
+            return (tail);
         }
 
         /// <summary>The parts of a turn before its last one (see <see cref="Cut"/>): each one's work folded, each message sent
