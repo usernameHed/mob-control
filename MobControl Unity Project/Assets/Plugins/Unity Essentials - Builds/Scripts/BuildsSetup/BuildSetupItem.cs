@@ -14,10 +14,13 @@ using UnityEditor;
 
 namespace UnityEssentials.BuildSetup
 {
-    ///<summary>
-    /// Default paths for icons
-    ///</summary>
-    [CreateAssetMenu(fileName = "MainBuildSetup", menuName = "UnityEssentials/Build Setup/BuildSetupItem")]
+    /// <summary>
+    /// One kind of build of the project (the game, its dev version, a server, a tool...): its scenes, icon, versions,
+    /// and what the build does around it (files copied, commands run, folders removed or moved). Listed in the
+    /// MainBuildSetup; the current one is applied to the Player Settings and the Build Profiles.
+    /// A new setup starts from the project as it is (Player Settings and the scenes of the Build Profiles).
+    /// </summary>
+    [CreateAssetMenu(fileName = "BuildSetupItem", menuName = "UnityEssentials/Build Setup/BuildSetupItem")]
     public class BuildSetupItem : ScriptableObject
     {
         [Serializable]
@@ -126,10 +129,10 @@ namespace UnityEssentials.BuildSetup
 
         public string SetupName = "BASIC";
         public Sprite Icon;
-        public int DefaultScreenWidth = 1080;
-        public int DefaultScreenHeight = 1920;
-        public string BundleVersion = "4.0.0";
-        public int BundleVersionCode = 114;
+        public int DefaultScreenWidth = 1920;
+        public int DefaultScreenHeight = 1080;
+        public string BundleVersion = "1.0.0";
+        public int BundleVersionCode = 1;
         
         public List<SceneReference> SceneToLoad = new List<SceneReference>();
 
@@ -186,6 +189,37 @@ namespace UnityEssentials.BuildSetup
 
         [Tooltip("Code Optimization of the WebGL build of this setup (Unity 6 Web build profile). Auto: Shorter Build Time for a DEV setup, Runtime Speed for the others")]
         public WebCodeOptimization WebOptimization = WebCodeOptimization.Auto;
+#endif
+
+#if UNITY_EDITOR
+        /// created from the Create menu (or Reset in its menu): it starts from the project as it is
+        private void Reset()
+        {
+            FillFromProject();
+        }
+
+        /// <summary>
+        /// Takes the values of the project: version, Android version code, screen size and window options of the
+        /// Player Settings, and the scenes ticked in the Build Profiles. So a new setup changes nothing when it is applied.
+        /// </summary>
+        public void FillFromProject()
+        {
+            BundleVersion = PlayerSettings.bundleVersion;
+            BundleVersionCode = PlayerSettings.Android.bundleVersionCode;
+            DefaultScreenWidth = PlayerSettings.defaultScreenWidth;
+            DefaultScreenHeight = PlayerSettings.defaultScreenHeight;
+            ForceSingleInstance = PlayerSettings.forceSingleInstance;
+            ResizableWindow = PlayerSettings.resizableWindow;
+            AllowFullScreenSwitch = PlayerSettings.allowFullscreenSwitch;
+            SceneToLoad = new List<SceneReference>();
+            foreach (EditorBuildSettingsScene scene in EditorBuildSettings.scenes)
+            {
+                if (scene.enabled && !string.IsNullOrEmpty(scene.path))
+                {
+                    SceneToLoad.Add(new SceneReference() { ScenePath = scene.path });
+                }
+            }
+        }
 #endif
 
         public bool ContainScene(Scene scene)

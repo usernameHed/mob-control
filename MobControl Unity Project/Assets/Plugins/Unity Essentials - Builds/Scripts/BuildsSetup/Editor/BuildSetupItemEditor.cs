@@ -46,8 +46,7 @@ namespace UnityEssentials.BuildSetup
             GUILayout.Space(3f);
             if (GUILayout.Button(new GUIContent("Open the Main Build Setup", "Selects the asset with the list of every setup"), GUILayout.Height(20f)))
             {
-                Selection.activeObject = MainBuildSetup.Instance;
-                EditorGUIUtility.PingObject(MainBuildSetup.Instance);
+                MainBuildSetupEditor.SelectOrCreate();
                 GUIUtility.ExitGUI();
             }
             //WebGL: Build / Play / Publish of this setup

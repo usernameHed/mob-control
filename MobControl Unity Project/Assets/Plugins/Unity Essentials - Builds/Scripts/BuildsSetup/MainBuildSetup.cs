@@ -10,9 +10,11 @@ using UnityEssentials.SceneWorkflow.PropertyAttribute.SceneReference;
 
 namespace UnityEssentials.BuildSetup
 {
-    ///<summary>
-    /// Default paths for icons
-    ///</summary>
+    /// <summary>
+    /// The build setups of the project (one per kind of build: the game, its dev version, a server, a tool...) and the
+    /// one in use, applied to the Player Settings and the Build Profiles by the tool (MainBuildSetupEditor). One asset
+    /// per project. The game can ask which build it is: MainBuildSetup.Instance.IsCurrent("GAME", "GAME_DEV").
+    /// </summary>
     [CreateAssetMenu(fileName = "MainBuildSetup", menuName = "UnityEssentials/Build Setup/MainBuildSetup")]
     public class MainBuildSetup : SingletonScriptableObject<MainBuildSetup>
     {
@@ -46,6 +48,18 @@ namespace UnityEssentials.BuildSetup
         [Serializable]
         public class StoresSettings
         {
+            /// the store the Windows / macOS builds are sent to by Launch in Prod
+            public enum DesktopStoreKind
+            {
+                Epic,
+                Steam,
+                None,
+            }
+
+            [Header("Windows / macOS store")]
+            [Tooltip("Where Launch in Prod sends the Windows / macOS builds: Epic Games Store (BuildPatchTool), Steam (SteamCMD), or None (build only). A project can also choose it from its own code (LaunchInProd.GetIsSteam): then that wins")]
+            public DesktopStoreKind DesktopStore = DesktopStoreKind.Epic;
+
             [Header("To fill: iOS (App Store Connect)")]
             [Tooltip("Apple ID of the app: App Store Connect > the app > App Information > Apple ID (the number after /apps/ in its links)")]
             public string AppStoreAppId = "";
@@ -81,7 +95,7 @@ namespace UnityEssentials.BuildSetup
             public string SteamWindowsDepotId = "";
             [Tooltip("Steamworks > the app > SteamPipe > Depots: id of the macOS depot (it must be in the packages of the app, else the players do not get it)")]
             public string SteamMacOSDepotId = "";
-            [Tooltip("Login name of the Steam account that uploads the builds (not its email, not its profile name), with the rights to edit the app and publish in Steamworks. Its password and Steam Guard code are asked by SteamCMD in the terminal, never stored by the tool")]
+            [Tooltip("Login name of the Steam account that uploads the builds (not its email, not its profile name), with the rights to edit the app and publish in Steamworks. Its password can be kept in the .env of the project (Steam Password Env Key), else SteamCMD asks it in the terminal; the Steam Guard code is always typed there")]
             public string SteamAccount = "";
 
             [Header("Defaults (change only if needed)")]
@@ -111,16 +125,16 @@ namespace UnityEssentials.BuildSetup
             [Tooltip("Key of the password of the key alias of the Android keystore in the .env of the project")]
             public string AndroidKeyAliasPassEnvKey = "androidKeyAliasPassword";
             [Tooltip("Where BuildPatchTool is downloaded, relative to the project (out of Assets, out of git)")]
-            public string EpicBuildPatchToolFolder = "../BuildPatchTool";
+            public string EpicBuildPatchToolFolder = "../BuildTools/BuildPatchTool";
 
             //where Publish (Windows / macOS) of Epic looks for the build to send (the folder of the build, or a folder
-            //holding it: ex a build received on Discord, unzipped anywhere). Edited in the Epic rows of the box, not in Settings
+            //holding it: ex a build received from a teammate, unzipped anywhere). Edited in the Epic rows of the box, not in Settings
             public ExternalFolderReference EpicWindowsBuildFolder = new ExternalFolderReference("Build/Windows");
             public ExternalFolderReference EpicMacOSBuildFolder = new ExternalFolderReference("Build/MacOS");
 
             [Tooltip("Where SteamCMD (the tool of Valve to upload a build) is downloaded, relative to the project (out of Assets, out of git)")]
-            public string SteamCmdFolder = "../Build Store Sender/SteamCMD";
-            [Tooltip("Key of the password of the Steam account in the .env of the project (copied to the clipboard before the Steam terminal opens, to paste when SteamCMD asks it)")]
+            public string SteamCmdFolder = "../BuildTools/SteamCMD";
+            [Tooltip("Key of the password of the Steam account in the .env of the project: the upload script reads it from the .env and gives it to SteamCMD (never copied, never written in a script)")]
             public string SteamPasswordEnvKey = "steamBuildPassword";
             [Tooltip("Name of the .app in the macOS depot: the macOS launch option of Steamworks points to it, the same for every version. Empty: <product>.app")]
             public string SteamMacAppName = "";
@@ -138,19 +152,24 @@ namespace UnityEssentials.BuildSetup
             public string PlayDashboardUrl = "https://play.google.com/console/u/0/developers/{PlayDeveloperId}/app/{PlayAppId}/app-dashboard";
             public string PlayProductionUrl = "https://play.google.com/console/u/0/developers/{PlayDeveloperId}/app/{PlayAppId}/tracks/{PlayProductionTrackId}";
             public string EpicPortalUrl = "https://dev.epicgames.com/portal/en-US/{EpicPortalOrganizationSlug}/products/{EpicPortalProductSlug}/epic-games-store/artifacts-and-binaries/{EpicPortalStoreId}/edit/{EpicArtifactId}/?order=desc&sortBy=lastArtifactOrBuildUpdatedAt";
+            //kept for the assets that have it, but not used: the download links of the store tools are in the code
+            //(EpicUpload, SteamUpload), so an edited asset can never make the tool download something else
+            [HideInInspector]
             public string EpicBuildPatchToolDownloadUrl = "https://launcher-public-service-prod06.ol.epicgames.com/launcher/api/installer/download/BuildPatchTool.zip";
             //the version code of the last .aab (prod, for Google Play) built: Google Play refuses a code it already has, so
             //the tool asks for a higher one before the next .aab (LaunchInProd.AndroidCodeNeedsIncrease). Set by the tool
             [HideInInspector]
             public int AndroidLastBuiltVersionCode;
             public string SteamBuildsUrl = "https://partner.steamgames.com/apps/builds/{SteamAppId}";
+            [HideInInspector]
             public string SteamCmdDownloadMacUrl = "https://steamcdn-a.akamaihd.net/client/installer/steamcmd_osx.tar.gz";
+            [HideInInspector]
             public string SteamCmdDownloadWindowsUrl = "https://steamcdn-a.akamaihd.net/client/installer/steamcmd.zip";
 
             [Header("To fill: Web (WebGL)")]
-            [Tooltip("Name of the game in the url of the web build (lower case letters, digits and '-'): https://play.kugle.app/<this>/ (prod) and /<this>-dev/ (dev). Empty: no Deploy")]
+            [Tooltip("Name of the game in the url of the web build (lower case letters, digits and '-'): {Prefix} of Web Url is this for prod, this-dev for dev. Given to the deploy script. Empty: no Deploy")]
             public string WebGameName = "";
-            [Tooltip("Script that sends a WebGL build to the web host, relative to the project, run with Node as: node <script> <game> <prod|dev> <build folder> (repo kugle-play next to the repo of the game: ../../kugle-play/deploy.mjs). Empty: no Deploy")]
+            [Tooltip("Script that sends a WebGL build to the web host, relative to the project (ex: Tools/deploy.mjs). Run by its extension (.mjs/.js/.cjs: Node, .py: Python 3, .sh: bash, .ps1: PowerShell, .bat/.cmd: cmd, else as a program) as: <script> <Web Game Name> <prod|dev> <build folder>. The keys of the project's .env are given to it as environment variables. One line per file sent, \"  <path> (<size>)\", moves the progress bar; exit code 0 means sent. Empty: no Deploy")]
             public string WebDeployScript = "";
             [Tooltip("Folder of the WebGL build of prod (the one with index.html), relative to the project")]
             public string WebProdFolder = "Build/WebGL";
@@ -158,11 +177,11 @@ namespace UnityEssentials.BuildSetup
             public string WebDevFolder = "Build/WebGL_DEV";
             [Tooltip("Port of the local server of Play > Local (http://localhost:<port>/ for prod, <port + 1> for dev)")]
             public int WebLocalPort = 8000;
-            [Tooltip("Url of the deployed web build: {Prefix} is WebGameName for prod, WebGameName-dev for dev")]
-            public string WebUrl = "https://play.kugle.app/{Prefix}/";
+            [Tooltip("Url of the deployed web build, opened after a deploy: {Prefix} is Web Game Name for prod, Web Game Name-dev for dev (ex: https://example.com/{Prefix}/). Empty: no link")]
+            public string WebUrl = "";
 
             [Header("To fill: Playable (Unity Playworks / Luna)")]
-            [Tooltip("Port of the local server of Play in Chrome for a playable setup: the one of the Unity Playworks window's Start server (8000 by default), so either serves it")]
+            [Tooltip("Port of the Unity Playworks window's Start server (8000 by default). The playable's own server (Play in Chrome, the phone) uses this port + 100")]
             public int PlayableLocalPort = 8000;
         }
 
@@ -177,7 +196,7 @@ namespace UnityEssentials.BuildSetup
         [Serializable]
         public class ServerFilesSettings
         {
-            [Tooltip("URL the zip is posted to, and Delete sent to, for a prod setup")]
+            [Tooltip("URL the zip is posted to, and Delete sent to, for a prod setup (https: the password is never sent over plain http, except to localhost)")]
             public string ProdUrl = "";
             [Tooltip("URL the zip is posted to, and Delete sent to, for a dev setup (name ending with DEV)")]
             public string DevUrl = "";
@@ -189,8 +208,10 @@ namespace UnityEssentials.BuildSetup
             public string User = "";
             public string UserHeader = "username";
             public string PasswordHeader = "password";
-            [Tooltip("Key of the password in the .env of the project")]
+            [Tooltip("Key of the password in the .env of the project (sent only to https URLs, or to localhost)")]
             public string PasswordEnvKey = "";
+            [Tooltip("Key of the password of the dev server in the .env of the project. Empty: same key as prod")]
+            public string PasswordEnvKeyDev = "";
             [Tooltip("Folder, in Application.persistentDataPath, where the game keeps the files it downloaded (button Local cache). Empty: no button")]
             public string LocalCacheFolder = "";
 
@@ -211,12 +232,14 @@ namespace UnityEssentials.BuildSetup
 
         public ServerFilesSettings ServerFiles = new ServerFilesSettings();
 #endif
-        public BuildSetupItem Current { get { return (BuildsSetups[CurrentIndex]); } }
+        /// the setup in use, or null when there is none (no setup yet, or an index out of the list)
+        public BuildSetupItem Current => CurrentIndex >= 0 && CurrentIndex < BuildsSetups.Count ? BuildsSetups[CurrentIndex] : null;
 
+        /// true when the setup in use has one of these names, ex: IsCurrent("CLIENT", "CLIENT_DEV")
         public bool IsCurrent(params string[] current)
         {
-            return (current.Contains(BuildsSetups[CurrentIndex].SetupName));
-            //return (BuildSetups[CurrentIndex].SetupName == current);
+            BuildSetupItem setup = Current;
+            return setup != null && current.Contains(setup.SetupName);
         }
     }
 }

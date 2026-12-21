@@ -17,7 +17,8 @@ namespace UnityEssentials.BuildSetup
     /// Box "Server files" of the build tool (under Launch in Prod), shown when the current setup builds a dedicated server:
     /// sends the files of a folder of the project to a server (MainBuildSetup.ServerFiles), as one zip posted to the URL
     /// of prod or dev (dev when the name of the setup ends with DEV), or deletes them there (DELETE on the same URL).
-    /// The login goes in the headers: the user, and the password read from the .env of the project.
+    /// The login goes in the headers: the user, and the password read from the .env of the project (only over https, or
+    /// to this computer: never in clear over the network).
     /// Under it, "Assets to push": assets that update something on the server by one of their methods (ex: a setup pushed
     /// to an API), each with a Push button calling it by reflection, for the dev or the prod server.
     /// </summary>
@@ -42,11 +43,15 @@ namespace UnityEssentials.BuildSetup
 
         public static void Draw(SerializedObject mainBuildSetup)
         {
+            BuildSetupItem setup = MainBuildSetup.Instance == null ? null : MainBuildSetup.Instance.Current;
+            if (setup == null)
+            {
+                return;
+            }
             if (s_rowStyle == null)
             {
                 s_rowStyle = new GUIStyle(EditorStyles.miniBoldLabel) { alignment = TextAnchor.MiddleLeft };
             }
-            BuildSetupItem setup = MainBuildSetup.Instance.Current;
             bool dev = BuildSetupItemGUI.IsDev(setup);
 
             GUILayout.Space(6f);
@@ -125,6 +130,10 @@ namespace UnityEssentials.BuildSetup
             }
         }
 
+        private static string s_countedFolder;
+        private static double s_countedAt;
+        private static int s_counted;
+
         private static void DrawStatus(bool busy, string folder)
         {
             string text;
@@ -145,7 +154,14 @@ namespace UnityEssentials.BuildSetup
             }
             else
             {
-                text = Files(folder).Count + " files in " + Settings.Folder.RealPathWithoutFinalSlash;
+                //counted every few seconds, not on each repaint
+                if (s_countedFolder != folder || EditorApplication.timeSinceStartup - s_countedAt > 3.0)
+                {
+                    s_countedFolder = folder;
+                    s_countedAt = EditorApplication.timeSinceStartup;
+                    s_counted = Files(folder).Count;
+                }
+                text = s_counted + " files in " + Settings.Folder.RealPathWithoutFinalSlash;
             }
             GUIStyle style = new GUIStyle(EditorStyles.miniLabel) { wordWrap = true, normal = { textColor = color } };
             using (new EditorGUILayout.HorizontalScope())
@@ -309,6 +325,12 @@ namespace UnityEssentials.BuildSetup
             {
                 EditorGUILayout.HelpBox("No " + key.stringValue + " in " + EnvFile.Path, MessageType.Warning);
             }
+            SerializedProperty keyDev = settings.FindPropertyRelative(nameof(MainBuildSetup.ServerFilesSettings.PasswordEnvKeyDev));
+            EditorGUILayout.PropertyField(keyDev);
+            if (!string.IsNullOrEmpty(keyDev.stringValue) && EnvFile.Get(keyDev.stringValue) == null)
+            {
+                EditorGUILayout.HelpBox("No " + keyDev.stringValue + " in " + EnvFile.Path, MessageType.Warning);
+            }
             EditorGUILayout.PropertyField(settings.FindPropertyRelative(nameof(MainBuildSetup.ServerFilesSettings.LocalCacheFolder)));
             EditorGUI.indentLevel--;
         }
@@ -400,7 +422,7 @@ namespace UnityEssentials.BuildSetup
             {
                 new MultipartFormFileSection(Settings.ZipField, zip, Settings.ZipField + ".zip", "application/zip")
             };
-            Start(UnityWebRequest.Post(url, form), "Sending " + files.Count + " files (" + EditorUtility.FormatBytes(zip.Length) + ") to " + Server(dev));
+            Start(UnityWebRequest.Post(url, form), "Sending " + files.Count + " files (" + EditorUtility.FormatBytes(zip.Length) + ") to " + Server(dev), dev);
         }
 
         private static void Delete(string url, bool dev)
@@ -409,21 +431,39 @@ namespace UnityEssentials.BuildSetup
             {
                 return;
             }
-            Start(UnityWebRequest.Delete(url), "Deleting the files on " + Server(dev));
+            Start(UnityWebRequest.Delete(url), "Deleting the files on " + Server(dev), dev);
         }
 
-        private static void Start(UnityWebRequest request, string name)
+        /// the password may go to this URL: https, or this computer (localhost)
+        private static bool IsSafeForPassword(string url)
         {
+            if (!Uri.TryCreate(url, UriKind.Absolute, out Uri uri))
+            {
+                return false;
+            }
+            return uri.Scheme == Uri.UriSchemeHttps || uri.IsLoopback;
+        }
+
+        private static void Start(UnityWebRequest request, string name, bool dev)
+        {
+            string passwordKey = dev && !string.IsNullOrEmpty(Settings.PasswordEnvKeyDev) ? Settings.PasswordEnvKeyDev : Settings.PasswordEnvKey;
+            if (!string.IsNullOrEmpty(passwordKey) && !IsSafeForPassword(request.url))
+            {
+                EditorUtility.DisplayDialog("Server files", "Not sent: the password would go in clear over the network to " + request.url
+                    + "\nUse an https URL (or remove Password Env Key in the settings of this box).", "Ok");
+                request.Dispose();
+                return;
+            }
             if (!string.IsNullOrEmpty(Settings.User))
             {
                 request.SetRequestHeader(Settings.UserHeader, Settings.User);
             }
-            if (!string.IsNullOrEmpty(Settings.PasswordEnvKey))
+            if (!string.IsNullOrEmpty(passwordKey))
             {
-                string password = EnvFile.Get(Settings.PasswordEnvKey);
+                string password = EnvFile.Get(passwordKey);
                 if (password == null)
                 {
-                    Debug.LogWarning("Server files: no " + Settings.PasswordEnvKey + " in " + EnvFile.Path + ", sent without password");
+                    Debug.LogWarning("Server files: no " + passwordKey + " in " + EnvFile.Path + ", sent without password");
                 }
                 else
                 {

@@ -11,30 +11,36 @@ using Debug = UnityEngine.Debug;
 namespace UnityEssentials.BuildSetup
 {
     /// <summary>
-    /// Steam, in the box "Launch in Prod" of the build tool (LaunchInProd, Windows / macOS when the store page is Steam).
-    /// Same principle as EpicUpload, with the tool of Valve: SteamCMD (SteamPipe).
-    /// - Setup: downloads SteamCMD into Stores.SteamCmdFolder (out of git). Once installed, it opens its folder
+    /// Steam, in the box "Launch in Prod" of the build tool (LaunchInProd, Windows / macOS when the store is Steam:
+    /// Settings > Desktop Store, or the project's LaunchInProd.GetIsSteam). Same principle as EpicUpload, with the tool
+    /// of Valve: SteamCMD (SteamPipe).
+    /// - Setup: downloads SteamCMD (Valve's official link) into Stores.SteamCmdFolder (out of git). Once installed, it
+    ///   opens its folder
     /// - a row per platform: the folder of its build (Stores.SteamWindowsBuildFolder / SteamMacOSBuildFolder, the build
     ///   folders by default, or any folder / .zip of a build received from someone else: DesktopBuilds.Find), and a box
     ///   to include it
     /// - Upload: ONE build of the app holding the depot of each included platform (Windows depot: the folder of the .exe;
     ///   macOS depot: the .app, renamed Stores.SteamMacAppName in the depot so the launch option of Steamworks does not
     ///   change with the version). Written as SteamPipe scripts (app_build + depot_build .vdf, in Temp), then
-    ///   "steamcmd +login <account> +run_app_build <app_build.vdf> +quit" in a terminal: SteamCMD asks the password and
-    ///   the Steam Guard code there (only the first time on this computer), they are never stored by the tool.
+    ///   "steamcmd +login <account> <password> +run_app_build <app_build.vdf> +quit" in a terminal, where SteamCMD asks
+    ///   the Steam Guard code (the first time on this computer). The step turns green once SteamCMD exited with 0.
     ///   Nothing is set live (unless Stores.SteamSetLiveBranch is filled, never the default branch): the build is set live
     ///   by hand in Steamworks > SteamPipe > Builds
-    /// Works from a Mac or a Windows editor (SteamCMD of the editor's OS, .command or .bat script).
+    /// Works from a Mac or a Windows editor (SteamCMD of the editor's OS, .command or .bat script); hidden on Linux.
     /// The ids and the Steam account (login name, not a secret) are in MainBuildSetup.Stores. Its password is in the .env
-    /// of the project (asked once in the red reminder of the tool): the button of the confirmation of Upload copies it and opens
-    /// the terminal, to paste it when SteamCMD asks it. It is
-    /// never written in a script nor in a command, and the clipboard is emptied a minute after (if it still holds it).
-    /// SteamCMD then keeps the login on this computer (in its own folder, out of git): the password is asked again only
-    /// when that login expires, the Steam Guard code once per computer.
+    /// of the project (asked once in the red reminder of the tool): the upload script reads it from the .env itself and
+    /// gives it to SteamCMD, so it is never on the clipboard, never written in a script nor in the command Unity starts.
+    /// Without it in the .env, SteamCMD asks it in the terminal. SteamCMD then keeps the login on this computer (in its
+    /// own folder, out of git).
     /// </summary>
     public static class SteamUpload
     {
         private const string STORE = "Steam";
+        //Valve's official links (in the code: an edited asset can never point the download elsewhere)
+        private const string DOWNLOAD_MAC_URL = "https://steamcdn-a.akamaihd.net/client/installer/steamcmd_osx.tar.gz";
+        private const string DOWNLOAD_WINDOWS_URL = "https://steamcdn-a.akamaihd.net/client/installer/steamcmd.zip";
+        //the variable the upload script keeps the password in, only while SteamCMD runs
+        private const string PASSWORD_VARIABLE = "STEAM_UPLOAD_PASSWORD";
 
         private static MainBuildSetup.StoresSettings Stores => MainBuildSetup.Instance.Stores;
         public static string ToolDirectory => LaunchInProd.FromProject(Stores.SteamCmdFolder);
@@ -53,7 +59,7 @@ namespace UnityEssentials.BuildSetup
                 EditorUtility.RevealInFinder(ToolPath);
                 return;
             }
-            string url = DesktopBuilds.IsMacEditor ? Stores.SteamCmdDownloadMacUrl : Stores.SteamCmdDownloadWindowsUrl;
+            string url = DesktopBuilds.IsMacEditor ? DOWNLOAD_MAC_URL : DOWNLOAD_WINDOWS_URL;
             EditorApplication.delayCall += () => DesktopBuilds.DownloadTool("SteamCMD", url, ToolDirectory, ToolPath, () => IsInstalled);
         }
         #endregion
@@ -67,7 +73,8 @@ namespace UnityEssentials.BuildSetup
         private static bool s_missing;
         public static bool IsPasswordMissing()
         {
-            if (MainBuildSetup.Instance == null || !LaunchInProd.IsDesktop(EditorUserBuildSettings.activeBuildTarget) || !LaunchInProd.IsSteam)
+            if (MainBuildSetup.Instance == null || !LaunchInProd.IsDesktop(EditorUserBuildSettings.activeBuildTarget) || !LaunchInProd.IsSteam || !DesktopBuilds.HasTerminal
+                || string.IsNullOrEmpty(Stores.SteamAccount))
             {
                 return false;
             }
@@ -82,7 +89,7 @@ namespace UnityEssentials.BuildSetup
         public static void DrawPasswordField()
         {
             bool enter = Event.current.type == EventType.KeyDown && (Event.current.keyCode == KeyCode.Return || Event.current.keyCode == KeyCode.KeypadEnter);
-            s_password = EditorGUILayout.PasswordField(new GUIContent("Password of " + Stores.SteamAccount, "Password of the Steam account that uploads (Settings > To fill: Steam). Saved in the .env, out of git"), s_password);
+            s_password = EditorGUILayout.PasswordField(new GUIContent("Password of " + Stores.SteamAccount, "Password of the Steam account that uploads (Settings > To fill: Steam). Saved in the .env of the project (keep it out of git); the upload script gives it to SteamCMD"), s_password);
             using (new EditorGUI.DisabledScope(string.IsNullOrEmpty(s_password)))
             {
                 if (GUILayout.Button("Save in the .env (Enter)") || (enter && !string.IsNullOrEmpty(s_password)))
@@ -106,15 +113,11 @@ namespace UnityEssentials.BuildSetup
             return folder == null || folder.IsEmpty ? DefaultFolder(mac) : folder.AbsolutePath;
         }
 
-        /// the build of the platform (null: none), found in its folder by DesktopBuilds.Find. The default folder is made
-        /// when missing; a folder picked by hand is never made
+        /// the build of the platform (null: none), found in its folder by DesktopBuilds.Find. No folder is made here:
+        /// Build makes the build folders
         public static DesktopBuilds.Build FindBuild(bool mac, bool now = false)
         {
             string folder = FolderOf(mac);
-            if (folder == DefaultFolder(mac) && !Directory.Exists(folder))
-            {
-                Directory.CreateDirectory(folder);
-            }
             return DesktopBuilds.Find(folder, mac, Path.GetFileName(LaunchInProd.DesktopBuildRoot(mac, false)), now);
         }
 
@@ -127,10 +130,10 @@ namespace UnityEssentials.BuildSetup
         //when each build was uploaded last (EditorPrefs, per project and per build): done while the build is not rebuilt
         private static string UploadedKey(DesktopBuilds.Build build) => "SteamUpload." + Application.dataPath + "." + build.Key;
 
+        /// the build was uploaded (SteamCMD exited with 0) after it was built
         public static bool IsUploaded(DesktopBuilds.Build build)
         {
-            string ticks = EditorPrefs.GetString(UploadedKey(build), string.Empty);
-            return long.TryParse(ticks, out long value) && new DateTime(value) >= build.BuiltAt;
+            return DesktopBuilds.IsDoneSince(UploadedKey(build), DesktopBuilds.SuccessMarker(STORE, UploadedKey(build)), build.BuiltAt);
         }
         #endregion
 
@@ -200,49 +203,22 @@ namespace UnityEssentials.BuildSetup
             }
             message.Append(string.IsNullOrEmpty(Password)
                 ? "\nSteamCMD asks the password of " + account + " (and a Steam Guard code the first time) in the terminal.\n"
-                : "\nThe button copies the password of " + account + " (from the .env) and opens the terminal: when SteamCMD asks \"password:\", paste it ("
-                    + (DesktopBuilds.IsMacEditor ? "Cmd+V" : "Ctrl+V") + ": nothing is shown) then Enter. The first time on this computer, it also asks a Steam Guard code (mail, or the Steam mobile app).\n");
+                : "\nThe terminal logs in as " + account + " with the password of the .env. The first time on this computer, SteamCMD asks a Steam Guard code there (mail, or the Steam mobile app).\n");
             message.Append(string.IsNullOrEmpty(Stores.SteamSetLiveBranch)
                 ? "Not set live: set the build live in Steamworks > SteamPipe > Builds after."
                 : "Set live on the branch \"" + Stores.SteamSetLiveBranch + "\" after the upload.");
-            string password = Password;
-            if (!EditorUtility.DisplayDialog("Upload to Steam", message.ToString(),
-                    string.IsNullOrEmpty(password) ? "Upload" : "Copy the password and upload", "Cancel"))
+            if (!EditorUtility.DisplayDialog("Upload to Steam", message.ToString(), "Upload", "Cancel"))
             {
+                return;
+            }
+            if (!DesktopBuilds.IsSafeEnvKey(Stores.SteamPasswordEnvKey))
+            {
+                EditorUtility.DisplayDialog("Upload to Steam", "The key of the password in the .env (Settings > Steam Password Env Key) can only have letters, digits, _ . and -.", "Ok");
                 return;
             }
 
             string appBuild = WriteScripts(builds);
-            if (!string.IsNullOrEmpty(password))
-            {
-                //the password is pasted in the terminal, never written in a script
-                EditorGUIUtility.systemCopyBuffer = password;
-                //the clipboard is emptied a minute after, if it still holds the password
-                double clearAt = EditorApplication.timeSinceStartup + 60d;
-                void ClearLater()
-                {
-                    if (EditorApplication.timeSinceStartup < clearAt)
-                    {
-                        return;
-                    }
-                    EditorApplication.update -= ClearLater;
-                    ClearClipboard(password);
-                }
-                EditorApplication.update += ClearLater;
-            }
             RunUpload(builds, account, appBuild);
-            foreach ((bool _, DesktopBuilds.Build build) in builds)
-            {
-                EditorPrefs.SetString(UploadedKey(build), DateTime.Now.Ticks.ToString());
-            }
-        }
-
-        private static void ClearClipboard(string password)
-        {
-            if (EditorGUIUtility.systemCopyBuffer == password)
-            {
-                EditorGUIUtility.systemCopyBuffer = string.Empty;
-            }
         }
 
         /// the SteamPipe scripts of the upload, in Temp/SteamUploadScripts: one depot_build per platform and the
@@ -301,36 +277,58 @@ namespace UnityEssentials.BuildSetup
 
         private static void RunUpload(List<(bool mac, DesktopBuilds.Build build)> builds, string account, string appBuild)
         {
+            DesktopBuilds.ScriptValues values = new DesktopBuilds.ScriptValues();
             string url = LaunchInProd.SteamBuildsUrl ?? "Steamworks > SteamPipe > Builds";
-            string prepare = string.Concat(builds.Select(b => DesktopBuilds.PrepareLines(b.build, b.mac, STORE)));
-            string clean = string.Concat(builds.Select(b => DesktopBuilds.CleanLines(b.build, STORE)));
-            string command = "+login \"" + account + "\" +run_app_build \"" + appBuild + "\" +quit";
+            string prepare = string.Concat(builds.Select(b => DesktopBuilds.PrepareLines(b.build, b.mac, STORE, values)));
+            string clean = string.Concat(builds.Select(b => DesktopBuilds.CleanLines(b.build, STORE, values)));
+            //one marker per build: each turns green once SteamCMD exited with 0
+            List<string> markers = builds.Select(b => DesktopBuilds.SuccessMarker(STORE, UploadedKey(b.build))).ToList();
             string what = "Steam upload: " + string.Join(" + ", builds.Select(b => b.build.Name));
+            string key = Stores.SteamPasswordEnvKey;
+            string login = "+login " + values.Q(account);
+            string run = " +run_app_build " + values.Q(appBuild) + " +quit";
             string body;
-            if (DesktopBuilds.IsMacEditor)
+            if (!values.IsBatch)
             {
-                body = "cd \"" + ToolDirectory + "\" || exit 1\n"
+                //the password is read from the .env by the script, kept in a variable only while SteamCMD runs
+                body = "cd " + values.Q(ToolDirectory) + " || exit 1\n"
+                    + PASSWORD_VARIABLE + "=\"$(grep -E '^" + key.Replace(".", "\\.") + "=' " + values.Q(EnvFile.Path) + " 2>/dev/null | head -1 | cut -d= -f2- | tr -d '\\r' | sed -e 's/^[\"'\\'']//' -e 's/[\"'\\'']$//')\"\n"
                     + prepare
-                    + "echo \"" + what + "\"\n"
-                    + "echo \"SteamCMD asks the password of " + account + " (and a Steam Guard code the first time). The first run of SteamCMD updates it: it takes a while.\"\n"
-                    + "./steamcmd.sh " + command + "\n"
+                    + values.Echo(what)
+                    + values.Echo("SteamCMD may ask a Steam Guard code (the first time on this computer), and the password when it is not in the .env. Its first run updates it: it takes a while.")
+                    + "if [ -n \"$" + PASSWORD_VARIABLE + "\" ]; then\n"
+                    + "  ./steamcmd.sh " + login + " \"$" + PASSWORD_VARIABLE + "\"" + run + "\n"
+                    + "else\n"
+                    + "  ./steamcmd.sh " + login + run + "\n"
+                    + "fi\n"
+                    + "code=$?\n"
+                    + "unset " + PASSWORD_VARIABLE + "\n"
+                    + string.Concat(markers.Select(m => DesktopBuilds.SuccessLines(m, values)))
                     + clean
                     + "echo\n"
-                    + "echo \"If it succeeded, set the build live on a branch: " + url + "\"\n";
+                    + values.Echo("If it succeeded, set the build live on a branch: " + url);
             }
             else
             {
-                body = "cd /d \"" + ToolDirectory + "\"\r\n"
+                body = "cd /d " + values.Q(ToolDirectory) + "\r\n"
+                    + "set \"" + PASSWORD_VARIABLE + "=\"\r\n"
+                    + "for /f \"tokens=1,* delims==\" %%a in ('findstr /b \"" + key + "=\" " + values.Q(EnvFile.Path) + " 2^>nul') do set \"" + PASSWORD_VARIABLE + "=%%~b\"\r\n"
                     + prepare
-                    + "echo " + what + "\r\n"
-                    + "echo SteamCMD asks the password of " + account + " (and a Steam Guard code the first time). The first run of SteamCMD updates it: it takes a while.\r\n"
-                    + "steamcmd.exe " + command + "\r\n"
+                    + values.Echo(what)
+                    + values.Echo("SteamCMD may ask a Steam Guard code (the first time on this computer), and the password when it is not in the .env. Its first run updates it: it takes a while.")
+                    + "if defined " + PASSWORD_VARIABLE + " (steamcmd.exe " + login + " \"%" + PASSWORD_VARIABLE + "%\"" + run + ") else (steamcmd.exe " + login + run + ")\r\n"
+                    + "set \"STEAM_CODE=%errorlevel%\"\r\n"
+                    + "set \"" + PASSWORD_VARIABLE + "=\"\r\n"
+                    + string.Concat(markers.Select(m => "if \"%STEAM_CODE%\"==\"0\" (type nul > " + values.Q(m) + ")\r\n"))
                     + clean
                     + "echo.\r\n"
-                    + "echo If it succeeded, set the build live on a branch: " + url.Replace("&", "^&") + "\r\n";
+                    + values.Echo("If it succeeded, set the build live on a branch: " + url);
             }
-            DesktopBuilds.RunInTerminal("SteamUpload", body);
-            Debug.Log(what + " started in a terminal (" + appBuild + ")");
+            markers.ForEach(DesktopBuilds.ResetMarker);
+            if (DesktopBuilds.RunInTerminal("SteamUpload", body, values))
+            {
+                Debug.Log(what + " sent to a terminal (" + appBuild + "). The step turns green once SteamCMD succeeds.");
+            }
         }
         #endregion
     }

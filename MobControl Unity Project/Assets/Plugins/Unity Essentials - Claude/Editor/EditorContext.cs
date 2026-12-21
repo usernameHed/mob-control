@@ -81,7 +81,6 @@ namespace UnityEssentials.Claude
             public UnityEngine.Object SelectionObject;
             public int Errors, Warnings, Logs;
             public bool ProfilerRecording;
-            public int ProfilerFrames;
             public string GitBranch;
             public int GitChanged;
             public string Target, Pipeline;
@@ -89,7 +88,7 @@ namespace UnityEssentials.Claude
             /// <summary>What the strip shows: equal keys, nothing to redraw</summary>
             public string Key()
             {
-                return ($"{ModeText}|{TimeScale}|{PrefabStage}|{string.Join(",", Scenes.Select(s => s.Name + s.Active + s.Dirty))}|{Selection}|{Errors}|{Warnings}|{ProfilerRecording}|{ProfilerFrames}|{GitBranch}|{GitChanged}|{Target}|{Pipeline}");
+                return ($"{ModeText}|{TimeScale}|{PrefabStage}|{string.Join(",", Scenes.Select(s => s.Name + s.Active + s.Dirty))}|{Selection}|{Errors}|{Warnings}|{ProfilerRecording}|{GitBranch}|{GitChanged}|{Target}|{Pipeline}");
             }
         }
 
@@ -133,7 +132,6 @@ namespace UnityEssentials.Claude
             }
             ConsoleCounts(out f.Errors, out f.Warnings, out f.Logs);
             f.ProfilerRecording = ProfilerDriver.enabled;
-            f.ProfilerFrames = ProfilerDriver.lastFrameIndex >= 0 ? ProfilerDriver.lastFrameIndex - ProfilerDriver.firstFrameIndex + 1 : 0;
             f.GitBranch = ProjectGit.Branch;
             f.GitChanged = ProjectGit.Changed;
             f.Target = TargetName();
@@ -155,7 +153,8 @@ namespace UnityEssentials.Claude
             }
         }
 
-        public static string Snapshot()
+        /// <summary>The editor's state for a question; <paramref name="windows"/> adds the open editor windows (a conversation's first message)</summary>
+        public static string Snapshot(bool windows = false)
         {
             Facts f = Read();
             StringBuilder sb = new StringBuilder();
@@ -180,7 +179,17 @@ namespace UnityEssentials.Claude
             {
                 sb.AppendLine($"Selected: {AssetDatabase.GetAssetPath(UnityEditor.Selection.activeObject)}.");
             }
-            sb.AppendLine($"Profiler: {(f.ProfilerRecording ? "recording" : "not recording")}{(f.ProfilerFrames > 0 ? $", {f.ProfilerFrames} frames captured" : "")}.");
+            string asset = s_lastAsset;
+            if (!string.IsNullOrEmpty(asset) && AssetDatabase.GetAssetPath(UnityEditor.Selection.activeObject) != asset)
+            {
+                sb.AppendLine($"Last asset selected in the Project window: {asset}.");
+            }
+            string console = ConsoleSelection();
+            if (console != null)
+            {
+                sb.AppendLine($"Line selected in the Console (more context):\n{console}");
+            }
+            sb.AppendLine($"Profiler: {(f.ProfilerRecording ? "recording" : "not recording")}.");
             if (ConsoleCounts(out int errors, out int warnings, out int logs))
             {
                 sb.AppendLine($"Console: {errors} error{(errors == 1 ? "" : "s")}, {warnings} warning{(warnings == 1 ? "" : "s")}, {logs} message{(logs == 1 ? "" : "s")}.");
@@ -197,6 +206,10 @@ namespace UnityEssentials.Claude
             if (last.Length > 0)
             {
                 sb.AppendLine("Last errors since the last recompile:\n" + string.Join("\n", last.Select(e => "- " + e)));
+            }
+            if (windows)
+            {
+                sb.AppendLine(OpenWindows());
             }
             sb.Append($"The whole console log: {EditorLog()}.");
             return (sb.ToString());
@@ -225,6 +238,99 @@ namespace UnityEssentials.Claude
         private static bool s_countsLooked;
 
         /// <summary>The Console's counts, through a delegate made once: no allocation per read (the strip polls it)</summary>
+        // the Project window's last pick stays useful after the selection moved to the scene: kept at each selection change,
+        // for the session (SessionState survives recompiles), and in a field so the strip reads it without allocating
+        private const string LAST_ASSET_KEY = "UnityEssentials.Claude.LastAsset";
+        private static string s_lastAsset;
+        private static FieldInfo s_consoleText;
+        private static System.Type s_consoleType;
+        private static UnityEngine.Object s_console;
+        private static double s_consoleLookedAt = -10;
+
+        /// <summary>The last asset or folder picked in the Project window this session, or null</summary>
+        internal static string LastAsset { get { return (s_lastAsset); } }
+
+        /// <summary>Goes up each time LastAsset changes: the strip compares numbers, not strings</summary>
+        internal static int LastAssetVersion { get; private set; }
+
+        [InitializeOnLoadMethod]
+        private static void WatchSelection()
+        {
+            s_lastAsset = SessionState.GetString(LAST_ASSET_KEY, "");
+            s_lastAsset = s_lastAsset.Length == 0 ? null : s_lastAsset;
+            UnityEditor.Selection.selectionChanged += () =>
+            {
+                UnityEngine.Object picked = UnityEditor.Selection.activeObject;
+                if (picked != null && EditorUtility.IsPersistent(picked))
+                {
+                    string path = AssetDatabase.GetAssetPath(picked);
+                    if (!string.IsNullOrEmpty(path) && path != s_lastAsset)
+                    {
+                        s_lastAsset = path;
+                        LastAssetVersion++;
+                        SessionState.SetString(LAST_ASSET_KEY, path);
+                    }
+                }
+            };
+        }
+
+        /// <summary>
+        /// The Console's selected line as Unity holds it (the text panel below the list), or null: the same string object
+        /// while it stays selected, so the strip can poll it by reference. The Console window is looked for again at most
+        /// every 5 s when it is closed (finding it allocates).
+        /// </summary>
+        internal static string ConsoleLineRaw()
+        {
+            try
+            {
+                s_consoleType = s_consoleType ?? typeof(EditorWindow).Assembly.GetType("UnityEditor.ConsoleWindow");
+                s_consoleText = s_consoleText ?? s_consoleType?.GetField("m_ActiveText", BindingFlags.Instance | BindingFlags.NonPublic);
+                if (s_consoleText == null)
+                {
+                    return (null);
+                }
+                if (s_console == null && EditorApplication.timeSinceStartup - s_consoleLookedAt > 5.0)
+                {
+                    s_consoleLookedAt = EditorApplication.timeSinceStartup;
+                    UnityEngine.Object[] found = Resources.FindObjectsOfTypeAll(s_consoleType);
+                    s_console = found.Length > 0 ? found[0] : null;
+                }
+                return (s_console == null ? null : s_consoleText.GetValue(s_console) as string);
+            }
+            catch (Exception)
+            {
+                return (null); // an internal of the Console: without it, no line
+            }
+        }
+
+        /// <summary>The Console's selected line, trimmed and cut at 600 characters, for a question; null if none</summary>
+        internal static string ConsoleSelection()
+        {
+            string text = ConsoleLineRaw()?.Trim();
+            return (string.IsNullOrEmpty(text) ? null : text.Length > 600 ? text.Substring(0, 600) + "…" : text);
+        }
+
+        /// <summary>
+        /// Every open editor window by its title, docked ones first, floating ones marked; the same window open twice is
+        /// counted ("Inspector x2"). Sent with a conversation's first message only: it changes little.
+        /// </summary>
+        internal static string OpenWindows()
+        {
+            List<string> names = new List<string>();
+            foreach (EditorWindow window in Resources.FindObjectsOfTypeAll<EditorWindow>())
+            {
+                string title = window.titleContent != null ? window.titleContent.text : null;
+                if (string.IsNullOrEmpty(title) || title.StartsWith("UnityEditor.", System.StringComparison.Ordinal))
+                {
+                    continue; // popups, tooltips, the main toolbar and other helpers without a real title
+                }
+                names.Add(window.docked ? title : title + " (floating)");
+            }
+            List<string> grouped = names.GroupBy(n => n).OrderBy(g => g.Key.EndsWith(" (floating)")).ThenBy(g => g.Key)
+                .Select(g => g.Count() > 1 ? $"{g.Key} x{g.Count()}" : g.Key).ToList();
+            return ($"Editor windows open ({names.Count}): {string.Join(", ", grouped)}.");
+        }
+
         internal static bool ConsoleCounts(out int errors, out int warnings, out int logs)
         {
             errors = warnings = logs = 0;

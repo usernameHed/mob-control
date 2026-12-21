@@ -8,13 +8,15 @@ using UnityEssentials.SceneWorkflow.PropertyAttribute.SceneReference;
 using System.Linq;
 using System.IO;
 using System;
-using static UnityEngine.GraphicsBuffer;
 
 namespace UnityEssentials.BuildSetup
 {
-	///<summary>
-	/// 
-	///</summary>
+	/// <summary>
+	/// The inspector of the MainBuildSetup (the Build Setup tool): the current setup (card, versions, platforms), every
+	/// setup as a grid (click to use one), and the actions (Launch in Prod, pre / post-build by hand). The current setup
+	/// is applied to the project by itself (AutoApplyBuildSettings). With no setup yet it offers to make the first one
+	/// from the project as it is. Menu Unity Essentials > Builds > Build Setup selects it, or creates it.
+	/// </summary>
 	[CustomEditor(typeof(MainBuildSetup))]
     public class MainBuildSetupEditor : BaseEditor<MainBuildSetup>
     {
@@ -28,7 +30,7 @@ namespace UnityEssentials.BuildSetup
             this.ApplyModification();
             //opening the tool (and each domain reload while it is open: editor start, end of play) applies the setup
             AutoApplyBuildSettings.OpenTools++;
-            AutoApplyBuildSettings.ApplySoon();
+            AutoApplyBuildSettings.ApplySoon(true);
 
             //the setups of the list: their filled lists unfolded, their empty ones folded (see BuildSetupItemGUI.UnfoldFilled)
             for (int i = 0; i < _target.BuildsSetups.Count; i++)
@@ -52,8 +54,65 @@ namespace UnityEssentials.BuildSetup
         [MenuItem("Unity Essentials/Builds/Build Setup", priority = 100)]
         private static void OpenBuildSetup()
         {
-            Selection.activeObject = MainBuildSetup.Instance;
-            EditorGUIUtility.PingObject(MainBuildSetup.Instance);
+            SelectOrCreate();
+        }
+
+        //where the menu creates the MainBuildSetup of a project that has none
+        public const string DEFAULT_FOLDER = "Assets/Settings/Build Setup";
+
+        /// selects the MainBuildSetup of the project; when there is none, offers to create it (with a first setup)
+        public static void SelectOrCreate()
+        {
+            MainBuildSetup main = MainBuildSetup.Instance;
+            if (main == null)
+            {
+                if (!EditorUtility.DisplayDialog("Build Setup", "This project has no Main Build Setup yet.\n\nCreate one in " + DEFAULT_FOLDER
+                    + "/, with a first setup made from the project as it is now (version, screen size, the scenes ticked in the Build Profiles) ?", "Create", "Cancel"))
+                {
+                    return;
+                }
+                main = CreateMainBuildSetup();
+            }
+            Selection.activeObject = main;
+            EditorGUIUtility.PingObject(main);
+        }
+
+        /// Assets/Settings/Build Setup/MainBuildSetup.asset and its first setup GAME.asset
+        public static MainBuildSetup CreateMainBuildSetup()
+        {
+            CreateFolders(DEFAULT_FOLDER);
+            MainBuildSetup main = ScriptableObject.CreateInstance<MainBuildSetup>();
+            AssetDatabase.CreateAsset(main, AssetDatabase.GenerateUniqueAssetPath(DEFAULT_FOLDER + "/MainBuildSetup.asset"));
+            main.BuildsSetups.Add(CreateSetupAsset(DEFAULT_FOLDER, "GAME"));
+            main.CurrentIndex = 0;
+            EditorUtility.SetDirty(main);
+            AssetDatabase.SaveAssets();
+            return main;
+        }
+
+        /// a new setup asset in the folder, made from the project as it is (BuildSetupItem.FillFromProject)
+        public static BuildSetupItem CreateSetupAsset(string folder, string setupName)
+        {
+            BuildSetupItem setup = ScriptableObject.CreateInstance<BuildSetupItem>();
+            setup.SetupName = setupName;
+            setup.FillFromProject();
+            AssetDatabase.CreateAsset(setup, AssetDatabase.GenerateUniqueAssetPath(folder + "/" + setupName + ".asset"));
+            return setup;
+        }
+
+        /// Assets/A/B: every folder of the path that is missing
+        private static void CreateFolders(string path)
+        {
+            string current = "Assets";
+            string[] parts = path.Split('/');
+            for (int i = 1; i < parts.Length; i++)
+            {
+                if (!AssetDatabase.IsValidFolder(current + "/" + parts[i]))
+                {
+                    AssetDatabase.CreateFolder(current, parts[i]);
+                }
+                current += "/" + parts[i];
+            }
         }
 
         [MenuItem("Unity Essentials/Builds/Remove Deleted Scenes")]
@@ -1138,18 +1197,15 @@ namespace UnityEssentials.BuildSetup
             KeepCurrent(current);
         }
 
-        /// a new setup: an asset next to the MainBuildSetup, added at the end of the list
-        private void CreateSetup()
+        /// a new setup: an asset next to the MainBuildSetup, made from the project as it is, added at the end of the list
+        private void CreateSetup(string setupName = "NEW_SETUP")
         {
             string folder = Path.GetDirectoryName(AssetDatabase.GetAssetPath(_target));
             if (string.IsNullOrEmpty(folder))
             {
                 folder = "Assets";
             }
-            string path = AssetDatabase.GenerateUniqueAssetPath(folder.Replace('\\', '/') + "/NEW_SETUP.asset");
-            BuildSetupItem setup = CreateInstance<BuildSetupItem>();
-            setup.SetupName = "NEW_SETUP";
-            AssetDatabase.CreateAsset(setup, path);
+            BuildSetupItem setup = CreateSetupAsset(folder.Replace('\\', '/'), setupName);
             AssetDatabase.SaveAssets();
             AddSetup(setup);
             EditorGUIUtility.PingObject(setup);
@@ -1195,7 +1251,7 @@ namespace UnityEssentials.BuildSetup
         private void DrawActions()
         {
             //no "Apply build settings": the current setup is applied by itself (see AutoApplyBuildSettings)
-            if (GUILayout.Button("Open Build Settings", GUILayout.Height(22f)))
+            if (GUILayout.Button("Open Build Profiles", GUILayout.Height(22f)))
             {
                 OpenBuildSettings();
             }
@@ -1247,11 +1303,11 @@ namespace UnityEssentials.BuildSetup
                 DrawReminder("Epic: the client id / secret of BuildPatchTool is not in the .env. Type it once: it is saved in the .env (out of git).",
                     EpicUpload.DrawSecretFields);
             }
-            //Windows / macOS with Steam: the password of the Steam account, typed here once (then saved in the .env), copied
-            //before the Steam terminal opens
+            //Windows / macOS with Steam: the password of the Steam account, typed here once (then saved in the .env), given
+            //to SteamCMD by the upload script
             if (SteamUpload.IsPasswordMissing())
             {
-                DrawReminder("Steam: the password of the account " + MainBuildSetup.Instance.Stores.SteamAccount + " is not in the .env. Type it once: it is saved in the .env (out of git), and copied for you before the Steam terminal opens.",
+                DrawReminder("Steam: the password of the account " + _target.Stores.SteamAccount + " is not in the .env. Type it once: it is saved in the .env (keep it out of git) and given to SteamCMD by the upload.",
                     SteamUpload.DrawPasswordField);
             }
         }
@@ -1295,17 +1351,63 @@ namespace UnityEssentials.BuildSetup
 
         #endregion
 
+        /// <summary>
+        /// No setup yet (a new MainBuildSetup): what a setup is, and a button for the first one. Nothing else is drawn
+        /// (and nothing is applied to the project) until there is one.
+        /// </summary>
+        private void DrawFirstSetupHelp()
+        {
+            GUILayout.Space(4f);
+            EditorGUILayout.HelpBox("No build setup yet.\n\nA setup is one kind of build of the project (the game, a dev build, a server, a tool...): "
+                + "its scenes, icon, version, and what to do around the build. The one in use is applied to the Player Settings and the Build Profiles.\n\n"
+                + "The first one is made from the project as it is now: version, Android version code, screen size and the scenes ticked in the Build Profiles. "
+                + "So nothing changes until you edit it.", MessageType.Info);
+            if (GUILayout.Button(new GUIContent("Create the first setup", "Creates GAME.asset next to this asset, from the project as it is, and makes it the current setup"), GUILayout.Height(28f)))
+            {
+                CreateSetup("GAME");
+                KeepCurrent(null);
+                AutoApplyBuildSettings.ApplySoon(true);
+                GUIUtility.ExitGUI();
+            }
+            GUILayout.Space(4f);
+            EditorGUILayout.LabelField("Or add a setup asset you already have:", EditorStyles.miniLabel);
+            BuildSetupItem existing = (BuildSetupItem)EditorGUILayout.ObjectField(null, typeof(BuildSetupItem), false);
+            if (existing != null)
+            {
+                AddSetup(existing);
+                KeepCurrent(null);
+                AutoApplyBuildSettings.ApplySoon(true);
+            }
+        }
+
+        /// a setup with no scene: the Build Settings scenes are kept as they are (an empty list would untick them all)
+        private void DrawNoSceneWarning(BuildSetupItem setup)
+        {
+            if (setup == null || (setup.SceneToLoad != null && setup.SceneToLoad.Count > 0))
+            {
+                return;
+            }
+            EditorGUILayout.HelpBox(setup.SetupName + " has no scene: the scenes ticked in the Build Profiles are kept as they are. Add its scenes below (Scenes), or with Tools > Add open scenes.", MessageType.Warning);
+        }
+
         public override void OnInspectorGUI()
         {
             BeginInspector();
             InitStyles();
 
+            if (_target.BuildsSetups.Count == 0)
+            {
+                DrawFirstSetupHelp();
+                return;
+            }
+
             EditorGUI.BeginChangeCheck();
 
-            if (_target.BuildsSetups.Count != 0 && _target.CurrentIndex >= 0 && _target.CurrentIndex < _target.BuildsSetups.Count)
+            if (_target.CurrentIndex >= 0 && _target.CurrentIndex < _target.BuildsSetups.Count)
             {
                 GUILayout.Space(4f);
                 DrawCurrentSetup();
+                DrawNoSceneWarning(_target.Current);
             }
             DrawReminders();
             DrawImportantSettings();
@@ -1332,12 +1434,18 @@ namespace UnityEssentials.BuildSetup
                     serializedObject.FindProperty(nameof(_target.CurrentIndex)).intValue = _target.BuildsSetups.Count - 1;
                 }
                 
+                this.ApplyModification();
                 if (_index != _target.CurrentIndex)
                 {
+                    //another setup: applied at once
                     ExtBuildSettings.OpenBuildSettings();
-                }                
-                ApplyBuildSettings();
-                this.ApplyModification();
+                    ApplyBuildSettings();
+                }
+                else
+                {
+                    //an edit: applied once the typing stops, and only when the setup really changed
+                    AutoApplyBuildSettings.ApplySoon();
+                }
             }
             _index = _target.CurrentIndex;
         }

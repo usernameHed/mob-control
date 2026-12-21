@@ -12,9 +12,9 @@ using UnityEngine.Events;
 
 namespace UnityEssentials.BuildSetup
 {
-    ///<summary>
-    /// 
-    ///</summary>
+    /// <summary>
+    /// Calls OnBuildSettingsOpen when the Build Profiles window (or the older Build Settings window) gets the focus.
+    /// </summary>
     [InitializeOnLoad]
     public static class CallBackOnEditorWindowOpen
     {

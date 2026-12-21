@@ -1189,10 +1189,10 @@ namespace UnityEssentials.Extensions.GenericEditor
                     return (absolutePath);
                 }
 
-                //C:/Users/ugo/WORK/GIT/Unity/Kugle/Kugle Unity Project/Assets
-                //C:/Users/ugo/WORK/GIT/Unity/Kugle/Kugle Unity Project/Temp/AutoSave
-                //C:/Users/ugo/WORK/GIT/Unity/Kugle/
-                //C:/Users/ugo/other/is/my/mind/
+                //C:/Users/me/Projects/MyGame/MyGame Unity Project/Assets
+                //C:/Users/me/Projects/MyGame/MyGame Unity Project/Temp/AutoSave
+                //C:/Users/me/Projects/MyGame/
+                //C:/Users/me/other/is/my/mind/
 
                 string[] wordsToAsset = Application.dataPath.Split("/");
                 string[] wordsPath = absolutePath.Split("/");
@@ -1204,26 +1204,26 @@ namespace UnityEssentials.Extensions.GenericEditor
                     //C:/Users/[...] -> Application.dataPath
                     //C:/Users/[...] -> absolutePath
 
-                    //C:/Users/ugo/WORK[...] -> Application.dataPath
-                    //C:/Users/ugo/WORK[...] -> absolutePath
+                    //C:/Users/me/Projects[...] -> Application.dataPath
+                    //C:/Users/me/Projects[...] -> absolutePath
 
-                    //C:/Users/ugo/WORK/GIT/Unity/[...] -> Application.dataPath
-                    //C:/Users/ugo/WORK/GIT/Unity/[...] -> absolutePath
+                    //C:/Users/me/Projects/GIT/Unity/[...] -> Application.dataPath
+                    //C:/Users/me/Projects/GIT/Unity/[...] -> absolutePath
                     if (wordsPath[k] == wordsToAsset[k])
                     {
                         continue;
                     }
 
-                    //C:/Users/ugo/WORK/GIT/Unity/Kugle/Kugle Unity Project/Assets -> Application.dataPath
-                    //C:/Users/ugo/WORK/GIT/Unity/Kugle/Kugle Unity Project/Temp/[...] -> absolutePath
+                    //C:/Users/me/Projects/MyGame/MyGame Unity Project/Assets -> Application.dataPath
+                    //C:/Users/me/Projects/MyGame/MyGame Unity Project/Temp/[...] -> absolutePath
 
-                    //C:/Users/ugo/WORK/[...] -> Application.dataPath
-                    //C:/Users/ugo/other/-> absolutePath
+                    //C:/Users/me/Projects/[...] -> Application.dataPath
+                    //C:/Users/me/other/-> absolutePath
                     break;
                 }
 
-                //C:/Users/ugo/WORK/GIT/Unity/Kugle/Kugle Unity Project/Assets -> Application.dataPath
-                //C:/Users/ugo/WORK/GIT/Unity/Kugle/ -> absolutePath
+                //C:/Users/me/Projects/MyGame/MyGame Unity Project/Assets -> Application.dataPath
+                //C:/Users/me/Projects/MyGame/ -> absolutePath
 
                 int amountOfFolderDataPathRemining = wordsToAsset.Length - k;
                 for (int m = 0; m < amountOfFolderDataPathRemining; m++)

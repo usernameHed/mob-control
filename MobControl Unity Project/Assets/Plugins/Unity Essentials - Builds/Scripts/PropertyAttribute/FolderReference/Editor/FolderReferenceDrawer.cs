@@ -136,8 +136,9 @@ namespace UnityEssentials.ExcludedFolderForBuild.PropertyAttribute.Folder.Editor
 
 
                     //string fileName = Path.GetFileName(path);
-                    int startIndex = _realPathWithoutFinalSlash.stringValue.IndexOf("Resources") + 10;
-                    string output = startIndex >= _realPathWithoutFinalSlash.stringValue.Length ? "" : _realPathWithoutFinalSlash.stringValue.Substring(startIndex);
+                    int resources = _realPathWithoutFinalSlash.stringValue.IndexOf("Resources");
+                    int startIndex = resources + 10;
+                    string output = resources < 0 || startIndex >= _realPathWithoutFinalSlash.stringValue.Length ? "" : _realPathWithoutFinalSlash.stringValue.Substring(startIndex);
                     //output = output.Replace(fileName, "");
                     _pathFromResources.stringValue = output + "/";
                     _pathFromResourcesWihtoutFinalSlash.stringValue = output;

@@ -15,8 +15,9 @@ namespace UnityEssentials.BuildSetup
     /// <summary>
     /// Launch in Prod of a playable ad: a WebGL setup with "Playable" ticked is built by the Unity Playworks (Luna)
     /// plugin, not by Unity's WebGL build. Its steps are shortcuts to that plugin's window (Settings, Build & upload,
-    /// Size breakdown) and Play: the last Build Develop served on this computer and opened in Chrome, with the address
-    /// a phone on the same Wi-Fi opens.
+    /// Size breakdown) and Play: the last Build Develop served on this computer and opened in Chrome. Its server listens
+    /// on this computer only; the Phone option (per computer, off by default) opens it to the local network too, with the
+    /// address a phone on the same Wi-Fi opens. The folder of the project is never told to another computer.
     /// The plugin's code is obfuscated: its window is opened by reflection on what stays readable (the static method
     /// taking an EditorTabType, the instance one taking an EditorSectionType), else by its menu; its Build Develop
     /// button is clicked by hand.
@@ -51,7 +52,11 @@ namespace UnityEssentials.BuildSetup
 
         private static Type FindType(string fullName)
         {
+            //only a type looked up by its name (Unity 6.6 warns about unloaded assemblies: harmless here, and its
+            //replacement API does not exist in older Unity versions)
+#pragma warning disable UAC0005
             foreach (Assembly assembly in AppDomain.CurrentDomain.GetAssemblies())
+#pragma warning restore UAC0005
             {
                 Type type = assembly.GetType(fullName, false);
                 if (type != null)
@@ -76,7 +81,7 @@ namespace UnityEssentials.BuildSetup
                 return;
             }
             GUILayout.Label("Playable ad: built by the Unity Playworks plugin (Luna), not by Unity's Web build.", EditorStyles.wordWrappedMiniLabel);
-            bool built = File.Exists(PlayableIndex);
+            bool built = CachedFileExists(PlayableIndex);
 
             using (new EditorGUILayout.HorizontalScope())
             {
@@ -103,7 +108,11 @@ namespace UnityEssentials.BuildSetup
                     //Luna does not run Unity's build: the setup is applied here, as Unity's build would
                     AfterThisDraw(() =>
                     {
-                        AdditionalActionOnBuild.ApplyBuildSettings(MainBuildSetup.Instance.Current, null);
+                        BuildSetupItem current = MainBuildSetup.Instance == null ? null : MainBuildSetup.Instance.Current;
+                        if (current != null)
+                        {
+                            AdditionalActionOnBuild.ApplyBuildSettings(current, null);
+                        }
                         OpenLuna(null, "Develop");
                     });
                 }
@@ -116,12 +125,19 @@ namespace UnityEssentials.BuildSetup
                 }
             }
 
-            string phone = LanAddress();
             using (new EditorGUILayout.HorizontalScope())
             {
                 GUILayout.Label("Phone", s_stepStyle, GUILayout.Width(46f), GUILayout.Height(18f));
+                bool open = GUILayout.Toggle(PhoneOpen, new GUIContent(string.Empty, "Opens the playable's server to the local network, so a phone on the same Wi-Fi can play it. Off: this computer only. Per computer"), GUILayout.Width(16f), GUILayout.Height(18f));
+                if (open != PhoneOpen)
+                {
+                    SetPhoneOpen(open);
+                }
+                string phone = open ? Cached("lan", 5.0, LanAddress) : null;
                 string url = phone == null ? null : "http://" + phone + ":" + PhonePort + "/";
-                if (SelectableLink(url ?? "No network address found", "A phone on the same Wi-Fi opens this address (it can be saved to the home screen: it reloads itself on each new Build Develop). Click to select, then Cmd+C", "Copy", url != null))
+                string text = !open ? "Off: tick to play it on a phone on the same Wi-Fi" : url ?? "No network address found";
+                if (SelectableLink(text, open ? "A phone on the same Wi-Fi opens this address (it can be saved to the home screen: it reloads itself on each new Build Develop). Click to select, then Cmd+C"
+                        : "The playable's server listens on this computer only. Tick to open it to the local network", "Copy", url != null))
                 {
                     EditorGUIUtility.systemCopyBuffer = url;
                 }
@@ -131,9 +147,30 @@ namespace UnityEssentials.BuildSetup
                 using (new EditorGUILayout.HorizontalScope())
                 {
                     GUILayout.Space(50f);
-                    GUILayout.Label("→ last Build Develop: " + File.GetLastWriteTime(PlayableIndex).ToString("ddd d MMM HH:mm"), EditorStyles.miniLabel);
+                    GUILayout.Label("→ last Build Develop: " + Cached("playabletime", 2.0, () => File.GetLastWriteTime(PlayableIndex)).ToString("ddd d MMM HH:mm"), EditorStyles.miniLabel);
                 }
             }
+        }
+
+        /// the playable's server is open to the local network (for a phone): per computer and project, off by default
+        private static bool PhoneOpen => EditorPrefs.GetBool("LaunchInProd.PlayablePhone." + Application.dataPath, false);
+
+        /// opens or closes the server to the local network: the running one is stopped, and started again as asked
+        private static void SetPhoneOpen(bool open)
+        {
+            EditorPrefs.SetBool("LaunchInProd.PlayablePhone." + Application.dataPath, open);
+            int port = PhonePort;
+            string token = ServerToken;
+            string probe = LocalServerProbe;
+            RunInBackground(() => StopLocalServer(port, token, probe), _ =>
+            {
+                s_phoneServer = null;
+                s_playableAliveUntil = 0;
+                if (PlayableBuilt)
+                {
+                    EnsurePlayableServer(false);
+                }
+            });
         }
 
         /// runs an action once the inspector has finished drawing: opening a window (or applying a setup) in the middle
@@ -184,83 +221,122 @@ namespace UnityEssentials.BuildSetup
         /// the port of the playable's own server (Play in Chrome, the phone): next to Luna's Start server, not on it
         private static int PhonePort => PlayablePort + 100;
         private static Process s_phoneServer;
+        private static bool s_playableStarting;
+        //a server of this editor answered the probe: not probed again before this time
+        private static double s_playableAliveUntil;
 
         /// the last Build Develop in Chrome, through the playable's own server
         private static void PlayPlayable()
         {
-            if (EnsurePlayableServer(true))
-            {
-                OpenInChrome("http://localhost:" + PhonePort + "/");
-            }
+            EnsurePlayableServer(true, () => OpenInChrome("http://localhost:" + PhonePort + "/"));
         }
 
+        /// <summary>
         /// Starts the playable's server when it is not running: it serves the Build Develop folder without any cache,
         /// and its page at / wraps the build so a phone (or a home-screen shortcut, which iOS restores instead of
         /// reloading) always shows the newest one: it reloads when it comes back to the screen and a newer build
-        /// exists, and shows an Update button meanwhile. True when the server answers
-        public static bool EnsurePlayableServer(bool showErrors)
+        /// exists, and shows an Update button meanwhile. It listens on 127.0.0.1, and on the local network address too
+        /// while the Phone option is on; it stops by itself when the editor quits. onReady runs once it answers. The
+        /// probe and the start run in the background: the editor never waits.
+        /// </summary>
+        public static void EnsurePlayableServer(bool showErrors, Action onReady = null)
         {
+            if (s_playableStarting)
+            {
+                return;
+            }
             int port = PhonePort;
-            string served = LocalServerFolder(port);
-            if (served != null && served != "another program")
+            string token = ServerToken;
+            string probe = LocalServerProbe;
+            s_playableStarting = true;
+            RunInBackground(() => LocalServerFolder(port, token, probe), served =>
             {
-                return true;
-            }
-            if (served == "another program")
-            {
-                if (showErrors)
+                if (served != null && served != ANOTHER_PROGRAM)
                 {
-                    EditorUtility.DisplayDialog("Play playable", "The port " + port + " is used by another program: free it, or change Playable Local Port in Launch in Prod > Settings (the server uses that port + 100).", "Ok");
+                    s_playableStarting = false;
+                    s_playableAliveUntil = EditorApplication.timeSinceStartup + 60.0;
+                    onReady?.Invoke();
+                    return;
                 }
-                return false;
-            }
-            try
-            {
-                string script = Path.Combine(ProjectDirectory, "Temp", "PlayableServer.py");
-                Directory.CreateDirectory(Path.GetDirectoryName(script));
-                File.WriteAllText(script, PLAYABLE_SERVER_SCRIPT);
-                ProcessStartInfo start = new ProcessStartInfo(IsWindowsEditor ? "python" : "/usr/bin/env",
-                    (IsWindowsEditor ? string.Empty : "python3 ") + Quote(script) + " " + Quote(PlayableFolder) + " " + port)
+                if (served == ANOTHER_PROGRAM)
                 {
-                    UseShellExecute = false,
-                    CreateNoWindow = true,
-                    RedirectStandardOutput = true,
-                    RedirectStandardError = true,
-                };
-                s_phoneServer = Process.Start(start);
-                //drained so the server never blocks on a full pipe
-                s_phoneServer.OutputDataReceived += (_, __) => { };
-                s_phoneServer.ErrorDataReceived += (_, __) => { };
-                s_phoneServer.BeginOutputReadLine();
-                s_phoneServer.BeginErrorReadLine();
-                for (int i = 0; i < 30 && !IsPortUsed(port); i++)
-                {
-                    System.Threading.Thread.Sleep(100);
+                    s_playableStarting = false;
+                    if (showErrors)
+                    {
+                        EditorUtility.DisplayDialog("Play playable", "The port " + port + " is used by another program: free it, or change Playable Local Port in Launch in Prod > Settings (the server uses that port + 100).", "Ok");
+                    }
+                    return;
                 }
-                Debug.Log("Playable server: " + PlayableFolder + " on port " + port + " (Python process " + s_phoneServer.Id + ")");
-                return true;
-            }
-            catch (Exception exception)
-            {
-                if (showErrors)
+                try
                 {
-                    EditorUtility.DisplayDialog("Play playable", "The playable's server could not start (Python 3 needed): " + exception.Message, "Ok");
+                    string script = Path.Combine(ProjectDirectory, "Temp", "PlayableServer.py");
+                    Directory.CreateDirectory(Path.GetDirectoryName(script));
+                    File.WriteAllText(script, PLAYABLE_SERVER_SCRIPT);
+                    //127.0.0.1, plus the local network address while the Phone option is on
+                    string hosts = "127.0.0.1" + (PhoneOpen && LanAddress() is string lan ? "," + lan : string.Empty);
+                    string python = PythonCommand(out string prefix);
+                    ProcessStartInfo start = new ProcessStartInfo(python, prefix + Quote(script) + " " + Quote(PlayableFolder) + " " + port + " " + Quote(probe) + " "
+                        + Process.GetCurrentProcess().Id + " " + hosts)
+                    {
+                        UseShellExecute = false,
+                        CreateNoWindow = true,
+                        RedirectStandardOutput = true,
+                        RedirectStandardError = true,
+                    };
+                    start.EnvironmentVariables["UE_SERVER_TOKEN"] = token;
+                    s_phoneServer = Process.Start(start);
+                    //drained so the server never blocks on a full pipe
+                    s_phoneServer.OutputDataReceived += (_, __) => { };
+                    s_phoneServer.ErrorDataReceived += (_, __) => { };
+                    s_phoneServer.BeginOutputReadLine();
+                    s_phoneServer.BeginErrorReadLine();
+                    Debug.Log("Playable server: " + PlayableFolder + " on port " + port + " (" + hosts + ", Python process " + s_phoneServer.Id + ")");
                 }
-                return false;
-            }
+                catch (Exception exception)
+                {
+                    s_playableStarting = false;
+                    if (showErrors)
+                    {
+                        EditorUtility.DisplayDialog("Play playable", "The playable's server could not start (Python 3 needed: " + PYTHON_DOWNLOAD_URL + "): " + exception.Message, "Ok");
+                    }
+                    return;
+                }
+                RunInBackground(() =>
+                {
+                    for (int i = 0; i < 30 && !IsPortUsed(port); i++)
+                    {
+                        System.Threading.Thread.Sleep(100);
+                    }
+                    return IsPortUsed(port);
+                }, ready =>
+                {
+                    s_playableStarting = false;
+                    if (ready)
+                    {
+                        onReady?.Invoke();
+                    }
+                    else if (showErrors)
+                    {
+                        EditorUtility.DisplayDialog("Play playable", "The playable's server did not answer on the port " + port + " (Python 3 needed: " + PYTHON_DOWNLOAD_URL + ").", "Ok");
+                    }
+                });
+            });
         }
 
-        /// whether the server started by this editor still runs (cheap: no network probe)
-        internal static bool PlayableServerRunning => s_phoneServer != null && !s_phoneServer.HasExited;
+        /// whether the server started by this editor still runs, or one of this editor answered a minute ago (cheap: no
+        /// network probe)
+        internal static bool PlayableServerRunning => (s_phoneServer != null && !s_phoneServer.HasExited) || s_playableStarting
+            || EditorApplication.timeSinceStartup < s_playableAliveUntil;
 
-        internal static bool PlayableBuilt => File.Exists(PlayableIndex);
+        internal static bool PlayableBuilt => CachedFileExists(PlayableIndex);
 
         //the playable's server: the build folder without cache, / = a page that keeps the newest build on screen,
-        ///__build = the time of the build, and the probe of Play's local server (so it is found and stopped the same way)
-        private const string PLAYABLE_SERVER_SCRIPT =
-@"import http.server, json, os, socketserver, sys, threading
-folder, port = os.path.abspath(sys.argv[1]), int(sys.argv[2])
-PROBE = '/__kugle_local_server'
+        ///__build = the time of the build, and the probe of Play's local server (so it is found and stopped the same way,
+        //to this computer only). Arguments: <folder> <port> <probe> <editor pid> <hosts, comma separated>
+        private const string PLAYABLE_SERVER_SCRIPT = SERVER_SCRIPT_COMMON +
+@"import http.server, json, socketserver
+folder, port, PROBE, editor = os.path.abspath(sys.argv[1]), int(sys.argv[2]), '/' + sys.argv[3], int(sys.argv[4])
+hosts = sys.argv[5].split(',') if len(sys.argv) > 5 else ['127.0.0.1']
 
 def build_time():
     try:
@@ -310,11 +386,14 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         self.wfile.write(data)
     def do_GET(self):
         path = self.path.split('?')[0]
-        if path == PROBE:
-            return self.send_text(folder, 'text/plain; charset=utf-8')
-        if path == PROBE + '/stop':
+        if path == PROBE or path == PROBE + '/stop':
+            # the folder (it holds the user name) and the stop: only for the editor of this computer
+            if not from_editor(self):
+                return self.send_error(404)
+            if path == PROBE:
+                return self.send_text(folder, 'text/plain; charset=utf-8')
             self.send_text('stopping', 'text/plain; charset=utf-8')
-            threading.Thread(target=self.server.shutdown).start()
+            threading.Thread(target=stop_all, daemon=True).start()
             return
         if path == '/__build':
             return self.send_text(json.dumps({'time': build_time()}), 'application/json')
@@ -328,22 +407,46 @@ class Server(socketserver.ThreadingMixIn, http.server.HTTPServer):
     daemon_threads = True
     allow_reuse_address = True
 
-Server(('0.0.0.0', port), Handler).serve_forever()
+servers = []
+for host in hosts:
+    try:
+        servers.append(Server((host, port), Handler))
+    except OSError as error:
+        print('Not listening on %s: %s' % (host, error))
+
+def stop_all():
+    for server in servers:
+        server.shutdown()
+
+stop_with_editor(editor, servers)
+threads = [threading.Thread(target=server.serve_forever, daemon=True) for server in servers]
+for thread in threads:
+    thread.start()
+for thread in threads:
+    thread.join()
 ";
 
-        /// Chrome when installed (the browser the ad networks and their low-end Android users run), else the default one
+        /// Chrome when installed (the browser the ad networks and their low-end Android users run), else the default one.
+        /// Windows: Chrome's usual install places (all users, then this user); Linux: google-chrome in the PATH
         private static void OpenInChrome(string url)
         {
             try
             {
                 if (Application.platform == RuntimePlatform.OSXEditor && Directory.Exists("/Applications/Google Chrome.app"))
                 {
-                    Process.Start("open", "-a \"Google Chrome\" " + url);
+                    Process.Start("open", "-a \"Google Chrome\" " + Quote(url));
                     return;
                 }
-                if (IsWindowsEditor)
+                string chrome = IsWindowsEditor
+                    ? new[] { "ProgramFiles", "ProgramFiles(x86)", "LOCALAPPDATA" }
+                        .Select(Environment.GetEnvironmentVariable)
+                        .Where(folder => !string.IsNullOrEmpty(folder))
+                        .Select(folder => Path.Combine(folder, "Google", "Chrome", "Application", "chrome.exe"))
+                        .FirstOrDefault(File.Exists)
+                    : IsLinuxEditor ? FindProgram("google-chrome", "/usr/bin/google-chrome-stable") : null;
+                if (chrome != null)
                 {
-                    Process.Start(new ProcessStartInfo("cmd", "/c start chrome " + url) { CreateNoWindow = true, UseShellExecute = false });
+                    Process.Start(new ProcessStartInfo(chrome, Quote(url)) { UseShellExecute = false });
                     return;
                 }
             }
@@ -414,6 +517,7 @@ Server(('0.0.0.0', port), Handler).serve_forever()
                 return;
             }
             s_nextCheck = EditorApplication.timeSinceStartup + 5.0;
+            //the probe runs in the background (EnsurePlayableServer): this tick never waits
             if (LaunchInProd.PlayableServerRunning || !LaunchInProd.IsPlayableSetup || !LaunchInProd.PlayableBuilt)
             {
                 return;

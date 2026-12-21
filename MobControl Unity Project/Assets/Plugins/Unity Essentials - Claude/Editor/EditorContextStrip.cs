@@ -36,7 +36,7 @@ namespace UnityEssentials.Claude
         public static readonly (string Id, string Label)[] Parts =
         {
             ("mode", "Mode"), ("fps", "Frame rate and time scale"), ("prefab", "Prefab being edited"), ("scenes", "Scenes"),
-            ("selection", "Selection"), ("console", "Console errors and warnings"), ("profiler", "Profiler"),
+            ("selection", "Selection"), ("project", "Last pick in the Project window"), ("consoleline", "Line selected in the Console"), ("console", "Console errors and warnings"), ("profiler", "Profiler"),
             ("git", "Git branch and changes"), ("target", "Build target and pipeline"),
         };
 
@@ -146,7 +146,7 @@ namespace UnityEssentials.Claude
             public Action Click;
         }
 
-        private readonly Chip _mode, _rate, _scale, _prefab, _selection, _console, _profiler, _git, _target;
+        private readonly Chip _mode, _rate, _scale, _prefab, _selection, _project, _consoleLine, _console, _profiler, _git, _target;
         private readonly VisualElement _scenes;
         private readonly List<Chip> _sceneChips = new List<Chip>();
         private double _nextRefresh;
@@ -157,6 +157,7 @@ namespace UnityEssentials.Claude
         private int _fpsShown = -1;
         private float _scaleShown = 1f;
         private long _signature;
+        private string _consoleShown;
         private static readonly string[] s_fpsTexts = new string[1000];
 
         public EditorContextStrip()
@@ -172,6 +173,8 @@ namespace UnityEssentials.Claude
             _scenes.AddToClassList("ctx-scenes");
             Add(_scenes);
             _selection = Add("selection");
+            _project = Add("project");
+            _consoleLine = Add("consoleline");
             _console = Add("console");
             _profiler = Add("profiler");
             VisualElement spacer = new VisualElement();
@@ -262,10 +265,12 @@ namespace UnityEssentials.Claude
             }
             Rate(false);
             long signature = Signature();
-            if (soon || signature != _signature)
+            string line = IsShown("consoleline") ? EditorContext.ConsoleLineRaw() : null;
+            bool lineChanged = !ReferenceEquals(line, _consoleShown);
+            if (soon || signature != _signature || lineChanged)
             {
                 _signature = signature;
-                Refresh(false);
+                Refresh(lineChanged); // the line is not in the facts' key
             }
         }
 
@@ -279,7 +284,7 @@ namespace UnityEssentials.Claude
             h = h * 31 + warnings;
             h = h * 31 + (EditorApplication.isCompiling ? 1 : 0) + (EditorApplication.isUpdating ? 2 : 0) + (EditorUtility.scriptCompilationFailed ? 4 : 0)
                 + (EditorApplication.isPlaying ? 8 : 0) + (EditorApplication.isPaused ? 16 : 0) + (recording ? 32 : 0);
-            h = h * 31 + (recording ? 0 : UnityEditorInternal.ProfilerDriver.lastFrameIndex); // recording: the frame count is not shown
+            h = h * 31 + EditorContext.LastAssetVersion;
             h = h * 31 + ProjectGit.Changed;
             h = h * 31 + (ProjectGit.Branch?.GetHashCode() ?? 0);
             h = h * 31 + (int)EditorUserBuildSettings.activeBuildTarget;
@@ -346,17 +351,35 @@ namespace UnityEssentials.Claude
             Set(_selection, "", f.Selection, "select", f.SelectionTip, f.SelectionObject != null ? () => EditorGUIUtility.PingObject(f.SelectionObject) : (Action)null, f.Selection != null,
                 f.SelectionObject == null ? null : f.SelectionIsAsset ? AssetPreview.GetMiniThumbnail(f.SelectionObject) : Icons.GameObject);
 
-            // console: only when there is something to see
+            // the Project window's last pick, when the selection has moved elsewhere (else the selection chip shows it)
+            string asset = EditorContext.LastAsset;
+            bool other = asset != null && AssetDatabase.GetAssetPath(Selection.activeObject) != asset;
+            UnityEngine.Object assetObject = other ? AssetDatabase.LoadMainAssetAtPath(asset) : null;
+            Set(_project, "", other ? System.IO.Path.GetFileName(asset) : "", "faint", other ? $"Last pick in the Project window: {asset}\nClaude gets it with the question" : "",
+                assetObject != null ? () => PingAndSelect(assetObject) : (Action)null, other && assetObject != null, assetObject != null ? AssetDatabase.GetCachedIcon(asset) : null);
+
+            // the Console's selected line: more context for Claude
+            _consoleShown = IsShown("consoleline") ? EditorContext.ConsoleLineRaw() : null; // the same rule as Tick, or it would refresh forever
+            string firstLine = FirstLine(_consoleShown);
+            Set(_consoleLine, "", firstLine, "faint", firstLine.Length == 0 ? "" : "Line selected in the Console (goes to Claude as more context):\n" + EditorContext.ConsoleSelection(),
+                OpenConsole, firstLine.Length > 0, firstLine.Length > 0 ? Icons.Console : null);
+
+            // console: only when there is something to see; the chip takes the errors' red, the warnings keep their orange
             string console = f.Errors > 0 ? $"⊗ {f.Errors}" : "";
             if (f.Warnings > 0)
             {
-                console += (console.Length > 0 ? "  " : "") + $"⚠ {f.Warnings}";
+                console += console.Length > 0 ? $"  <color=#F0B43C>⚠ {f.Warnings}</color>" : $"⚠ {f.Warnings}";
             }
-            Set(_console, "", console, f.Errors > 0 ? "bad" : "warn", $"Console: {f.Errors} error{(f.Errors == 1 ? "" : "s")}, {f.Warnings} warning{(f.Warnings == 1 ? "" : "s")}, {f.Logs} message{(f.Logs == 1 ? "" : "s")}", OpenConsole, console.Length > 0);
+            // a line selected in the Console: one more, as an info, the one that goes to Claude
+            if (firstLine.Length > 0)
+            {
+                console += console.Length > 0 ? "  <color=#C8C8C8>ⓘ 1</color>" : "ⓘ 1";
+            }
+            Set(_console, "", console, f.Errors > 0 ? "bad" : f.Warnings > 0 ? "warn" : "faint", $"Console: {f.Errors} error{(f.Errors == 1 ? "" : "s")}, {f.Warnings} warning{(f.Warnings == 1 ? "" : "s")}, {f.Logs} message{(f.Logs == 1 ? "" : "s")}" + (firstLine.Length > 0 ? "\n1 line selected (goes to Claude)" : ""), OpenConsole, console.Length > 0);
 
             // profiler
-            string profiler = f.ProfilerRecording ? "Profiler" : f.ProfilerFrames > 0 ? $"{f.ProfilerFrames} frames" : "";
-            Set(_profiler, "◉", profiler, f.ProfilerRecording ? "bad" : "faint", f.ProfilerRecording ? "The Profiler is recording" : "The Profiler holds frames (not recording)", () => EditorApplication.ExecuteMenuItem("Window/Analysis/Profiler"), profiler.Length > 0);
+            string profiler = f.ProfilerRecording ? "Profiler" : "";
+            Set(_profiler, "◉", profiler, "bad", "The Profiler is recording (it slows the game, window open or not)", () => EditorApplication.ExecuteMenuItem("Window/Analysis/Profiler"), profiler.Length > 0);
 
             // git
             string git = f.GitBranch;
@@ -430,6 +453,18 @@ namespace UnityEssentials.Claude
             }
             Selection.activeObject = asset;
             EditorGUIUtility.PingObject(asset);
+        }
+
+        private static string FirstLine(string text)
+        {
+            if (string.IsNullOrEmpty(text))
+            {
+                return ("");
+            }
+            text = text.TrimStart();
+            int end = text.IndexOf('\n');
+            string line = end < 0 ? text : text.Substring(0, end);
+            return (line.Length > 48 ? line.Substring(0, 48) + "…" : line);
         }
 
         private static void OpenConsole()
@@ -526,6 +561,8 @@ namespace UnityEssentials.Claude
             public static Texture Pause { get { return (s_pause = s_pause ? s_pause : Find("PauseButton")); } }
             public static Texture Scene { get { return (s_scene = s_scene ? s_scene : AssetPreview.GetMiniTypeThumbnail(typeof(SceneAsset))); } }
             public static Texture Prefab { get { return (s_prefab = s_prefab ? s_prefab : Find("Prefab Icon")); } }
+            private static Texture s_console;
+            public static Texture Console { get { return (s_console = s_console ? s_console : Find("UnityEditor.ConsoleWindow")); } }
             public static Texture GameObject { get { return (s_gameObject = s_gameObject ? s_gameObject : AssetPreview.GetMiniTypeThumbnail(typeof(GameObject))); } }
 
             private static Texture Find(string name)

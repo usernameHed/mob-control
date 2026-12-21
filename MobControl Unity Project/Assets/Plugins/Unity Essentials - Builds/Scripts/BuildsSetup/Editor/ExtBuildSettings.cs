@@ -7,7 +7,7 @@ using UnityEngine;
 namespace UnityEssentials.BuildSetup
 {
     /// <summary>
-    /// Various BuildSettings interactions
+    /// Reads and changes the Build Settings: the scenes (ticked, added, removed) and the icon of the desktop player.
     /// </summary>
     public static class ExtBuildSettings
     {
@@ -226,14 +226,43 @@ namespace UnityEssentials.BuildSetup
             EditorWindow.GetWindow(typeof(BuildPlayerWindow));
         }
 
+        /// <summary>
+        /// The scenes of the list, in its order, first and ticked in the Build Settings (the first one is the scene the
+        /// build starts with), then the other scenes of the Build Settings, unticked. A scene of the list missing from
+        /// the Build Settings is added (a new project, a scene made since). An empty list changes nothing (a setup with
+        /// no scene would untick every scene). Written only when something changes.
+        /// </summary>
         static public void SetOnlyThoseSceneActive(string[] scenePath)
         {
-            List<EditorBuildSettingsScene> tempScenes = EditorBuildSettings.scenes.ToList();
-            for (int i = 0; i < tempScenes.Count; i++)
+            if (scenePath == null || scenePath.Length == 0)
             {
-                tempScenes[i].enabled = scenePath.Contains(tempScenes[i].path);
+                return;
             }
-            EditorBuildSettings.scenes = tempScenes.ToArray();
+            EditorBuildSettingsScene[] current = EditorBuildSettings.scenes;
+            List<EditorBuildSettingsScene> scenes = new List<EditorBuildSettingsScene>();
+            foreach (string path in scenePath)
+            {
+                if (!string.IsNullOrEmpty(path) && !scenes.Any(s => s.path == path))
+                {
+                    scenes.Add(new EditorBuildSettingsScene(path, true));
+                }
+            }
+            foreach (EditorBuildSettingsScene scene in current)
+            {
+                if (!scenes.Any(s => s.path == scene.path))
+                {
+                    scenes.Add(new EditorBuildSettingsScene(scene.path, false));
+                }
+            }
+            bool changed = scenes.Count != current.Length;
+            for (int i = 0; !changed && i < scenes.Count; i++)
+            {
+                changed = scenes[i].path != current[i].path || scenes[i].enabled != current[i].enabled;
+            }
+            if (changed)
+            {
+                EditorBuildSettings.scenes = scenes.ToArray();
+            }
         }
 
         //public static void SetIcons(Texture2D[][] textures, NamedBuildTarget buildTarget)
@@ -269,6 +298,12 @@ namespace UnityEssentials.BuildSetup
             //the array must have exactly one icon per slot of the platform (IndexOutOfRangeException otherwise)
             int slots = PlayerSettings.GetIconSizes(NamedBuildTarget.FromBuildTargetGroup(group), IconKind.Any).Length;
             if (slots == 0)
+            {
+                return;
+            }
+            //already this icon in every slot: nothing to write
+            Texture2D[] current = PlayerSettings.GetIcons(NamedBuildTarget.FromBuildTargetGroup(group), IconKind.Any);
+            if (current != null && current.Length == slots && current.All(t => t == icon))
             {
                 return;
             }

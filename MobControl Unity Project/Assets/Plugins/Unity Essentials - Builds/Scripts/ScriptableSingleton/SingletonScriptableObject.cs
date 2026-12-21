@@ -9,32 +9,78 @@ using UnityEngine;
 namespace UnityEssentials.ExcludedFolderForBuild.SingletonScriptableObject
 {
     /// <summary>
-    /// Abstract class for making reload-proof singletons out of ScriptableObjects
-    /// Returns the asset created on the editor, or null if there is none
-    /// Based on https://www.youtube.com/watch?v=VBA1QCoEAX4
+    /// A ScriptableObject with one asset per project, reached by T.Instance (null when the project has none).
+    /// In the editor the asset is found with the AssetDatabase (AssetDatabase.FindAssets "t:T") and kept: also "none",
+    /// so a project without the asset does not search again at each call. The search is done again only after an
+    /// .asset is imported, deleted or moved (SingletonScriptableObjectCache). A warning is shown once when the project
+    /// has more than one asset of the type (the first one, by path, is used).
+    /// In a build: the asset must be loaded (referenced, or in Resources).
     /// </summary>
     /// <typeparam name="T">Singleton type</typeparam>
-
     public abstract class SingletonScriptableObject<T> : ScriptableObject where T : ScriptableObject
     {
-        static T _instance = null;
+        private static T s_instance = null;
+#if UNITY_EDITOR
+        //the version of the AssetDatabase searched last (SingletonScriptableObjectCache.Version), -1: never searched
+        private static int s_searchedVersion = -1;
+        private static bool s_warnedSeveral;
+#endif
+
         public static T Instance
         {
             get
             {
-                if (!_instance)
+                if (s_instance)
                 {
-                    _instance = Resources.FindObjectsOfTypeAll<T>().FirstOrDefault();
+                    return s_instance;
                 }
 #if UNITY_EDITOR
-                if (!_instance)
+                if (s_searchedVersion == SingletonScriptableObjectCache.Version)
                 {
-                    _instance = GetAssetByGenericType<T>();
+                    return null;
                 }
+                s_searchedVersion = SingletonScriptableObjectCache.Version;
+                s_instance = FindInProject();
+#else
+                s_instance = Resources.FindObjectsOfTypeAll<T>().FirstOrDefault();
 #endif
-                return _instance;
+                return s_instance;
             }
         }
+
+#if UNITY_EDITOR
+        private static T FindInProject()
+        {
+            string[] guids = AssetDatabase.FindAssets("t:" + typeof(T).Name);
+            List<string> paths = new List<string>();
+            foreach (string guid in guids)
+            {
+                string path = AssetDatabase.GUIDToAssetPath(guid);
+                //t:Name also matches other types with the same name in another namespace
+                if (!string.IsNullOrEmpty(path) && AssetDatabase.GetMainAssetTypeAtPath(path) == typeof(T))
+                {
+                    paths.Add(path);
+                }
+            }
+            if (paths.Count == 0)
+            {
+                return null;
+            }
+            //a demo's asset (a folder named Demo, ex: the one shipped with the plugin) comes after the project's own,
+            //so importing a demo never replaces the setup a project already has
+            paths.Sort((a, b) =>
+            {
+                int demo = SingletonScriptableObjectCache.IsDemo(a).CompareTo(SingletonScriptableObjectCache.IsDemo(b));
+                return demo != 0 ? demo : string.CompareOrdinal(a, b);
+            });
+            if (paths.Count > 1 && !s_warnedSeveral)
+            {
+                s_warnedSeveral = true;
+                Debug.LogWarning("The project has " + paths.Count + " " + typeof(T).Name + " assets, " + paths[0] + " is used. Keep only one:\n" + string.Join("\n", paths));
+            }
+            return AssetDatabase.LoadAssetAtPath<T>(paths[0]);
+        }
+#endif
 
 #if UNITY_EDITOR
         #region FindEditor
@@ -108,10 +154,10 @@ namespace UnityEssentials.ExcludedFolderForBuild.SingletonScriptableObject
                     return (absolutePath);
                 }
 
-                //C:/Users/ugo/WORK/GIT/Unity/Kugle/Kugle Unity Project/Assets
-                //C:/Users/ugo/WORK/GIT/Unity/Kugle/Kugle Unity Project/Temp/AutoSave
-                //C:/Users/ugo/WORK/GIT/Unity/Kugle/
-                //C:/Users/ugo/other/is/my/mind/
+                //C:/Users/me/Projects/MyGame/MyGame Unity Project/Assets
+                //C:/Users/me/Projects/MyGame/MyGame Unity Project/Temp/AutoSave
+                //C:/Users/me/Projects/MyGame/
+                //C:/Users/me/other/is/my/mind/
 
                 string[] wordsToAsset = Application.dataPath.Split("/");
                 string[] wordsPath = absolutePath.Split("/");
@@ -123,26 +169,26 @@ namespace UnityEssentials.ExcludedFolderForBuild.SingletonScriptableObject
                     //C:/Users/[...] -> Application.dataPath
                     //C:/Users/[...] -> absolutePath
 
-                    //C:/Users/ugo/WORK[...] -> Application.dataPath
-                    //C:/Users/ugo/WORK[...] -> absolutePath
+                    //C:/Users/me/Projects[...] -> Application.dataPath
+                    //C:/Users/me/Projects[...] -> absolutePath
 
-                    //C:/Users/ugo/WORK/GIT/Unity/[...] -> Application.dataPath
-                    //C:/Users/ugo/WORK/GIT/Unity/[...] -> absolutePath
+                    //C:/Users/me/Projects/GIT/Unity/[...] -> Application.dataPath
+                    //C:/Users/me/Projects/GIT/Unity/[...] -> absolutePath
                     if (wordsPath[k] == wordsToAsset[k])
                     {
                         continue;
                     }
 
-                    //C:/Users/ugo/WORK/GIT/Unity/Kugle/Kugle Unity Project/Assets -> Application.dataPath
-                    //C:/Users/ugo/WORK/GIT/Unity/Kugle/Kugle Unity Project/Temp/[...] -> absolutePath
+                    //C:/Users/me/Projects/MyGame/MyGame Unity Project/Assets -> Application.dataPath
+                    //C:/Users/me/Projects/MyGame/MyGame Unity Project/Temp/[...] -> absolutePath
 
-                    //C:/Users/ugo/WORK/[...] -> Application.dataPath
-                    //C:/Users/ugo/other/-> absolutePath
+                    //C:/Users/me/Projects/[...] -> Application.dataPath
+                    //C:/Users/me/other/-> absolutePath
                     break;
                 }
 
-                //C:/Users/ugo/WORK/GIT/Unity/Kugle/Kugle Unity Project/Assets -> Application.dataPath
-                //C:/Users/ugo/WORK/GIT/Unity/Kugle/ -> absolutePath
+                //C:/Users/me/Projects/MyGame/MyGame Unity Project/Assets -> Application.dataPath
+                //C:/Users/me/Projects/MyGame/ -> absolutePath
 
                 int amountOfFolderDataPathRemining = wordsToAsset.Length - k;
                 for (int m = 0; m < amountOfFolderDataPathRemining; m++)
@@ -182,4 +228,39 @@ namespace UnityEssentials.ExcludedFolderForBuild.SingletonScriptableObject
         #endregion
 #endif
     }
+
+#if UNITY_EDITOR
+    /// <summary>
+    /// Tells the SingletonScriptableObject types to search their asset again: an .asset was imported, deleted or moved.
+    /// </summary>
+    public class SingletonScriptableObjectCache : AssetPostprocessor
+    {
+        public static int Version { get; private set; }
+
+        private static void OnPostprocessAllAssets(string[] imported, string[] deleted, string[] moved, string[] movedFrom)
+        {
+            if (HasAsset(imported) || HasAsset(deleted) || HasAsset(moved))
+            {
+                Version++;
+            }
+        }
+
+        internal static bool IsDemo(string path)
+        {
+            return path.Replace('\\', '/').Contains("/Demo/");
+        }
+
+        private static bool HasAsset(string[] paths)
+        {
+            foreach (string path in paths)
+            {
+                if (path.EndsWith(".asset", System.StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+    }
+#endif
 }

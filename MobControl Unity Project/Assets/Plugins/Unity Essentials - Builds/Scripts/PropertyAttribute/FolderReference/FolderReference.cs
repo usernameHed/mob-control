@@ -38,8 +38,10 @@ namespace UnityEssentials.ExcludedFolderForBuild.PropertyAttribute.Folder
         {
             RealPath = defaultPath + "/";
             RealPathWithoutFinalSlash = defaultPath;
-            string output = RealPath.Substring(RealPath.IndexOf("Resources") + 10);
-            PathFromResources = output + "/";
+            //the part after "Resources/", empty when the path has no Resources folder
+            int start = RealPath.IndexOf("Resources", StringComparison.Ordinal);
+            string output = start < 0 || start + 10 >= RealPath.Length ? string.Empty : RealPath.Substring(start + 10).TrimEnd('/');
+            PathFromResources = output.Length > 0 ? output + "/" : string.Empty;
             PathFromResourcesWithoutFinalSlash = output;
         }
     }

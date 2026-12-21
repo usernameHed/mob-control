@@ -14,24 +14,60 @@ namespace UnityEssentials.BuildSetup
     /// <summary>
     /// Launch in Prod on WebGL: the build goes to the prod or the dev folder (Settings > Web Prod / Dev Folder, dev for a
     /// setup whose name has "DEV"), Play opens it (local server, or the deployed dev / prod url), Deploy sends it to the
-    /// web host with the deploy script of Settings (kugle-play/deploy.mjs, run with Node on macOS and Windows: R2 bucket
-    /// served on play.kugle.app; what this computer misses for it: LaunchInProd.KuglePlay.cs).
-    /// Also: the WebGL template of the plugin (WebGLTemplates~/KugleFullScreen, not imported thanks to the ~) installed in
-    /// Assets/WebGLTemplates, the recommended web settings, and build-info.json written next to index.html after each
-    /// WebGL build (setup, dev or prod, version, date, git commit: the web host serves it without cache).
+    /// web host with the deploy script of Settings (any script: Node, Python, bash, PowerShell, cmd: LaunchInProd.ScriptRunner.cs).
+    /// Also: the WebGL template of the plugin (WebGLTemplate/UnityEssentialsFullScreen, a plain folder of the plugin: its
+    /// index.html is only a text asset there) installed in Assets/WebGLTemplates, the recommended web settings, and
+    /// build-info.json written next to index.html after each WebGL build (setup, dev or prod, version, date, git commit:
+    /// the web host serves it without cache).
+    /// The local servers (Play > Local, the playable's) listen on this computer only, answer the probe and the stop of
+    /// the tool only with the token of this editor session, and stop by themselves when the editor quits.
     /// And Play of the Windows / macOS builds and of the Android .apk.
     /// </summary>
     public static partial class LaunchInProd
     {
-        public const string WEB_TEMPLATE_NAME = "KugleFullScreen";
+        public const string WEB_TEMPLATE_NAME = "UnityEssentialsFullScreen";
         private const string WEB_TEMPLATE_SETTING = "PROJECT:" + WEB_TEMPLATE_NAME;
+        //the folder of the template in the plugin (a plain folder: a folder ending with ~ is left out of a .unitypackage)
+        private const string WEB_TEMPLATE_PLUGIN_FOLDER = "WebGLTemplate";
         public const string WEB_BUILD_INFO_FILE = "build-info.json";
-        //answer of the local server of Play > Local: the folder it serves
-        private const string LOCAL_SERVER_PROBE = "__kugle_local_server";
+        //the path the local servers of the tool answer (to the tool only) with the folder they serve; /stop stops them
+        private const string LOCAL_SERVER_PROBE = "__unityessentials_local_server";
+        //the header that carries the token of this editor session to the local servers
+        private const string LOCAL_SERVER_TOKEN_HEADER = "X-Server-Token";
+        //what LocalServerFolder says when the port is used by a program that is not a server of this editor
+        private const string ANOTHER_PROGRAM = "another program";
+
+        /// the probe path of the local servers (the owner's server may have its own)
+        private static string LocalServerProbe
+        {
+            get
+            {
+                string probe = LOCAL_SERVER_PROBE;
+                OwnerLocalServerProbe(ref probe);
+                return probe;
+            }
+        }
+
+        /// a random token of this editor session (kept over the domain reloads): the local servers started by this
+        /// editor answer the probe and the stop only with it, so no web page and no other computer can stop them or read
+        /// the folder they serve
+        private static string ServerToken
+        {
+            get
+            {
+                string token = SessionState.GetString("LaunchInProd.ServerToken", string.Empty);
+                if (token.Length == 0)
+                {
+                    token = Guid.NewGuid().ToString("N");
+                    SessionState.SetString("LaunchInProd.ServerToken", token);
+                }
+                return token;
+            }
+        }
 
         #region folders and urls
         public static string WebFolder(bool dev) => FromProject(dev ? Stores.WebDevFolder : Stores.WebProdFolder);
-        public static bool WebBuilt(bool dev) => File.Exists(Path.Combine(WebFolder(dev), "index.html"));
+        public static bool WebBuilt(bool dev) => CachedFileExists(Path.Combine(WebFolder(dev), "index.html"));
         private static string WebPrefix(bool dev) => Stores.WebGameName + (dev ? "-dev" : string.Empty);
         private static int WebLocalPort(bool dev) => Stores.WebLocalPort + (dev ? 1 : 0);
 
@@ -64,11 +100,11 @@ namespace UnityEssentials.BuildSetup
         private static void DrawSwitchToOtherPlatforms()
         {
             MainBuildSetup main = MainBuildSetup.Instance;
-            if (main == null || main.CurrentIndex < 0 || main.CurrentIndex >= main.BuildsSetups.Count || main.BuildsSetups[main.CurrentIndex] == null)
+            BuildSetupItem setup = main == null ? null : main.Current;
+            if (setup == null)
             {
                 return;
             }
-            BuildSetupItem setup = main.BuildsSetups[main.CurrentIndex];
             BuildSetupItemGUI.Platform current = BuildSetupItemGUI.CurrentPlatform();
             System.Collections.Generic.List<BuildSetupItemGUI.Platform> others = BuildSetupItemGUI.PlatformsOf(setup).FindAll(p => !BuildSetupItemGUI.IsSame(p, current));
             if (others.Count == 0)
@@ -105,26 +141,22 @@ namespace UnityEssentials.BuildSetup
 
         private static void DrawWeb()
         {
-            //the build location follows the radio (on Layout, so Layout and Repaint draw the same)
-            if (Event.current.type == EventType.Layout && EditorUserBuildSettings.GetBuildLocation(BuildTarget.WebGL) != WebFolder(UseDev(BuildTarget.WebGL)))
-            {
-                UseWebFolder(UseDev(BuildTarget.WebGL));
-            }
+            //the build location is set when Build is pressed (BuildWeb), not by drawing the box
             if (Event.current.type == EventType.Layout)
             {
-                MigrateWebDeployScript();
+                OwnerOnDrawWeb();
             }
             DrawWebTemplate();
             if (string.IsNullOrEmpty(Stores.WebGameName) || string.IsNullOrEmpty(Stores.WebDeployScript))
             {
-                EditorGUILayout.HelpBox("To deploy the web build: fill Web Game Name (the folder in the url, ex: my-game) and Web Deploy Script (ex: ../../kugle-play/deploy.mjs) in Settings below. Build and Play > Local work without them.", MessageType.Info);
+                EditorGUILayout.HelpBox("To deploy the web build: fill Web Game Name (the folder in the url, ex: my-game) and Web Deploy Script (ex: Tools/deploy.mjs, deploy.py, deploy.sh, deploy.ps1) in Settings below. Build and Play > Local work without them.", MessageType.Info);
             }
             DrawWebMode("Prod", false);
             DrawWebMode("Dev", true);
             MainBuildSetup current = MainBuildSetup.Instance;
-            if (current != null && current.CurrentIndex >= 0 && current.CurrentIndex < current.BuildsSetups.Count)
+            if (current != null && current.Current != null)
             {
-                DrawWebOptimization(current.BuildsSetups[current.CurrentIndex]);
+                DrawWebOptimization(current.Current);
             }
             bool dev = UseDev(BuildTarget.WebGL);
             bool built = WebBuilt(dev);
@@ -148,7 +180,7 @@ namespace UnityEssentials.BuildSetup
                 string problem = DeployProblem(dev);
                 using (new EditorGUI.DisabledScope(problem != null))
                 {
-                    string tooltip = problem ?? "Sends " + WebFolder(dev) + " to " + WebUrlOf(dev) + " (node " + WebDeployScriptPath + "; its lines in the Console), then opens it";
+                    string tooltip = problem ?? "Sends " + WebFolder(dev) + (WebUrlOf(dev) is string target ? " to " + target : string.Empty) + " with " + WebDeployScriptPath + " (its lines in the Console)" + (WebUrlOf(dev) != null ? ", then opens it" : string.Empty);
                     if (StepButton("Deploy " + (dev ? "dev" : "prod"), tooltip, IsDone("Deploy")))
                     {
                         DeployWeb(dev);
@@ -156,18 +188,18 @@ namespace UnityEssentials.BuildSetup
                 }
             }
             DrawDeployProgress();
-            DrawKuglePlaySetup();
+            DrawDeploySetup();
 
             using (new EditorGUILayout.HorizontalScope())
             {
                 GUILayout.Label("Url", s_stepStyle, GUILayout.Width(46f), GUILayout.Height(18f));
                 string url = WebUrlOf(dev);
-                if (SelectableLink(url ?? "Url of the web build (Web Game Name not filled: Settings)", "The deployed " + (dev ? "dev" : "prod") + " build. Click to select, then Cmd+C", "Open it", url != null))
+                if (SelectableLink(url ?? "Url of the web build (Web Game Name or Web Url not filled: Settings)", "The deployed " + (dev ? "dev" : "prod") + " build. Click to select, then Cmd+C", "Open it", url != null))
                 {
                     Application.OpenURL(url);
                 }
             }
-            if (WebReadBuildInfo(WebFolder(dev)) is string info)
+            if (Cached("buildinfo|" + WebFolder(dev), 3.0, () => WebReadBuildInfo(WebFolder(dev))) is string info)
             {
                 using (new EditorGUILayout.HorizontalScope())
                 {
@@ -192,7 +224,7 @@ namespace UnityEssentials.BuildSetup
                 {
                     GUILayout.Label(new GUIContent("(not built yet)", "Set in Settings > Web " + name + " Folder"), EditorStyles.miniLabel, GUILayout.ExpandWidth(false), GUILayout.Height(18f));
                 }
-                if (SelectableLink(folder, "Click to select, then Cmd+C", "Show in the Finder", Directory.Exists(folder)))
+                if (SelectableLink(folder, "Click to select, then Cmd+C", "Show in the Finder", Cached("dir|" + folder, 2.0, () => Directory.Exists(folder))))
                 {
                     EditorUtility.RevealInFinder(built ? Path.Combine(folder, "index.html") : folder);
                 }
@@ -202,20 +234,21 @@ namespace UnityEssentials.BuildSetup
         /// the template of the page: installed (and up to date) and selected in the Player Settings, else a button
         private static void DrawWebTemplate()
         {
-            bool upToDate = WebTemplateUpToDate();
+            bool upToDate = Cached("template", 10.0, WebTemplateUpToDate);
             bool selected = PlayerSettings.WebGL.template == WEB_TEMPLATE_SETTING;
-            bool settings = WebSettingsRecommended(out string differences);
+            string differences = Cached("websettings", 2.0, () => WebSettingsRecommended(out string different) ? null : different);
+            bool settings = differences == null;
             using (new EditorGUILayout.HorizontalScope())
             {
                 GUILayout.Label("Page", s_stepStyle, GUILayout.Width(46f), GUILayout.Height(22f));
-                string tooltip = "Copies the WebGL template of the plugin (full screen canvas, spinner and loading bar, Start button that unlocks the sound, error banner) into Assets/WebGLTemplates/"
+                string tooltip = "Copies the WebGL template of the plugin (full screen canvas, spinner and loading bar, optional Start screen that unlocks the sound, error banner) into Assets/WebGLTemplates/"
                     + WEB_TEMPLATE_NAME + " and selects it in the Player Settings. Only index.html is replaced: TemplateData (Theme.css, Background.png, Logo.png) stays the game's"
                     + (upToDate ? string.Empty : "\nThe installed copy is missing or older than the plugin's");
                 if (StepButton(upToDate ? "Template" : "Install template", tooltip, upToDate && selected))
                 {
                     InstallWebTemplate();
                 }
-                if (StepButton("Web settings", "Recommended Player Settings of WebGL: Gzip with decompression fallback, file names as hashes, no threads, WebGL 2, data caching, memory growth up to 2 GB"
+                if (StepButton("Web settings", "Recommended Player Settings of WebGL: Gzip with decompression fallback, file names as hashes, no threads, WebGL 2 first (WebGPU kept after it when it is in the list), data caching, memory growth up to 2 GB"
                         + (settings ? string.Empty : "\nDifferent now: " + differences), settings))
                 {
                     ApplyRecommendedWebSettings();
@@ -225,22 +258,23 @@ namespace UnityEssentials.BuildSetup
         #endregion
 
         #region template and settings
-        /// the folder of the plugin (Unity Essentials - Builds), found by the path of this script
-        private static string PluginDirectory
+        /// the folder of the plugin (Unity Essentials - Builds), found by the path of this script (looked up again only
+        /// after an import: the plugin may have been moved)
+        private static string PluginDirectory => Cached("plugin", double.MaxValue, () =>
         {
-            get
+            string script = AssetDatabase.FindAssets("LaunchInProd t:MonoScript").Select(AssetDatabase.GUIDToAssetPath).FirstOrDefault(p => p.EndsWith("/LaunchInProd.cs"));
+            if (script == null)
             {
-                string script = AssetDatabase.FindAssets("LaunchInProd t:MonoScript").Select(AssetDatabase.GUIDToAssetPath).FirstOrDefault(p => p.EndsWith("/LaunchInProd.cs"));
-                if (script == null)
-                {
-                    return null;
-                }
-                //…/Unity Essentials - Builds/Scripts/BuildsSetup/Editor/LaunchInProd.cs
-                return Path.GetFullPath(Path.Combine(ProjectDirectory, Path.GetDirectoryName(Path.GetDirectoryName(Path.GetDirectoryName(Path.GetDirectoryName(script))))));
+                return null;
             }
-        }
+            //…/Unity Essentials - Builds/Scripts/BuildsSetup/Editor/LaunchInProd.cs
+            return Path.GetFullPath(Path.Combine(ProjectDirectory, Path.GetDirectoryName(Path.GetDirectoryName(Path.GetDirectoryName(Path.GetDirectoryName(script))))));
+        });
 
-        private static string WebTemplateSource => PluginDirectory == null ? null : Path.Combine(PluginDirectory, "WebGLTemplates~", WEB_TEMPLATE_NAME);
+        private static string WebTemplateSource => PluginDirectory == null ? null : Path.Combine(PluginDirectory, WEB_TEMPLATE_PLUGIN_FOLDER, WEB_TEMPLATE_NAME);
+
+        /// a file of the template folder of the plugin, not a part of the template (the .meta of Unity, the Finder's .DS_Store)
+        private static bool IsTemplateExtra(string file) => Path.GetFileName(file) == ".DS_Store" || file.EndsWith(".meta", StringComparison.OrdinalIgnoreCase);
         private static string WebTemplateDestination => Path.Combine(Application.dataPath, "WebGLTemplates", WEB_TEMPLATE_NAME);
 
         /// the files of the template that Install replaces: the others (TemplateData/Theme.css, and the Background.png /
@@ -257,7 +291,7 @@ namespace UnityEssentials.BuildSetup
             }
             foreach (string file in Directory.GetFiles(source, "*", SearchOption.AllDirectories))
             {
-                if (Path.GetFileName(file) == ".DS_Store")
+                if (IsTemplateExtra(file))
                 {
                     continue;
                 }
@@ -282,7 +316,7 @@ namespace UnityEssentials.BuildSetup
             }
             foreach (string file in Directory.GetFiles(source, "*", SearchOption.AllDirectories))
             {
-                if (Path.GetFileName(file) == ".DS_Store")
+                if (IsTemplateExtra(file))
                 {
                     continue;
                 }
@@ -299,6 +333,7 @@ namespace UnityEssentials.BuildSetup
             AssetDatabase.Refresh();
             PlayerSettings.WebGL.template = WEB_TEMPLATE_SETTING;
             AssetDatabase.SaveAssets();
+            ClearCache();
             Debug.Log("WebGL template " + WEB_TEMPLATE_NAME + " installed in " + WebTemplateDestination + " and selected");
         }
 
@@ -325,11 +360,13 @@ namespace UnityEssentials.BuildSetup
             return different.Length == 0;
         }
 
-        /// Gzip with decompression fallback (the page works even when the host does not send Content-Encoding; the
-        /// files are .unityweb, kugle-play/deploy.mjs gives them their encoding), names as hashes (cached forever by the
-        /// host), no threads (no special headers needed), WebGL 2, data caching (IndexedDB), memory growing up to 2 GB
+        /// Gzip with decompression fallback (the page works even when the host does not send Content-Encoding: the
+        /// files are .unityweb; a host that sends it loads faster), names as hashes (cached forever by the host), no
+        /// threads (no special headers needed), WebGL 2 first (WebGPU stays after it when the project has it), data
+        /// caching (IndexedDB), memory growing up to 2 GB
         public static void ApplyRecommendedWebSettings()
         {
+            GraphicsDeviceType[] before = PlayerSettings.GetGraphicsAPIs(BuildTarget.WebGL);
             PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Gzip;
             PlayerSettings.WebGL.decompressionFallback = true;
             PlayerSettings.WebGL.nameFilesAsHashes = true;
@@ -338,8 +375,13 @@ namespace UnityEssentials.BuildSetup
             PlayerSettings.WebGL.memoryGrowthMode = WebGLMemoryGrowthMode.Geometric;
             PlayerSettings.WebGL.maximumMemorySize = 2048;
             PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.WebGL, false);
-            PlayerSettings.SetGraphicsAPIs(BuildTarget.WebGL, new[] { GraphicsDeviceType.OpenGLES3 });
+            //WebGPU (6000.x) is kept, after WebGL 2: the browsers without it still get WebGL 2
+            GraphicsDeviceType[] apis = before.Contains(GraphicsDeviceType.WebGPU)
+                ? new[] { GraphicsDeviceType.OpenGLES3, GraphicsDeviceType.WebGPU }
+                : new[] { GraphicsDeviceType.OpenGLES3 };
+            PlayerSettings.SetGraphicsAPIs(BuildTarget.WebGL, apis);
             AssetDatabase.SaveAssets();
+            ClearCache();
             Debug.Log("WebGL: recommended Player Settings applied");
         }
         #endregion
@@ -357,25 +399,29 @@ namespace UnityEssentials.BuildSetup
                 Directory.Delete(files, true);
             }
             MainBuildSetup main = MainBuildSetup.Instance;
-            if (main != null && main.CurrentIndex >= 0 && main.CurrentIndex < main.BuildsSetups.Count)
+            if (main != null && main.Current != null)
             {
-                ApplyWebOptimization(main.BuildsSetups[main.CurrentIndex]);
+                ApplyWebOptimization(main.Current);
             }
             BuildPlayer(false);
         }
 
         /// <summary>
         /// WebGL build of a setup from the command line (editor closed), in its prod / dev folder (dev: name with "DEV"):
-        /// Unity -batchmode -quit -projectPath "…" -buildTarget WebGL -executeMethod UnityEssentials.BuildSetup.LaunchInProd.BuildWebFromCommandLine -kugleSetup CLIENT_DEV [-kugleDevelopment]
-        /// -kugleDevelopment: Development Build (Add logs). The current setup of the MainBuildSetup is left as it was.
-        /// Exit code 1 when the build fails (never call it from an open editor: it quits; BuildWebSetup instead).
+        /// Unity -batchmode -quit -projectPath "…" -buildTarget WebGL -executeMethod UnityEssentials.BuildSetup.LaunchInProd.BuildWebFromCommandLine -buildSetup GAME_DEV [-buildDevelopment]
+        /// -buildDevelopment: Development Build (Add logs). The current setup of the MainBuildSetup is left as it was.
+        /// Exit code 1 when the build fails (never call it from an open
+        /// editor: it quits; BuildWebSetup instead).
         /// </summary>
         public static void BuildWebFromCommandLine()
         {
             string[] args = Environment.GetCommandLineArgs();
-            int setupArg = Array.IndexOf(args, "-kugleSetup");
+            int setupArg = Array.IndexOf(args, "-buildSetup");
             string setupName = setupArg >= 0 && setupArg + 1 < args.Length ? args[setupArg + 1] : null;
-            if (!BuildWebSetup(setupName, args.Contains("-kugleDevelopment")))
+            bool development = args.Contains("-buildDevelopment");
+            //the older names of the flags (owner)
+            OwnerCommandLine(args, ref setupName, ref development);
+            if (!BuildWebSetup(setupName, development))
             {
                 EditorApplication.Exit(1);
             }
@@ -453,8 +499,8 @@ namespace UnityEssentials.BuildSetup
             }
             try
             {
-                string setup = MainBuildSetup.Instance != null && MainBuildSetup.Instance.CurrentIndex < MainBuildSetup.Instance.BuildsSetups.Count
-                    ? MainBuildSetup.Instance.Current.SetupName : string.Empty;
+                BuildSetupItem current = MainBuildSetup.Instance == null ? null : MainBuildSetup.Instance.Current;
+                string setup = current != null ? current.SetupName ?? string.Empty : string.Empty;
                 bool devFolder = Path.GetFullPath(outputPath).TrimEnd('/', '\\') == WebFolder(true).TrimEnd('/', '\\');
                 bool devSetup = setup.ToUpperInvariant().Contains("DEV");
                 string json = "{\n"
@@ -468,6 +514,7 @@ namespace UnityEssentials.BuildSetup
                     + "  \"unity\": " + JsonString(Application.unityVersion) + "\n"
                     + "}\n";
                 File.WriteAllText(Path.Combine(outputPath, WEB_BUILD_INFO_FILE), json);
+                ClearCache();
                 Debug.Log(WEB_BUILD_INFO_FILE + " written in " + outputPath);
             }
             catch (Exception exception)
@@ -570,7 +617,7 @@ namespace UnityEssentials.BuildSetup
             foreach (bool deployed in new[] { true, false })
             {
                 string url = WebUrlOf(deployed);
-                GUIContent item = new GUIContent(MenuText("Online " + (deployed ? "dev" : "prod") + "   " + (url ?? "(Web Game Name not filled: Settings)")));
+                GUIContent item = new GUIContent(MenuText("Online " + (deployed ? "dev" : "prod") + "   " + (url ?? "(Web Game Name or Web Url not filled: Settings)")));
                 if (url != null)
                 {
                     menu.AddItem(item, false, () => Application.OpenURL(url));
@@ -583,7 +630,7 @@ namespace UnityEssentials.BuildSetup
             menu.ShowAsContext();
         }
 
-        /// messages of wrangler / of the S3 upload when it did not reach Cloudflare (not a login problem)
+        /// the network errors a deploy script prints when the upload did not reach the host (not a login problem)
         private static bool DeployLineIsNetworkError(string line)
         {
             return line.Contains("timed out") || line.Contains("fetch failed") || line.Contains("ECONNRESET")
@@ -595,36 +642,68 @@ namespace UnityEssentials.BuildSetup
         /// a "/" in the text of a GenericMenu item makes a submenu: the slashes of the urls are shown with a look-alike
         private static string MenuText(string text) => text.Replace('/', '∕');
 
-        /// serves the build on 127.0.0.1 (prod: the port of Settings, dev: the next one) and opens it in the browser.
-        /// The server is kugle-play/serve.mjs run with Node (macOS and Windows; without kugle-play or Node: a small Python
-        /// script, python3 / python on Windows), started in the background: a process of its own, it survives the
-        /// recompiles and the domain reloads of the editor (an HttpListener of the editor would stop at each one), and the
-        /// next Play finds it again (it answers /__kugle_local_server with the folder it serves). It sends the
-        /// Content-Type of .wasm / .js / .data and the Content-Encoding of the compressed files (.gz, .br, and .unityweb
-        /// when the browser accepts it), without cache. A server of another build on the port is stopped
+        /// <summary>
+        /// Serves the build on 127.0.0.1 (prod: the port of Settings, dev: the next one) and opens it in the browser.
+        /// The server is a small Python script (python3; on Windows the py launcher, else python), started in the
+        /// background: a process of its own, it survives the recompiles and the domain reloads of the editor (an
+        /// HttpListener of the editor would stop at each one), stops by itself when the editor quits, and the next Play
+        /// finds it again (it answers the probe, with the token of this editor session, with the folder it serves). It
+        /// sends the Content-Type of .wasm / .js / .data and the Content-Encoding of the compressed files (.gz, .br, and
+        /// .unityweb when the browser accepts it), without cache. A server of another build on the port is stopped first.
+        /// Nothing here waits on the main thread: the probes and the start run in the background.
+        /// </summary>
         public static void PlayWebLocal(bool dev)
         {
             string folder = WebFolder(dev);
             int port = WebLocalPort(dev);
             string url = "http://localhost:" + port + "/";
-            if (!WebBuilt(dev))
+            if (!File.Exists(Path.Combine(folder, "index.html")))
             {
                 EditorUtility.DisplayDialog("Play local", "No " + (dev ? "dev" : "prod") + " build in " + folder + ": Build first.", "Ok");
                 return;
             }
-            string served = LocalServerFolder(port);
-            if (served != null && served != "another program" && string.Equals(Path.GetFullPath(served).TrimEnd('/', '\\'), folder.TrimEnd('/', '\\'),
-                    IsWindowsEditor ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
+            string token = ServerToken;
+            string probe = LocalServerProbe;
+            RunInBackground(() => LocalServerFolder(port, token, probe), served =>
             {
-                Application.OpenURL(url);
+                if (served != null && served != ANOTHER_PROGRAM && string.Equals(Path.GetFullPath(served).TrimEnd('/', '\\'), folder.TrimEnd('/', '\\'),
+                        IsWindowsEditor ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
+                {
+                    Application.OpenURL(url);
+                    return;
+                }
+                if (served == null)
+                {
+                    StartWebLocalServer(folder, port, url);
+                    return;
+                }
+                RunInBackground(() => StopLocalServer(port, token, probe), stopped =>
+                {
+                    if (!stopped)
+                    {
+                        EditorUtility.DisplayDialog("Play local", "The port " + port + " is used by " + served + ": free it (or change Web Local Port in Settings), then Play again.", "Ok");
+                        return;
+                    }
+                    StartWebLocalServer(folder, port, url);
+                });
+            });
+        }
+
+        /// starts the server of Play > Local (the owner's Node server when there is one, else the Python one)
+        private static void StartWebLocalServer(string folder, int port, string url)
+        {
+            string server = null;
+            OwnerLocalServer(ref server);
+            if (server != null && NodePath == null && NodeSearching)
+            {
+                //Node is still being looked for (in the background): start once it is known
+                RunInBackground(() =>
+                {
+                    System.Threading.Thread.Sleep(200);
+                    return true;
+                }, _ => StartWebLocalServer(folder, port, url));
                 return;
             }
-            if (served != null && !StopLocalServer(port))
-            {
-                EditorUtility.DisplayDialog("Play local", "The port " + port + " is used by " + served + ": free it (or change Web Local Port in Settings), then Play again.", "Ok");
-                return;
-            }
-            string server = KuglePlayServer;
             if (server != null && NodePath != null)
             {
                 PlayWebLocalWithNode(server, folder, port, url);
@@ -632,11 +711,11 @@ namespace UnityEssentials.BuildSetup
             }
             try
             {
-                string script = Path.Combine(ProjectDirectory, "Temp", "KugleLocalServer.py");
+                string script = Path.Combine(ProjectDirectory, "Temp", "UnityEssentialsLocalServer.py");
                 Directory.CreateDirectory(Path.GetDirectoryName(script));
                 File.WriteAllText(script, LOCAL_SERVER_SCRIPT);
-                ProcessStartInfo start = new ProcessStartInfo(Application.platform == RuntimePlatform.WindowsEditor ? "python" : "/usr/bin/env",
-                    (Application.platform == RuntimePlatform.WindowsEditor ? string.Empty : "python3 ") + "\"" + script + "\" \"" + folder + "\" " + port)
+                string python = PythonCommand(out string prefix);
+                ProcessStartInfo start = new ProcessStartInfo(python, prefix + Quote(script) + " " + Quote(folder) + " " + port + " " + Quote(LocalServerProbe) + " " + Process.GetCurrentProcess().Id)
                 {
                     WorkingDirectory = folder,
                     UseShellExecute = false,
@@ -644,39 +723,58 @@ namespace UnityEssentials.BuildSetup
                     RedirectStandardOutput = true,
                     RedirectStandardError = true,
                 };
+                //the token goes through the environment: not visible in the list of processes
+                start.EnvironmentVariables["UE_SERVER_TOKEN"] = ServerToken;
                 Process process = Process.Start(start);
                 //the output is not read: drained so the server never blocks on a full pipe
                 process.OutputDataReceived += (_, __) => { };
                 process.ErrorDataReceived += (_, __) => { };
                 process.BeginOutputReadLine();
                 process.BeginErrorReadLine();
-                Debug.Log("Play local: " + folder + " served on " + url + " (Python process " + process.Id + ", stopped when the editor quits... or with: kill " + process.Id + ")");
+                Debug.Log("Play local: " + folder + " served on " + url + " (Python process " + process.Id + ", stopped when the editor quits)");
             }
             catch (Exception exception)
             {
-                EditorUtility.DisplayDialog("Play local", "The local server could not start: " + exception.Message
-                    + "\n\nIt needs kugle-play (Clone kugle-play in the box Launch in Prod) and Node.js LTS (" + NODE_DOWNLOAD_URL + "), or Python 3.", "Ok");
+                EditorUtility.DisplayDialog("Play local", "The local server could not start: " + exception.Message + "\n\nIt needs Python 3: " + PYTHON_DOWNLOAD_URL, "Ok");
             }
         }
 
-        /// serve.mjs of kugle-play started with Node, then the page opened once it answers
+        /// the owner's server script started with Node, then the page opened once it answers (waited in the background)
         private static void PlayWebLocalWithNode(string server, string folder, int port, string url)
         {
+            Process process;
+            StringBuilder errors = new StringBuilder();
             try
             {
-                Process process = Process.Start(NodeTool(NodePath, Quote(server) + " " + Quote(folder) + " " + port, folder));
-                StringBuilder errors = new StringBuilder();
+                process = Process.Start(NodeTool(NodePath, Quote(server) + " " + Quote(folder) + " " + port, folder));
                 //the output is read (drained) so the server never blocks on a full pipe
                 process.OutputDataReceived += (_, __) => { };
                 process.ErrorDataReceived += (_, line) => { if (line.Data != null) lock (errors) errors.AppendLine(line.Data); };
                 process.BeginOutputReadLine();
                 process.BeginErrorReadLine();
-                //ready in a fraction of a second: waits up to 5 s for it to answer
-                for (int i = 0; i < 50 && LocalServerFolder(port) == null && !process.HasExited; i++)
+            }
+            catch (Exception exception)
+            {
+                EditorUtility.DisplayDialog("Play local", "The local server could not start (node " + server + "): " + exception.Message, "Ok");
+                return;
+            }
+            string token = ServerToken;
+            string probe = LocalServerProbe;
+            //ready in a fraction of a second: waits up to 5 s for it to answer
+            RunInBackground(() =>
+            {
+                for (int i = 0; i < 50 && !process.HasExited; i++)
                 {
+                    if (LocalServerFolder(port, token, probe) is string served && served != ANOTHER_PROGRAM)
+                    {
+                        return true;
+                    }
                     System.Threading.Thread.Sleep(100);
                 }
-                if (process.HasExited || LocalServerFolder(port) == null)
+                return false;
+            }, ready =>
+            {
+                if (!ready)
                 {
                     string error;
                     lock (errors)
@@ -686,21 +784,21 @@ namespace UnityEssentials.BuildSetup
                     EditorUtility.DisplayDialog("Play local", "The local server did not start on the port " + port + ": " + (error.Length > 0 ? error : "no answer") + "\n(" + server + ")", "Ok");
                     return;
                 }
-                Debug.Log("Play local: " + folder + " served on " + url + " (node serve.mjs, process " + process.Id + ", stopped when the editor quits... or with the next Play of another build)");
+                Debug.Log("Play local: " + folder + " served on " + url + " (node " + Path.GetFileName(server) + ", process " + process.Id + ")");
                 Application.OpenURL(url);
-            }
-            catch (Exception exception)
-            {
-                EditorUtility.DisplayDialog("Play local", "The local server could not start (node " + server + "): " + exception.Message, "Ok");
-            }
+            });
         }
 
-        /// stops the local server of Play on this port (only one of ours: it answers the probe). True when stopped
-        private static bool StopLocalServer(int port)
+        /// <summary>
+        /// Stops the local server of Play on this port (only one of ours: it answers the probe with our token). True when
+        /// stopped. Runs on a background thread: no Unity API here.
+        /// </summary>
+        private static bool StopLocalServer(int port, string token, string probe)
         {
             try
             {
-                System.Net.HttpWebRequest request = (System.Net.HttpWebRequest)System.Net.WebRequest.Create("http://127.0.0.1:" + port + "/" + LOCAL_SERVER_PROBE + "/stop");
+                System.Net.HttpWebRequest request = (System.Net.HttpWebRequest)System.Net.WebRequest.Create("http://127.0.0.1:" + port + "/" + probe + "/stop");
+                request.Headers[LOCAL_SERVER_TOKEN_HEADER] = token;
                 request.Timeout = 1000;
                 using (request.GetResponse())
                 {
@@ -721,8 +819,11 @@ namespace UnityEssentials.BuildSetup
             return false;
         }
 
-        /// the folder served on this port by the local server of Play (null: no such server)
-        private static string LocalServerFolder(int port)
+        /// <summary>
+        /// The folder served on this port by a local server of this editor (null: nothing on the port, ANOTHER_PROGRAM:
+        /// something that does not answer our probe). Runs on a background thread: no Unity API here.
+        /// </summary>
+        private static string LocalServerFolder(int port, string token, string probe)
         {
             try
             {
@@ -733,7 +834,8 @@ namespace UnityEssentials.BuildSetup
                         return null;
                     }
                 }
-                System.Net.HttpWebRequest request = (System.Net.HttpWebRequest)System.Net.WebRequest.Create("http://127.0.0.1:" + port + "/" + LOCAL_SERVER_PROBE);
+                System.Net.HttpWebRequest request = (System.Net.HttpWebRequest)System.Net.WebRequest.Create("http://127.0.0.1:" + port + "/" + probe);
+                request.Headers[LOCAL_SERVER_TOKEN_HEADER] = token;
                 request.Timeout = 1000;
                 using (System.Net.WebResponse response = request.GetResponse())
                 using (StreamReader reader = new StreamReader(response.GetResponseStream()))
@@ -744,7 +846,7 @@ namespace UnityEssentials.BuildSetup
             catch (Exception)
             {
                 //a port used by something else answers with an error (or not at all): seen as another server
-                return IsPortUsed(port) ? "another program" : null;
+                return IsPortUsed(port) ? ANOTHER_PROGRAM : null;
             }
         }
 
@@ -763,9 +865,48 @@ namespace UnityEssentials.BuildSetup
             }
         }
 
-        private const string LOCAL_SERVER_SCRIPT =
-@"import http.server, os, sys, threading, webbrowser
-folder, port = os.path.abspath(sys.argv[1]), int(sys.argv[2])
+        //what both Python servers share: the probe and the stop answered only to this computer with the editor's token
+        //(env UE_SERVER_TOKEN), and a watch that stops the server once the editor (its process id) is gone
+        private const string SERVER_SCRIPT_COMMON =
+@"import os, sys, threading, time
+token = os.environ.get('UE_SERVER_TOKEN', '')
+
+def from_editor(handler):
+    # the tool of this editor: from this computer, with the token of its session
+    return handler.client_address[0].startswith('127.') and len(token) > 0 and handler.headers.get('" + LOCAL_SERVER_TOKEN_HEADER + @"') == token
+
+def editor_alive(pid):
+    if os.name == 'nt':
+        import ctypes
+        kernel = ctypes.windll.kernel32
+        handle = kernel.OpenProcess(0x1000, False, pid)
+        if not handle:
+            return False
+        code = ctypes.c_ulong()
+        kernel.GetExitCodeProcess(handle, ctypes.byref(code))
+        kernel.CloseHandle(handle)
+        return code.value == 259
+    try:
+        os.kill(pid, 0)
+        return True
+    except PermissionError:
+        return True
+    except OSError:
+        return False
+
+def stop_with_editor(pid, servers):
+    def watch():
+        while editor_alive(pid):
+            time.sleep(2)
+        for server in servers:
+            server.shutdown()
+    threading.Thread(target=watch, daemon=True).start()
+";
+
+        //Play > Local: <folder> <port> <probe> <editor pid>
+        private const string LOCAL_SERVER_SCRIPT = SERVER_SCRIPT_COMMON +
+@"import http.server, webbrowser
+folder, port, probe, editor = os.path.abspath(sys.argv[1]), int(sys.argv[2]), '/' + sys.argv[3], int(sys.argv[4])
 TYPES = {'.wasm': 'application/wasm', '.js': 'application/javascript', '.data': 'application/octet-stream',
          '.json': 'application/json', '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.png': 'image/png'}
 ENCODINGS = {'.gz': 'gzip', '.br': 'br'}
@@ -784,18 +925,19 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=folder, **kwargs)
     def do_GET(self):
-        if self.path.startswith('/" + LOCAL_SERVER_PROBE + @"/stop'):
+        path = self.path.split('?')[0]
+        if path == probe + '/stop' or path == probe:
+            if not from_editor(self):
+                self.send_error(404)
+                return
+            body = b'stopping' if path.endswith('/stop') else folder.encode()
             self.send_response(200)
-            self.end_headers()
-            threading.Thread(target=server.shutdown, daemon=True).start()
-            return
-        if self.path.startswith('/" + LOCAL_SERVER_PROBE + @"'):
-            body = folder.encode()
-            self.send_response(200)
-            self.send_header('Content-Type', 'text/plain')
+            self.send_header('Content-Type', 'text/plain; charset=utf-8')
             self.send_header('Content-Length', str(len(body)))
             self.end_headers()
             self.wfile.write(body)
+            if path.endswith('/stop'):
+                threading.Thread(target=server.shutdown, daemon=True).start()
             return
         super().do_GET()
     def guess_type(self, path):
@@ -813,7 +955,10 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             self.send_header('Content-Encoding', encoding)
         self.send_header('Cache-Control', 'no-cache')
         super().end_headers()
+    def log_message(self, *args):
+        pass
 server = http.server.ThreadingHTTPServer(('127.0.0.1', port), Handler)
+stop_with_editor(editor, [server])
 url = 'http://localhost:%d/' % port
 print('Ready: ' + url)
 webbrowser.open(url)
@@ -838,29 +983,41 @@ except KeyboardInterrupt:
             }
             if (string.IsNullOrEmpty(Stores.WebDeployScript))
             {
-                return "Deploy script not set: fill Web Deploy Script in Settings (ex: ../../kugle-play/deploy.mjs)";
+                return "Deploy script not set: fill Web Deploy Script in Settings (ex: Tools/deploy.mjs)";
             }
-            if (!KuglePlayCloned)
+            string problem = null;
+            OwnerDeployProblem(ref problem);
+            if (problem != null)
             {
-                return "kugle-play n'est pas sur cet ordinateur (" + KuglePlayFolder + ") : Clone kugle-play, dans la box Launch in Prod";
+                return problem;
             }
-            if (!File.Exists(WebDeployScriptPath))
+            string script = WebDeployScriptPath;
+            if (!CachedFileExists(script))
             {
-                return "Deploy script not found: " + WebDeployScriptPath + " (Update kugle-play, dans la box Launch in Prod)";
+                return "Deploy script not found: " + script;
             }
             if (!WebBuilt(dev))
             {
                 return "Build the " + (dev ? "dev" : "prod") + " build first";
             }
-            if (NodeProblem is string node)
+            problem = ScriptRunnerProblem(script);
+            OwnerDeployKeysProblem(ref problem);
+            return problem;
+        }
+
+        /// under the Deploy button: what this computer misses to deploy (the owner's own setup box when there is one)
+        private static void DrawDeploySetup()
+        {
+            if (string.IsNullOrEmpty(Stores.WebDeployScript))
             {
-                return node;
+                return;
             }
-            if (!HasR2Keys && !HasWranglerLogin)
+            bool drawn = false;
+            DrawOwnerDeploySetup(ref drawn);
+            if (!drawn)
             {
-                return "Il manque kugle-play/" + KUGLE_PLAY_ENV_FILE + " : demande les clés d'envoi à Ugo (token R2), à coller dans ce fichier";
+                DrawDeployScriptProblem();
             }
-            return null;
         }
 
         /// sends the build to the web host in a Terminal, then opens its url. Prod: asks first, and never a dev build
@@ -876,14 +1033,13 @@ except KeyboardInterrupt:
                         + "): not sent to prod.\nBuild a prod setup (without Add logs) in the prod folder first.", "Ok");
                     return;
                 }
-                if (!EditorUtility.DisplayDialog("Deploy prod", "Send the build of prod to " + WebUrlOf(false) + "?\n\n" + folder
+                if (!EditorUtility.DisplayDialog("Deploy prod", "Send the build of prod" + (WebUrlOf(false) is string target ? " to " + target : string.Empty) + "?\n\n" + folder
                         + (info == null ? string.Empty : "\nversion " + info.version + ", built " + info.date + (string.IsNullOrEmpty(info.commit) ? string.Empty : ", commit " + info.commit))
                         + "\n\nThe players get it at their next visit.", "Deploy to prod", "Cancel"))
                 {
                     return;
                 }
             }
-            MarkStep("Deploy");
             RunDeployScript(dev);
         }
 
@@ -910,9 +1066,13 @@ except KeyboardInterrupt:
             EditorGUI.ProgressBar(rect, s_deployFraction, Mathf.RoundToInt(s_deployFraction * 100f) + "%   " + s_deployStatus);
         }
 
-        /// runs the deploy script without a terminal: its lines go to the Console, its progress to the status bar of
-        /// Unity (Background Tasks), and the url opens once it is done. A recompile during the deploy does not stop the
-        /// script, but the url is not opened then
+        /// <summary>
+        /// Runs the deploy script without a terminal (by its extension: LaunchInProd.ScriptRunner.cs), as
+        /// &lt;script&gt; &lt;Web Game Name&gt; &lt;prod|dev&gt; &lt;build folder&gt;: its lines go to the Console, its progress to the
+        /// status bar of Unity (Background Tasks), and the url opens once it is done (exit code 0). The script prints one
+        /// line per file sent, "  &lt;path&gt; (&lt;size&gt;)", to move the progress bar. A recompile during the deploy does
+        /// not stop the script, but the url is not opened then (and the step is not marked done).
+        /// </summary>
         private static void RunDeployScript(bool dev)
         {
             if (s_deploy != null)
@@ -923,15 +1083,13 @@ except KeyboardInterrupt:
             string folder = WebFolder(dev);
             string url = WebUrlOf(dev);
             string environment = dev ? "dev" : "prod";
-            string node = NodePath;
-            if (node == null)
+            if (ScriptRunnerProblem(script) is string problem)
             {
-                EditorUtility.DisplayDialog("Publish", NodeProblem, "Ok");
+                EditorUtility.DisplayDialog("Publish", problem, "Ok");
                 return;
             }
-            //node deploy.mjs <game> <prod|dev> <folder>, node first in the PATH (Unity started from the Hub has a short one)
-            ProcessStartInfo start = NodeTool(node, Quote(script) + " " + Quote(Stores.WebGameName) + " " + environment + " " + Quote(folder), Path.GetDirectoryName(script));
-            bool withKeys = HasR2Keys;
+            ProcessStartInfo start = ScriptProcess(script, new[] { Stores.WebGameName, environment, folder });
+            string context = CurrentContext;
             try
             {
                 s_deploy = new Process { StartInfo = start, EnableRaisingEvents = true };
@@ -954,8 +1112,10 @@ except KeyboardInterrupt:
             bool networkTrouble = false;
             string current = string.Empty;
             double startTime = EditorApplication.timeSinceStartup;
-            s_deployProgress = Progress.Start("Publish web " + environment, "Sending " + folder + " to " + url);
-            Debug.Log("Publish web " + environment + ": " + node + " " + start.Arguments + " (" + total + " files" + (withKeys ? string.Empty : ", without " + KUGLE_PLAY_ENV_FILE + ": with wrangler") + ")");
+            s_deployProgress = Progress.Start("Publish web " + environment, "Sending " + folder + (url != null ? " to " + url : string.Empty));
+            string note = string.Empty;
+            OwnerDeployStartNote(ref note);
+            Debug.Log("Publish web " + environment + ": " + start.FileName + " " + start.Arguments + " (" + total + " files" + note + ")");
             double lastRefresh = 0;
             void Update()
             {
@@ -1013,16 +1173,22 @@ except KeyboardInterrupt:
                 if (code == 0)
                 {
                     Progress.Finish(s_deployProgress, Progress.Status.Succeeded);
-                    Debug.Log("Publish web " + environment + ": done, " + url);
-                    Application.OpenURL(url);
+                    //done only once sent: the step of the build of that mode turns green
+                    EditorPrefs.SetString(context + ".Deploy", DateTime.Now.Ticks.ToString());
+                    Debug.Log("Publish web " + environment + ": done" + (url != null ? ", " + url : string.Empty));
+                    if (url != null)
+                    {
+                        Application.OpenURL(url);
+                    }
                 }
                 else
                 {
                     Progress.Finish(s_deployProgress, Progress.Status.Failed);
-                    Debug.LogError("Publish web " + environment + ": FAILED (exit code " + code + "), " + (networkTrouble
-                        ? "the network to Cloudflare is unstable (upload timed out): press Publish again, the files already sent are sent again quickly"
-                        : withKeys ? "see the [deploy] lines above (keys of kugle-play/" + KUGLE_PLAY_ENV_FILE + " still valid? ask Ugo)"
-                        : "see the [deploy] lines above (no kugle-play/" + KUGLE_PLAY_ENV_FILE + ": ask Ugo for it; else wrangler logged in? npx wrangler@4 login)"));
+                    string hint = RunnerMissingHint(script, code) ?? (networkTrouble
+                        ? "the network is unstable (upload timed out): press Publish again"
+                        : "see the [deploy] lines above");
+                    OwnerDeployFailureHint(networkTrouble, ref hint);
+                    Debug.LogError("Publish web " + environment + ": FAILED (exit code " + code + "), " + hint);
                 }
             }
             EditorApplication.update += Update;
@@ -1035,13 +1201,13 @@ except KeyboardInterrupt:
         /// </summary>
         public static void DrawWebSetupRow(BuildSetupItem setup)
         {
-            if (setup == null || EditorUserBuildSettings.activeBuildTarget != BuildTarget.WebGL)
+            MainBuildSetup main = MainBuildSetup.Instance;
+            if (setup == null || main == null || EditorUserBuildSettings.activeBuildTarget != BuildTarget.WebGL)
             {
                 return;
             }
-            MainBuildSetup main = MainBuildSetup.Instance;
-            bool listed = main != null && main.BuildsSetups.Contains(setup);
-            bool dev = setup.SetupName.ToUpperInvariant().Contains("DEV");
+            bool listed = main.BuildsSetups.Contains(setup);
+            bool dev = (setup.SetupName ?? string.Empty).ToUpperInvariant().Contains("DEV");
             string mode = dev ? "dev" : "prod";
             bool built = WebBuilt(dev);
             using (new EditorGUILayout.HorizontalScope())
@@ -1068,7 +1234,7 @@ except KeyboardInterrupt:
                 string problem = IsDeploying ? "Publishing…" : DeployProblem(dev);
                 using (new EditorGUI.DisabledScope(problem != null))
                 {
-                    if (GUILayout.Button(new GUIContent(IsDeploying ? "Publishing…" : "Publish (" + mode + ")", problem ?? "Sends the " + mode + " build online (" + WebUrlOf(dev) + "), then opens it"), GUILayout.Height(24f)))
+                    if (GUILayout.Button(new GUIContent(IsDeploying ? "Publishing…" : "Publish (" + mode + ")", problem ?? "Sends the " + mode + " build online" + (WebUrlOf(dev) is string target ? " (" + target + "), then opens it" : string.Empty)), GUILayout.Height(24f)))
                     {
                         EditorApplication.delayCall += () => DeployWeb(dev);
                     }
@@ -1079,7 +1245,7 @@ except KeyboardInterrupt:
             {
                 EditorGUILayout.HelpBox("Publish: fill Web Game Name and Web Deploy Script in Actions > Launch in Prod > Settings.", MessageType.None);
             }
-            DrawKuglePlaySetup();
+            DrawDeploySetup();
         }
 
         #endregion
@@ -1134,19 +1300,31 @@ except KeyboardInterrupt:
         /// of the fast builds). Left as set after the build (not restored): the Build Profiles window then shows what
         /// the last web build was made with, and a build from there gets the same
         /// </summary>
+        //the types of the Web module, looked up once per domain (the module is not referenced: the tool compiles without it)
+        private static bool s_webTypesSearched;
+        private static Type s_webSettingsType;
+        private static Type s_webOptimizationType;
+
         public static void ApplyWebOptimization(BuildSetupItem setup)
         {
             BuildSetupItem.WebCodeOptimization optimization = ResolveWebOptimization(setup);
             string unityName = optimization == BuildSetupItem.WebCodeOptimization.ShorterBuildTime ? "BuildTimes" : optimization.ToString();
             try
             {
-                Type settings = null;
-                Type values = null;
-                foreach (System.Reflection.Assembly assembly in AppDomain.CurrentDomain.GetAssemblies())
+                if (!s_webTypesSearched)
                 {
-                    settings = settings ?? assembly.GetType("UnityEditor.WebGL.UserBuildSettings");
-                    values = values ?? assembly.GetType("UnityEditor.WebGL.WasmCodeOptimization");
+                    s_webTypesSearched = true;
+                    //only types looked up by their name (see FindType)
+#pragma warning disable UAC0005
+                    foreach (System.Reflection.Assembly assembly in AppDomain.CurrentDomain.GetAssemblies())
+#pragma warning restore UAC0005
+                    {
+                        s_webSettingsType = s_webSettingsType ?? assembly.GetType("UnityEditor.WebGL.UserBuildSettings");
+                        s_webOptimizationType = s_webOptimizationType ?? assembly.GetType("UnityEditor.WebGL.WasmCodeOptimization");
+                    }
                 }
+                Type settings = s_webSettingsType;
+                Type values = s_webOptimizationType;
                 System.Reflection.PropertyInfo property = settings?.GetProperty("codeOptimization", System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static);
                 if (property == null || values == null || !Enum.IsDefined(values, unityName))
                 {
@@ -1173,6 +1351,8 @@ except KeyboardInterrupt:
             }
         }
 
+        private static SerializedObject s_optimizationObject;
+
         /// the Code Optimization of the setup: a compact popup, then what it gives
         private static void DrawWebOptimization(BuildSetupItem setup)
         {
@@ -1180,7 +1360,13 @@ except KeyboardInterrupt:
             {
                 return;
             }
-            SerializedObject serialized = new SerializedObject(setup);
+            //one SerializedObject per setup drawn, not one per repaint
+            if (s_optimizationObject == null || s_optimizationObject.targetObject != setup)
+            {
+                s_optimizationObject = new SerializedObject(setup);
+            }
+            SerializedObject serialized = s_optimizationObject;
+            serialized.Update();
             SerializedProperty property = serialized.FindProperty(nameof(BuildSetupItem.WebOptimization));
             if (property == null)
             {
@@ -1226,7 +1412,7 @@ except KeyboardInterrupt:
             string path = DesktopBuildPath(mac, dev);
             if (mac)
             {
-                Process.Start("open", "\"" + path + "\"");
+                Process.Start("open", Quote(path));
             }
             else
             {
@@ -1248,17 +1434,37 @@ except KeyboardInterrupt:
             }
         }
 
-        /// installs the .apk on the plugged device and starts it (in a Terminal: the errors of adb are shown)
+        /// installs the .apk on the plugged device and starts it (in a terminal: the errors of adb are shown). macOS and
+        /// Linux: bash; Windows: a .bat
         private static void RunAndroidApk(string apk)
         {
             string adb = AdbPath;
             string package = PlayerSettings.GetApplicationIdentifier(NamedBuildTarget.Android);
-            RunInTerminal("Play Android",
-                "ADB=\"" + adb + "\"\n"
-                + "[ -x \"$ADB\" ] || ADB=adb\n"
-                + "\"$ADB\" install -r \"" + apk + "\" && \"$ADB\" shell monkey -p " + package + " -c android.intent.category.LAUNCHER 1 >/dev/null"
-                + " && echo \"Started " + package + " on the device.\" || echo \"FAILED: device plugged, with USB debugging allowed?\"\n");
+            RunInTerminal("Play Android", values => values.IsBatch
+                ? "set \"ADB=" + values.Raw(adb) + "\"\r\n"
+                  + "if not exist \"%ADB%\" set \"ADB=adb\"\r\n"
+                  + "\"%ADB%\" install -r " + values.Q(apk) + " && \"%ADB%\" shell monkey -p " + values.Q(package) + " -c android.intent.category.LAUNCHER 1 >nul"
+                  + " && echo Started on the device. || echo FAILED: device plugged, with USB debugging allowed?\r\n"
+                : "ADB=" + values.Q(adb) + "\n"
+                  + "[ -x \"$ADB\" ] || ADB=adb\n"
+                  + "\"$ADB\" install -r " + values.Q(apk) + " && \"$ADB\" shell monkey -p " + values.Q(package) + " -c android.intent.category.LAUNCHER 1 >/dev/null"
+                  + " && echo \"Started on the device.\" || echo \"FAILED: device plugged, with USB debugging allowed?\"\n");
         }
         #endregion
+    }
+
+    /// <summary>
+    /// Empties the caches of the Launch in Prod box (template up to date, plugin folder, files found) when assets are
+    /// imported, moved or deleted: the box reads them again at its next repaint.
+    /// </summary>
+    internal class LaunchInProdAssetWatcher : AssetPostprocessor
+    {
+        private static void OnPostprocessAllAssets(string[] imported, string[] deleted, string[] moved, string[] movedFrom)
+        {
+            if (imported.Length + deleted.Length + moved.Length > 0)
+            {
+                LaunchInProd.ClearCache();
+            }
+        }
     }
 }

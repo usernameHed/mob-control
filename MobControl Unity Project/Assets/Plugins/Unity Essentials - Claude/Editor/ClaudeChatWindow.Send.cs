@@ -73,7 +73,7 @@ namespace UnityEssentials.Claude
                 effort = UsagePanel.Effort,
                 title = "",
                 // this editor's state, for this project's own chat only: another project's has nothing to do with it
-                editor = _project == ProjectKey.Current ? EditorContext.Snapshot() : "",
+                editor = _project == ProjectKey.Current ? EditorContext.Snapshot(windows: string.IsNullOrEmpty(parent)) : "", // the open windows: first message only
             });
         }
 

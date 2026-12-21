@@ -15,17 +15,23 @@ namespace UnityEssentials.BuildSetup
     /// <summary>
     /// What the senders of the Windows / macOS builds (EpicUpload, SteamUpload) share:
     /// - Find: the build of a platform in a folder, found the same way whoever made it (Build here, or a build received
-    ///   on Discord): the folder can be the build itself (.app, folder of the .exe), a .zip, or hold them, 2 levels down
-    ///   at most. A .zip can hold the .app / the folder of the .exe, or be it
+    ///   from a teammate): the folder can be the build itself (.app, folder of the .exe), a .zip, or hold them, 2 levels
+    ///   down at most. A .zip can hold the .app / the folder of the .exe, or be it
     /// - the lines of the upload script that unzip a zipped build (and give a .app back its execute permission)
-    /// - RunInTerminal: the upload script, in a terminal (.command on a Mac, .bat on Windows)
-    /// - DownloadTool: downloads and unpacks the tool of a store (BuildPatchTool, SteamCMD)
+    /// - ScriptValues: every name and path put in a script is quoted so it can never run as a command (bash: single
+    ///   quotes; .bat: an environment variable of the terminal, read in double quotes)
+    /// - RunInTerminal: the upload script, in a terminal (.command on a Mac, .bat on Windows; no terminal on Linux)
+    /// - success markers: the script writes one when the store's tool exits with 0, and the step turns green then only
+    /// - DownloadTool: downloads and unpacks the tool of a store (BuildPatchTool, SteamCMD), from https only
     /// </summary>
     public static class DesktopBuilds
     {
         private static string ProductName => PlayerSettings.productName;
         public static string ProjectDirectory => Path.GetFullPath(Path.Combine(Application.dataPath, ".."));
         public static bool IsMacEditor => Application.platform == RuntimePlatform.OSXEditor;
+        public static bool IsWindowsEditor => Application.platform == RuntimePlatform.WindowsEditor;
+        /// the upload scripts open in a terminal on macOS and Windows only (hidden on Linux)
+        public static bool HasTerminal => IsMacEditor || IsWindowsEditor;
 
         #region find
         /// a build found for a platform: a folder on the disk (the .app, or the folder of the .exe), or the same inside a
@@ -54,7 +60,7 @@ namespace UnityEssentials.BuildSetup
             /// key of the build, to remember it was sent
             public string Key => Source + "|" + InZip;
 
-            /// shown in the tool: "Kugle 6.0.0 - Epic/Kugle.exe", "Kugle.zip › Kugle 6.0.0 - Epic.app"
+            /// shown in the tool: "MyGame 1.2.0 - Epic/MyGame.exe", "MyGame.zip › MyGame 1.2.0 - Epic.app"
             public string Display(bool mac)
             {
                 if (Zip == null)
@@ -73,15 +79,22 @@ namespace UnityEssentials.BuildSetup
                 : InZip.Length == 0 ? UnzipDirectory(store) : Path.Combine(UnzipDirectory(store), InZip.Replace('/', Path.DirectorySeparatorChar));
         }
 
-        //Find is called on each draw of the tool: the folders are read again once a second at most
-        private static readonly Dictionary<string, (double at, Build build)> s_found = new Dictionary<string, (double, Build)>();
+        //Find is called on each draw of the tool: the folders are read again only when the folder changed (its write
+        //time: a build added or removed), and every 10 s at most for the changes deeper in it
+        private static readonly Dictionary<string, (double at, DateTime written, Build build)> s_found = new Dictionary<string, (double, DateTime, Build)>();
 
         /// the build of the platform in the path (null: none). When several: the prod build named expectedName (the
         /// name Build gives, without .app), else the most recent prod one, else the most recent one
         public static Build Find(string path, bool mac, string expectedName, bool now = false)
         {
             string key = (mac ? "mac|" : "win|") + expectedName + "|" + path;
-            if (!now && s_found.TryGetValue(key, out (double at, Build build) cached) && EditorApplication.timeSinceStartup - cached.at <= 1d)
+            double time = EditorApplication.timeSinceStartup;
+            if (!now && s_found.TryGetValue(key, out (double at, DateTime written, Build build) cached) && time - cached.at <= 1d)
+            {
+                return cached.build;
+            }
+            DateTime written = WriteTime(path);
+            if (!now && s_found.TryGetValue(key, out cached) && cached.written == written && time - cached.at <= 10d)
             {
                 return cached.build;
             }
@@ -94,8 +107,20 @@ namespace UnityEssentials.BuildSetup
             {
                 Debug.LogWarning("Cannot read " + path + ": " + exception.Message);
             }
-            s_found[key] = (EditorApplication.timeSinceStartup, found);
+            s_found[key] = (time, written, found);
             return found;
+        }
+
+        private static DateTime WriteTime(string path)
+        {
+            try
+            {
+                return Directory.Exists(path) ? Directory.GetLastWriteTimeUtc(path) : File.Exists(path) ? File.GetLastWriteTimeUtc(path) : DateTime.MinValue;
+            }
+            catch (Exception)
+            {
+                return DateTime.MinValue;
+            }
         }
 
         /// every build of the platform in the path (a folder, a .app, or a .zip)
@@ -143,14 +168,14 @@ namespace UnityEssentials.BuildSetup
         /// a dev build by its name: "<product> <version> - Dev" (or the old "<product> dev <version>")
         private static bool IsDevName(string name) => Regex.IsMatch(name, @"(^|[\s\-_])dev([\s\-_.]|$)", RegexOptions.IgnoreCase);
 
-        /// the version in the name of a build: the last x.x.x in it ("Kugle 6.0.0 - Epic" → 6.0.0)
+        /// the version in the name of a build: the last x.x.x in it ("MyGame 1.2.0 - Epic" → 1.2.0)
         private static string VersionInName(string name)
         {
             MatchCollection versions = Regex.Matches(name ?? string.Empty, @"\d+(?:\.\d+)+");
             return versions.Count > 0 ? versions[versions.Count - 1].Value : null;
         }
 
-        /// a name without its .app / .zip (not GetFileNameWithoutExtension: "Kugle 6.0.0 - Epic" has no extension)
+        /// a name without its .app / .zip (not GetFileNameWithoutExtension: "MyGame 1.2.0 - Epic" has no extension)
         public static string WithoutBuildExtension(string name) => Regex.Replace(name ?? string.Empty, @"(\.app|\.zip)+$", string.Empty, RegexOptions.IgnoreCase);
 
         private static Build Choose(List<Build> builds, string expectedName)
@@ -311,67 +336,246 @@ namespace UnityEssentials.BuildSetup
         #endregion
 
         #region upload script
+        /// <summary>
+        /// The names and paths put in an upload script, quoted so that none can run as a command whatever it holds (a
+        /// zip received from someone else can be named anything): bash gets them in single quotes; a .bat reads them from
+        /// environment variables of its terminal ("%UE_V0%"), where &amp; | &lt; &gt; ^ % ! stay plain text. A value a .bat
+        /// can't hold (a double quote, a line break) makes Error set: the script is then not run.
+        /// </summary>
+        public class ScriptValues
+        {
+            /// the script is a .bat (Windows), else bash
+            public readonly bool IsBatch = IsWindowsEditor;
+            /// the environment variables the .bat reads
+            public readonly Dictionary<string, string> Environment = new Dictionary<string, string>();
+            /// why the script can't be made (null: fine)
+            public string Error;
+
+            /// the value as one quoted word of the script
+            public string Q(string value)
+            {
+                return IsBatch ? "\"" + Raw(value) + "\"" : Sh(value);
+            }
+
+            /// the value without the quotes of a .bat (to put inside a quoted "set" or an argument "-Name=..."); bash: quoted
+            public string Raw(string value)
+            {
+                value = value ?? string.Empty;
+                if (!IsBatch)
+                {
+                    return Sh(value);
+                }
+                if (value.IndexOfAny(new[] { '"', '\r', '\n' }) >= 0)
+                {
+                    Error = "This name can't go in a Windows script (it has a double quote or a line break): " + value;
+                    return string.Empty;
+                }
+                string name = "UE_V" + Environment.Count;
+                Environment[name] = value;
+                return "%" + name + "%";
+            }
+
+            /// a line that prints the text
+            public string Echo(string text)
+            {
+                return IsBatch ? "echo " + Q(text) + "\r\n" : "echo " + Sh(text) + "\n";
+            }
+        }
+
+        /// a value in bash single quotes: nothing in it is read by bash ($, `, ", \ stay as they are)
+        public static string Sh(string value)
+        {
+            return "'" + (value ?? string.Empty).Replace("'", "'\\''") + "'";
+        }
+
+        /// a key of the .env, as the scripts read it with grep / findstr: letters, digits, _ . - only
+        public static bool IsSafeEnvKey(string key)
+        {
+            return !string.IsNullOrEmpty(key) && Regex.IsMatch(key, @"^[A-Za-z_][A-Za-z0-9_.\-]*$");
+        }
+
         /// the lines of the upload script before the tool of the store: unzip a zipped build (Mac: ditto keeps the
         /// permissions and the links of a .app and drops __MACOSX; Windows: tar of Windows 10+), then on a Mac, give the
         /// executable of a .app its execute permission back (lost when the build went through Windows)
-        public static string PrepareLines(Build build, bool mac, string store)
+        public static string PrepareLines(Build build, bool mac, string store, ScriptValues values)
         {
             string unzip = build.UnzipDirectory(store);
             string root = build.RootAfterUnzip(store);
-            if (IsMacEditor)
+            if (!values.IsBatch)
             {
                 return (unzip == null ? string.Empty
-                        : "echo \"Unzip: " + build.Zip + "\"\n"
-                        + "rm -rf \"" + unzip + "\" && mkdir -p \"" + unzip + "\"\n"
-                        + "ditto -x -k \"" + build.Zip + "\" \"" + unzip + "\" || { echo \"UNZIP FAILED\"; read -p \"Press Enter to close\"; exit 1; }\n")
-                    + (mac ? "chmod +x \"" + root + "/Contents/MacOS/\"* 2>/dev/null\n" : string.Empty);
+                        : values.Echo("Unzip: " + build.Zip)
+                        + "rm -rf " + values.Q(unzip) + " && mkdir -p " + values.Q(unzip) + "\n"
+                        + "ditto -x -k " + values.Q(build.Zip) + " " + values.Q(unzip) + " || { echo \"UNZIP FAILED\"; read -p \"Press Enter to close\"; exit 1; }\n")
+                    + (mac ? "chmod +x " + values.Q(Path.Combine(root, "Contents", "MacOS")) + "/* 2>/dev/null\n" : string.Empty);
             }
             return unzip == null ? string.Empty
-                : "echo Unzip: " + build.Zip + "\r\n"
-                + "if exist \"" + unzip + "\" rmdir /s /q \"" + unzip + "\"\r\n"
-                + "mkdir \"" + unzip + "\"\r\n"
-                + "tar -xf \"" + build.Zip + "\" -C \"" + unzip + "\" --exclude \"__MACOSX\"\r\n"
+                : values.Echo("Unzip: " + build.Zip)
+                + "if exist " + values.Q(unzip) + " rmdir /s /q " + values.Q(unzip) + "\r\n"
+                + "mkdir " + values.Q(unzip) + "\r\n"
+                + "tar -xf " + values.Q(build.Zip) + " -C " + values.Q(unzip) + " --exclude \"__MACOSX\"\r\n"
                 + "if errorlevel 1 (echo UNZIP FAILED & pause & exit /b 1)\r\n";
         }
 
         /// the lines of the upload script after the tool of the store: remove the unzipped build
-        public static string CleanLines(Build build, string store)
+        public static string CleanLines(Build build, string store, ScriptValues values)
         {
             string unzip = build.UnzipDirectory(store);
             return unzip == null ? string.Empty
-                : IsMacEditor ? "rm -rf \"" + unzip + "\"\n"
-                : "rmdir /s /q \"" + unzip + "\"\r\n";
+                : values.IsBatch ? "rmdir /s /q " + values.Q(unzip) + "\r\n"
+                : "rm -rf " + values.Q(unzip) + "\n";
         }
 
-        /// writes the script (body: its lines, without the first and the last ones) in Temp and runs it in a terminal: the
-        /// upload is long and shows its progress, and the tool can ask things (a password, a code)
-        public static void RunInTerminal(string name, string body)
+        /// <summary>
+        /// Writes the script (body: its lines, without the first and the last ones) in Temp and runs it in a terminal: the
+        /// upload is long and shows its progress, and the tool can ask things (a password, a code). Mac: a .command opened
+        /// in Terminal; Windows: a .bat in a new console, with the values of the script as its environment variables.
+        /// False (and nothing run) when a value can't go in the script, or on Linux.
+        /// </summary>
+        public static bool RunInTerminal(string name, string body, ScriptValues values)
         {
+            if (values.Error != null)
+            {
+                EditorUtility.DisplayDialog(name, values.Error, "Ok");
+                return false;
+            }
+            if (!HasTerminal)
+            {
+                EditorUtility.DisplayDialog(name, "This step opens a terminal: it runs from a macOS or Windows editor.", "Ok");
+                return false;
+            }
             string directory = Path.Combine(ProjectDirectory, "Temp");
             Directory.CreateDirectory(directory);
-            if (IsMacEditor)
+            try
             {
-                string script = Path.Combine(directory, name + ".command");
-                File.WriteAllText(script, "#!/bin/bash\n" + body + "read -p \"Press Enter to close\"\n");
-                Process.Start("chmod", "+x \"" + script + "\"")?.WaitForExit();
-                Process.Start("open", "-a Terminal \"" + script + "\"");
+                if (!values.IsBatch)
+                {
+                    string script = Path.Combine(directory, name + ".command");
+                    File.WriteAllText(script, "#!/bin/bash\n" + body + "read -p \"Press Enter to close\"\n");
+                    Process.Start("chmod", "+x " + LaunchInProd.Quote(script))?.WaitForExit();
+                    Process.Start("open", "-a Terminal " + LaunchInProd.Quote(script));
+                }
+                else
+                {
+                    string script = Path.Combine(directory, name + ".bat");
+                    File.WriteAllText(script, "@echo off\r\nsetlocal DisableDelayedExpansion\r\n" + body + "pause\r\n");
+                    //a console program started without a window of its own by Unity (which has no console) gets a new
+                    //console window; cmd /C removes the outer quotes, the inner ones keep the path whole
+                    ProcessStartInfo start = new ProcessStartInfo(System.Environment.GetEnvironmentVariable("ComSpec") ?? "cmd.exe", "/D /C \"\"" + script + "\"\"")
+                    {
+                        UseShellExecute = false,
+                        CreateNoWindow = false,
+                        WorkingDirectory = directory,
+                    };
+                    foreach (KeyValuePair<string, string> pair in values.Environment)
+                    {
+                        start.EnvironmentVariables[pair.Key] = pair.Value;
+                    }
+                    Process.Start(start);
+                }
+                return true;
             }
-            else
+            catch (Exception exception)
             {
-                string script = Path.Combine(directory, name + ".bat");
-                File.WriteAllText(script, "@echo off\r\n" + body + "pause\r\n");
-                Process.Start(new ProcessStartInfo("cmd.exe", "/c \"" + script + "\"") { UseShellExecute = true });
+                EditorUtility.DisplayDialog(name, "The terminal could not open: " + exception.Message, "Ok");
+                return false;
+            }
+        }
+        #endregion
+
+        #region success markers
+        /// <summary>
+        /// The file an upload script writes when the store's tool exits with 0 (in the Library of the project: it stays
+        /// when the editor is closed during the upload). The step is marked done when the tool sees it (IsDoneSince).
+        /// </summary>
+        public static string SuccessMarker(string store, string key)
+        {
+            using (System.Security.Cryptography.MD5 md5 = System.Security.Cryptography.MD5.Create())
+            {
+                byte[] hash = md5.ComputeHash(System.Text.Encoding.UTF8.GetBytes(key ?? string.Empty));
+                string name = store + "-" + BitConverter.ToString(hash).Replace("-", string.Empty).ToLowerInvariant() + ".ok";
+                return Path.Combine(ProjectDirectory, "Library", "UnityEssentials.Builds", "UploadDone", name);
+            }
+        }
+
+        /// the lines of the script after the tool of the store: the marker written when it exited with 0
+        public static string SuccessLines(string marker, ScriptValues values)
+        {
+            return values.IsBatch
+                ? "if not errorlevel 1 (type nul > " + values.Q(marker) + ")\r\n"
+                : "[ $code -eq 0 ] && touch " + values.Q(marker) + "\n";
+        }
+
+        /// the line that runs the tool in bash and keeps its exit code in $code (Windows: errorlevel, read just after)
+        public static string RunAndKeepCode(string command, ScriptValues values)
+        {
+            return values.IsBatch ? command + "\r\n" : command + "\ncode=$?\n";
+        }
+
+        /// <summary>
+        /// The step (prefsKey: EditorPrefs, a time) was done after builtAt: its time is after it, or the script left its
+        /// success marker since (then moved into EditorPrefs). Read on each draw, kept 2 s.
+        /// </summary>
+        public static bool IsDoneSince(string prefsKey, string marker, DateTime builtAt)
+        {
+            double time = EditorApplication.timeSinceStartup;
+            if (s_done.TryGetValue(prefsKey, out (double at, bool done) cached) && time - cached.at < 2d)
+            {
+                return cached.done;
+            }
+            if (File.Exists(marker))
+            {
+                try
+                {
+                    EditorPrefs.SetString(prefsKey, File.GetLastWriteTime(marker).Ticks.ToString());
+                    File.Delete(marker);
+                }
+                catch (Exception exception)
+                {
+                    Debug.LogWarning("Upload marker " + marker + ": " + exception.Message);
+                }
+            }
+            string ticks = EditorPrefs.GetString(prefsKey, string.Empty);
+            bool done = long.TryParse(ticks, out long value) && new DateTime(value) >= builtAt;
+            s_done[prefsKey] = (time, done);
+            return done;
+        }
+
+        private static readonly Dictionary<string, (double at, bool done)> s_done = new Dictionary<string, (double, bool)>();
+
+        /// before an upload: no marker left from an earlier one
+        public static void ResetMarker(string marker)
+        {
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(marker));
+                if (File.Exists(marker))
+                {
+                    File.Delete(marker);
+                }
+            }
+            catch (Exception exception)
+            {
+                Debug.LogWarning("Upload marker " + marker + ": " + exception.Message);
             }
         }
         #endregion
 
         #region tool download
-        /// downloads the tool of a store (a .zip, or a .tar.gz on a Mac) and unpacks it into its folder, then checks it is
-        /// there (isInstalled). executable: made executable on a Mac (the archive may not keep it)
+        /// <summary>
+        /// Downloads the tool of a store (a .zip, or a .tar.gz on a Mac) and unpacks it into its folder, then checks it is
+        /// there (isInstalled). executable: made executable on a Mac (the archive may not keep it). The url is one of the
+        /// official links written in the code (never read from an asset), https only, and its host is shown before.
+        /// </summary>
         public static void DownloadTool(string name, string url, string directory, string executable, Func<bool> isInstalled)
         {
+            if (!Uri.TryCreate(url, UriKind.Absolute, out Uri uri) || uri.Scheme != Uri.UriSchemeHttps)
+            {
+                EditorUtility.DisplayDialog("Setup " + name, "Not downloaded: the link of " + name + " is not an https link (" + url + ").", "Ok");
+                return;
+            }
             if (!EditorUtility.DisplayDialog("Setup " + name,
-                    name + " is not installed.\n\nDownload it (" + url + ") into:\n" + directory + " ?", "Download", "Cancel"))
+                    name + " is not installed.\n\nDownload it from " + uri.Host + "\n(" + url + ")\ninto:\n" + directory + " ?", "Download", "Cancel"))
             {
                 return;
             }
@@ -425,12 +629,12 @@ namespace UnityEssentials.BuildSetup
                 Directory.CreateDirectory(directory);
                 if (tarGz)
                 {
-                    Process.Start("tar", "-xzf \"" + archive + "\" -C \"" + directory + "\"")?.WaitForExit();
+                    Process.Start("tar", "-xzf " + LaunchInProd.Quote(archive) + " -C " + LaunchInProd.Quote(directory))?.WaitForExit();
                 }
                 else if (IsMacEditor)
                 {
                     //unzip keeps the execute permission of the tool
-                    Process.Start("unzip", "-o -q \"" + archive + "\" -d \"" + directory + "\"")?.WaitForExit();
+                    Process.Start("unzip", "-o -q " + LaunchInProd.Quote(archive) + " -d " + LaunchInProd.Quote(directory))?.WaitForExit();
                 }
                 else
                 {
@@ -438,7 +642,7 @@ namespace UnityEssentials.BuildSetup
                 }
                 if (IsMacEditor && File.Exists(executable))
                 {
-                    Process.Start("chmod", "+x \"" + executable + "\"")?.WaitForExit();
+                    Process.Start("chmod", "+x " + LaunchInProd.Quote(executable))?.WaitForExit();
                 }
                 return true;
             }

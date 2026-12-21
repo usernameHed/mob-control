@@ -17,13 +17,15 @@ namespace UnityEssentials.BuildSetup
     /// - iOS: pod install, open Xcode, archive then open the archive in the Organizer (Distribute App), App Store Connect
     /// - Windows / macOS: Epic (BuildPatchTool setup, publish the Windows and the macOS build with EpicUpload, from any
     ///   platform, each from its folder, Epic Dev Portal) or Steam (SteamCMD setup, upload of the Windows and macOS builds
-    ///   with SteamUpload, Steamworks builds page)
+    ///   with SteamUpload, Steamworks builds page), or none (Settings > Desktop Store)
     /// - Android: Google Play Console
     /// - WebGL: build in the prod / dev folder, Play (local server, dev or prod url), Deploy to the web host
     ///   (LaunchInProd.Web.cs); a playable ad setup (Playable ticked): the Unity Playworks window and Play in Chrome
     ///   (LaunchInProd.Playable.cs)
     /// The links of the stores are the same for every project (below); the ids they need are in MainBuildSetup.Stores,
     /// filled once per project in the box > Settings.
+    /// Drawing the box never creates a folder nor changes a build location: that happens when Build (or a Prod / Dev
+    /// radio) is pressed.
     /// </summary>
     public static partial class LaunchInProd
     {
@@ -79,6 +81,10 @@ namespace UnityEssentials.BuildSetup
 
         public static void Draw(SerializedObject mainBuildSetup)
         {
+            if (MainBuildSetup.Instance == null)
+            {
+                return;
+            }
             if (s_titleStyle == null)
             {
                 s_titleStyle = new GUIStyle(EditorStyles.boldLabel) { fontSize = 12 };
@@ -89,7 +95,7 @@ namespace UnityEssentials.BuildSetup
             if (!CanBuildOnThisComputer(target))
             {
                 EditorGUILayout.HelpBox(target + " builds need a Mac (Xcode, signing): not possible from this computer.", MessageType.Warning);
-                //a macOS build made on a Mac (ex: received on Discord) can still be sent to Epic from here
+                //a macOS build made on a Mac (ex: received from a teammate) can still be sent to the store from here
                 if (IsDesktop(target))
                 {
                     DrawStore(mainBuildSetup);
@@ -131,7 +137,7 @@ namespace UnityEssentials.BuildSetup
                 GUILayout.Label("Nothing is published here: publish every store at once when all are ready.", EditorStyles.wordWrappedMiniLabel);
             }
             DrawSettings(mainBuildSetup);
-            if (ServerFiles.IsShown(MainBuildSetup.Instance.Current))
+            if (MainBuildSetup.Instance != null && ServerFiles.IsShown(MainBuildSetup.Instance.Current))
             {
                 ServerFiles.Draw(mainBuildSetup);
             }
@@ -210,7 +216,16 @@ namespace UnityEssentials.BuildSetup
                 return;
             }
             bool isLink = property.propertyType == SerializedPropertyType.String && property.name.EndsWith("Url");
-            if (!isLink)
+            //the store of the desktop builds: greyed when the project's code chooses it (GetIsSteam)
+            if (property.name == nameof(MainBuildSetup.StoresSettings.DesktopStore) && GetIsSteam != null)
+            {
+                using (new EditorGUI.DisabledScope(true))
+                {
+                    EditorGUILayout.PropertyField(property, new GUIContent(property.displayName, "Chosen by the project's code (LaunchInProd.GetIsSteam): " + (IsSteam ? "Steam" : "Epic")), true);
+                }
+                return;
+            }
+            if (!isLink || property.name == nameof(MainBuildSetup.StoresSettings.WebUrl))
             {
                 EditorGUILayout.PropertyField(property, true);
                 return;
@@ -398,6 +413,7 @@ namespace UnityEssentials.BuildSetup
         /// called after a build that succeeded (from the tool or Build Profiles)
         public static void MarkBuilt(BuildTarget target, string outputPath)
         {
+            ClearCache();
             bool dev = false;
             if (MainBuildSetup.Instance != null && !string.IsNullOrEmpty(outputPath))
             {
@@ -436,12 +452,12 @@ namespace UnityEssentials.BuildSetup
         public static void IncreaseAndroidCode()
         {
             MainBuildSetup main = MainBuildSetup.Instance;
-            if (main == null || main.CurrentIndex < 0 || main.CurrentIndex >= main.BuildsSetups.Count || main.BuildsSetups[main.CurrentIndex] == null)
+            if (main == null || main.Current == null)
             {
                 PlayerSettings.Android.bundleVersionCode = NextAndroidCode;
                 return;
             }
-            MainBuildSetupEditor.SetAndroidCode(main.BuildsSetups[main.CurrentIndex], NextAndroidCode);
+            MainBuildSetupEditor.SetAndroidCode(main.Current, NextAndroidCode);
         }
 
         /// before a .aab: when its version code was already built, propose the next one. False: canceled
@@ -513,6 +529,8 @@ namespace UnityEssentials.BuildSetup
                     {
                         SelectActiveTargetInBuildProfiles();
                     }
+                    //the build folder is made now (Build pressed), not when the box is drawn: the dialog opens in it
+                    MakeBuildLocationFolder(EditorUserBuildSettings.activeBuildTarget);
                     BuildPlayerOptions options = askLocation ? BuildPlayerWindow.DefaultBuildMethods.GetBuildPlayerOptions(new BuildPlayerOptions()) : OptionsWithoutDialog();
                     //never a build of another platform than the one of the editor (the platform selected in the Build
                     //Profiles window can be another one)
@@ -537,7 +555,7 @@ namespace UnityEssentials.BuildSetup
                         && Path.GetFullPath(options.locationPathName).TrimEnd('/', '\\') == Path.GetFullPath(IOSBuildDirectory).TrimEnd('/', '\\'))
                     {
                         AdditionalActionOnBuild.CancelPendingIOSCommands();
-                        RunInTerminal("Setup and Publish", PodInstallScript() + "if [ $ready = 1 ]; then\n" + ArchiveScript(true) + "fi\n");
+                        RunInTerminal("Setup and Publish", values => values.IsBatch ? null : PodInstallScript(values) + "if [ $ready = 1 ]; then\n" + ArchiveScript(true, values) + "fi\n");
                     }
                 }
                 catch (BuildPlayerWindow.BuildMethodException)
@@ -592,6 +610,34 @@ namespace UnityEssentials.BuildSetup
                 {
                     EditorUserBuildSettings.selectedBuildTargetGroup = previous;
                 }
+            }
+        }
+
+        /// the folder of the build location of the platform, made when missing (iOS: the Xcode folder itself; the
+        /// others: the folder of the build file)
+        private static void MakeBuildLocationFolder(BuildTarget target)
+        {
+            string location = EditorUserBuildSettings.GetBuildLocation(target);
+            if (string.IsNullOrEmpty(location))
+            {
+                return;
+            }
+            try
+            {
+                string folder = target == BuildTarget.iOS || target == BuildTarget.WebGL ? location : Path.GetDirectoryName(location);
+                if (target == BuildTarget.StandaloneWindows || target == BuildTarget.StandaloneWindows64)
+                {
+                    //Build/Windows/<name>/<product>.exe: the folder of the version is made by the build
+                    folder = Path.GetDirectoryName(folder);
+                }
+                if (!string.IsNullOrEmpty(folder))
+                {
+                    Directory.CreateDirectory(folder);
+                }
+            }
+            catch (Exception exception)
+            {
+                Debug.LogWarning("Build folder not made (" + location + "): " + exception.Message);
             }
         }
 
@@ -684,13 +730,12 @@ namespace UnityEssentials.BuildSetup
         }
 
         /// makes the iOS build go to the prod or dev Xcode folder: the steps work on it, and Build (Build Profiles) opens
-        /// its dialog on it. The folder is created when missing. Called by the Prod / Dev radio, and when a setup is
-        /// applied on iOS (dev when its name has "DEV")
+        /// its dialog on it (the folder is made when Build is pressed). Called by the Prod / Dev radio, by Build, and when
+        /// a setup is applied on iOS (dev when its name has "DEV")
         public static void UseIOSFolder(bool dev)
         {
             UseDevXcode = dev;
             string folder = IOSBuildDirectory;
-            Directory.CreateDirectory(folder);
             if (EditorUserBuildSettings.GetBuildLocation(BuildTarget.iOS) != folder)
             {
                 EditorUserBuildSettings.SetBuildLocation(BuildTarget.iOS, folder);
@@ -703,13 +748,8 @@ namespace UnityEssentials.BuildSetup
 
         private static void DrawIOS()
         {
-            bool hasProject = Directory.Exists(XcodeProject);
-            bool hasWorkspace = Directory.Exists(Workspace);
-            //the folder of Build follows the radio (on Layout, so Layout and Repaint draw the same)
-            if (Event.current.type == EventType.Layout && EditorUserBuildSettings.GetBuildLocation(BuildTarget.iOS) != IOSBuildDirectory)
-            {
-                UseIOSFolder(UseDevXcode);
-            }
+            bool hasProject = Cached("dir|" + XcodeProject, 2.0, () => Directory.Exists(XcodeProject));
+            bool hasWorkspace = Cached("dir|" + Workspace, 2.0, () => Directory.Exists(Workspace));
             DrawXcodeFolder("Prod", Stores.XcodeProdFolder, false);
             DrawXcodeFolder("Dev", Stores.XcodeDevFolder, true);
             bool built = hasProject && IsBuilt;
@@ -718,10 +758,11 @@ namespace UnityEssentials.BuildSetup
                 GUILayout.Label("Unity", s_stepStyle, GUILayout.Width(46f), GUILayout.Height(PRIMARY_HEIGHT));
                 if (StepButton("Build", "Build of Build Profiles, in the " + (UseDevXcode ? "dev" : "prod") + " Xcode folder: " + IOSBuildDirectory, hasProject && IsBuilt, true))
                 {
+                    UseIOSFolder(UseDevXcode);
                     BuildPlayer();
                 }
             }
-            bool setupDone = built && hasWorkspace && Directory.Exists(Path.Combine(IOSBuildDirectory, "Pods"));
+            bool setupDone = built && hasWorkspace && Cached("dir|pods|" + IOSBuildDirectory, 2.0, () => Directory.Exists(Path.Combine(IOSBuildDirectory, "Pods")));
             using (new EditorGUILayout.HorizontalScope())
             {
                 GUILayout.Label("Xcode", s_stepStyle, GUILayout.Width(46f), GUILayout.Height(22f));
@@ -729,14 +770,14 @@ namespace UnityEssentials.BuildSetup
                 {
                     if (StepButton("Setup", "pod install in the Xcode project folder (makes the .xcworkspace). Installs CocoaPods first when it is missing (asks before)", setupDone))
                     {
-                        RunInTerminal("Setup Xcode", PodInstallScript());
+                        RunInTerminal("Setup Xcode", values => values.IsBatch ? null : PodInstallScript(values));
                     }
                     if (StepButton("Open", "Opens the .xcworkspace (the .xcodeproj when there is no workspace)", IsDone("Open")))
                     {
                         MarkStep("Open");
-                        Process.Start("open", "\"" + (hasWorkspace ? Workspace : XcodeProject) + "\"");
+                        Process.Start("open", Quote(hasWorkspace ? Workspace : XcodeProject));
                     }
-                    if (StepButton("Publish", "Product > Archive done by xcodebuild (in a Terminal), then the archive opens in the Xcode Organizer: click 'Distribute App' > App Store Connect", built && HasArchiveAfterBuild()))
+                    if (StepButton("Publish", "Product > Archive done by xcodebuild (in a Terminal), then the archive opens in the Xcode Organizer: click 'Distribute App' > App Store Connect", built && Cached("archive|" + UseDevXcode, 2.0, HasArchiveAfterBuild)))
                     {
                         ArchiveAndDistribute(hasWorkspace);
                     }
@@ -758,7 +799,8 @@ namespace UnityEssentials.BuildSetup
             }
         }
 
-        private static GUIStyle DoneLabel => new GUIStyle(EditorStyles.miniBoldLabel) { normal = { textColor = new Color(0.25f, 0.75f, 0.3f) } };
+        private static GUIStyle s_doneLabel;
+        private static GUIStyle DoneLabel => s_doneLabel ?? (s_doneLabel = new GUIStyle(EditorStyles.miniBoldLabel) { normal = { textColor = new Color(0.25f, 0.75f, 0.3f) } });
 
         /// an archive of the current folder (prod / dev) made after the last build
         private static bool HasArchiveAfterBuild()
@@ -804,8 +846,8 @@ namespace UnityEssentials.BuildSetup
         private static void DrawXcodeFolder(string name, string folder, bool isDev)
         {
             string full = FromProject(folder);
-            bool exists = Directory.Exists(full);
-            bool built = Directory.Exists(Path.Combine(full, Stores.XcodeScheme + ".xcodeproj"));
+            bool exists = Cached("dir|" + full, 2.0, () => Directory.Exists(full));
+            bool built = Cached("dir|" + full + "|xcodeproj", 2.0, () => Directory.Exists(Path.Combine(full, Stores.XcodeScheme + ".xcodeproj")));
             using (new EditorGUILayout.HorizontalScope())
             {
                 if (GUILayout.Toggle(UseDevXcode == isDev, new GUIContent(name, "The steps below work on this Xcode project, and Build (Build Profiles) builds in its folder"), EditorStyles.radioButton, GUILayout.Width(52f)) && UseDevXcode != isDev)
@@ -829,11 +871,11 @@ namespace UnityEssentials.BuildSetup
         /// install it (Homebrew when there is one, else gem: asks the password of the Mac). Native first, then with
         /// Rosetta (arch -x86_64) when the native one fails (old gems built for Intel). A project with no native iOS
         /// dependency has no Podfile: nothing to install, the .xcodeproj is opened and archived as it is
-        private static string PodInstallScript()
+        private static string PodInstallScript(DesktopBuilds.ScriptValues values)
         {
             return "export LANG=en_US.UTF-8 LC_ALL=en_US.UTF-8\n"
                 + "export PATH=\"/opt/homebrew/bin:/usr/local/bin:$PATH\"\n"
-                + "cd \"" + IOSBuildDirectory + "\" || exit 1\n"
+                + "cd " + values.Q(IOSBuildDirectory) + " || exit 1\n"
                 + "ready=1\n"
                 + "pods=1\n"
                 + "if [ ! -f Podfile ]; then\n"
@@ -856,22 +898,23 @@ namespace UnityEssentials.BuildSetup
 
         private static void ArchiveAndDistribute(bool hasWorkspace)
         {
-            RunInTerminal("Archive & Distribute", ArchiveScript(hasWorkspace));
+            RunInTerminal("Archive & Distribute", values => values.IsBatch ? null : ArchiveScript(hasWorkspace, values));
         }
 
         /// Archive by xcodebuild (after installing the iOS platform of Xcode when it is missing), then the archive opens
         /// in the Xcode Organizer
-        private static string ArchiveScript(bool hasWorkspace)
+        private static string ArchiveScript(bool hasWorkspace, DesktopBuilds.ScriptValues values)
         {
             string archives = FromProject(Stores.XcodeArchivesFolder);
             string archive = Path.Combine(archives, PlayerSettings.productName + (UseDevXcode ? " DEV " : " ") + Application.version + " " + DateTime.Now.ToString("yyyy-MM-dd HH-mm") + ".xcarchive");
-            string source = hasWorkspace ? "-workspace \"" + Workspace + "\"" : "-project \"" + XcodeProject + "\"";
-            string team = string.IsNullOrEmpty(Stores.AppleTeamId) ? string.Empty : " DEVELOPMENT_TEAM=" + Stores.AppleTeamId;
+            string source = hasWorkspace ? "-workspace " + values.Q(Workspace) : "-project " + values.Q(XcodeProject);
+            string scheme = values.Q(Stores.XcodeScheme);
+            string team = string.IsNullOrEmpty(Stores.AppleTeamId) ? string.Empty : " DEVELOPMENT_TEAM=" + values.Q(Stores.AppleTeamId);
             string script =
-                "mkdir -p \"" + archives + "\"\n"
+                "mkdir -p " + values.Q(archives) + "\n"
                 //after an update, Xcode can miss the iOS platform of its SDK (Settings > Components): no destination then
                 + "ready=1\n"
-                + "if xcodebuild " + source + " -scheme \"" + Stores.XcodeScheme + "\" -showdestinations 2>&1 | grep -q 'is not installed. Please download'; then\n"
+                + "if xcodebuild " + source + " -scheme " + scheme + " -showdestinations 2>&1 | grep -q 'is not installed. Please download'; then\n"
                 + "  echo \"The iOS platform of this Xcode is not installed (Xcode > Settings > Components): Archive can't run without it.\"\n"
                 + "  read -p \"Download it now (several GB, a few minutes)? [y/N] \" answer\n"
                 + "  if [ \"$answer\" = \"y\" ] || [ \"$answer\" = \"Y\" ]; then\n"
@@ -882,12 +925,14 @@ namespace UnityEssentials.BuildSetup
                 + "fi\n"
                 + "if [ $ready = 1 ]; then\n"
                 + "echo \"Product > Archive (xcodebuild): it takes a few minutes…\"\n"
-                + "xcodebuild " + source + " -scheme \"" + Stores.XcodeScheme + "\" -configuration Release -destination 'generic/platform=iOS'"
-                + " -archivePath \"" + archive + "\" -allowProvisioningUpdates" + team + " CODE_SIGN_STYLE=Automatic archive"
+                + "xcodebuild " + source + " -scheme " + scheme + " -configuration Release -destination 'generic/platform=iOS'"
+                // the project's iOS target for every target, the Pods' too: a pod asking iOS 12/13 fails with a recent Xcode
+                // ("supported deployment target versions is 15.0 to ...", ARCHIVE FAILED, 2026-12-09)
+                + " -archivePath " + values.Q(archive) + " -allowProvisioningUpdates" + team + " IPHONEOS_DEPLOYMENT_TARGET=" + PlayerSettings.iOS.targetOSVersionString + " CODE_SIGN_STYLE=Automatic archive"
                 + " | grep -E --line-buffered 'error:|warning: .*sign|ARCHIVE (SUCCEEDED|FAILED)|\\*\\* '\n"
-                + "if [ -d \"" + archive + "\" ]; then\n"
+                + "if [ -d " + values.Q(archive) + " ]; then\n"
                 + "  echo \"Archive done: opening it in the Xcode Organizer. Click 'Distribute App' > App Store Connect > Distribute.\"\n"
-                + "  open \"" + archive + "\"\n"
+                + "  open " + values.Q(archive) + "\n"
                 + "else\n"
                 + "  echo \"ARCHIVE FAILED: open Xcode (Step 2) and do Product > Archive to see the error.\"\n"
                 + "fi\n"
@@ -897,10 +942,14 @@ namespace UnityEssentials.BuildSetup
         #endregion
 
         #region Windows / macOS (Epic, Steam)
-        /// the store of the Windows / macOS builds: Steam or Epic. A project links it to its own setting (Kugle: StorePage
-        /// of its Main Settings, chosen on top of the tool), else Epic
+        /// the store of the Windows / macOS builds: Settings > Desktop Store (Epic, Steam or None). A project can choose it
+        /// from its own code instead (ex: a store setting of the game: LaunchInProd.GetIsSteam = () => MySettings.Store == Steam):
+        /// that wins over the setting, and the store is then Steam or Epic
         public static Func<bool> GetIsSteam;
-        public static bool IsSteam => GetIsSteam != null && GetIsSteam();
+        public static bool IsSteam => GetIsSteam != null ? GetIsSteam() : DesktopStore == MainBuildSetup.StoresSettings.DesktopStoreKind.Steam;
+        public static bool IsEpic => GetIsSteam != null ? !GetIsSteam() : DesktopStore == MainBuildSetup.StoresSettings.DesktopStoreKind.Epic;
+        private static MainBuildSetup.StoresSettings.DesktopStoreKind DesktopStore => MainBuildSetup.Instance == null
+            ? MainBuildSetup.StoresSettings.DesktopStoreKind.None : MainBuildSetup.Instance.Stores.DesktopStore;
 
         public static bool IsDesktop(BuildTarget target) => target == BuildTarget.StandaloneWindows || target == BuildTarget.StandaloneWindows64 || target == BuildTarget.StandaloneOSX;
 
@@ -909,7 +958,7 @@ namespace UnityEssentials.BuildSetup
         /// (" - Dev": dev build, " - Epic": prod build for Epic, nothing: prod build for another store, ex Steam)
         public static string DesktopBuildPath(bool mac, bool dev)
         {
-            string name = PlayerSettings.productName + " " + PlayerSettings.bundleVersion + (dev ? " - Dev" : IsSteam ? string.Empty : " - Epic");
+            string name = PlayerSettings.productName + " " + PlayerSettings.bundleVersion + (dev ? " - Dev" : IsEpic ? " - Epic" : string.Empty);
             return mac
                 ? Path.Combine(FromProject(Stores.MacOSFolder), name + ".app")
                 : Path.Combine(FromProject(Stores.WindowsFolder), name, PlayerSettings.productName + ".exe");
@@ -932,7 +981,7 @@ namespace UnityEssentials.BuildSetup
         /// The desktop dev build of the editor's platform, straight to its folder (Build/MacOS/... - Dev.app) without the
         /// file dialog: for builds started by a tool or a script, where nobody is there to answer a dialog
         /// </summary>
-        [MenuItem("Tools/Builds/Build Desktop Dev Without Dialog")]
+        [MenuItem("Unity Essentials/Builds/Build Desktop Dev Without Dialog")]
         public static void BuildDesktopDevWithoutDialog()
         {
             UseDesktopFolder(EditorUserBuildSettings.activeBuildTarget, true);
@@ -943,7 +992,7 @@ namespace UnityEssentials.BuildSetup
         /// The same without "Development Build" (no logs, no profiler, no watermark): the build whose numbers are honest.
         /// The Development tick is put back once the build is done.
         /// </summary>
-        [MenuItem("Tools/Builds/Build Desktop Release Without Dialog")]
+        [MenuItem("Unity Essentials/Builds/Build Desktop Release Without Dialog")]
         public static void BuildDesktopReleaseWithoutDialog()
         {
             bool development = EditorUserBuildSettings.development;
@@ -954,7 +1003,8 @@ namespace UnityEssentials.BuildSetup
             EditorApplication.delayCall += () => EditorUserBuildSettings.development = development;
         }
 
-        /// makes the desktop build a prod or dev one: Build (Build Profiles) builds there (parent folder created when missing)
+        /// makes the desktop build a prod or dev one: Build (Build Profiles) builds there (its folder is made when Build
+        /// is pressed)
         public static void UseDesktopFolder(BuildTarget target, bool dev)
         {
             SetUseDev(target, dev);
@@ -962,7 +1012,6 @@ namespace UnityEssentials.BuildSetup
             string path = DesktopBuildPath(mac, dev);
             if (EditorUserBuildSettings.GetBuildLocation(target) != path)
             {
-                Directory.CreateDirectory(mac ? Path.GetDirectoryName(path) : Path.GetDirectoryName(Path.GetDirectoryName(path)));
                 EditorUserBuildSettings.SetBuildLocation(target, path);
             }
         }
@@ -970,18 +1019,14 @@ namespace UnityEssentials.BuildSetup
         private static void DrawDesktop(BuildTarget target, SerializedObject mainBuildSetup)
         {
             bool mac = target == BuildTarget.StandaloneOSX;
-            //the build location follows the radio and the version (on Layout, so Layout and Repaint draw the same)
-            if (Event.current.type == EventType.Layout)
-            {
-                UseDesktopFolder(target, UseDev(target));
-            }
+            //the build location follows the radio and the version when Build is pressed (BuildDesktop), not on each draw
             DrawDesktopMode(target, "Prod", false);
             DrawDesktopMode(target, "Dev", true);
             bool dev = UseDev(target);
             using (new EditorGUILayout.HorizontalScope())
             {
                 GUILayout.Label("Unity", s_stepStyle, GUILayout.Width(46f), GUILayout.Height(PRIMARY_HEIGHT));
-                bool built = DesktopBuildExists(mac, dev);
+                bool built = Cached("desktop|" + DesktopBuildPath(mac, dev), 2.0, () => DesktopBuildExists(mac, dev));
                 if (StepButton("Build", "Build of Build Profiles: its dialog opens on " + DesktopBuildPath(mac, dev), built, true))
                 {
                     BuildDesktop(target, dev, false);
@@ -1000,10 +1045,20 @@ namespace UnityEssentials.BuildSetup
             DrawStore(mainBuildSetup);
         }
 
-        /// the store follows the store page of the project (IsSteam): no choice here. Its sending, then its link
+        /// the store of Settings > Desktop Store (or of the project's code: IsSteam): no choice here. Its sending, then its
+        /// link. The sending opens a terminal: not on Linux
         private static void DrawStore(SerializedObject mainBuildSetup)
         {
-            if (IsSteam)
+            if (!IsSteam && !IsEpic)
+            {
+                GUILayout.Label(new GUIContent("No store for the Windows / macOS builds (Settings > Desktop Store: None).", "Choose Epic or Steam in Settings > Desktop Store to send the builds from here"), EditorStyles.wordWrappedMiniLabel);
+                return;
+            }
+            if (!DesktopBuilds.HasTerminal)
+            {
+                GUILayout.Label("The upload to " + (IsSteam ? "Steam" : "Epic") + " runs in a terminal from a macOS or Windows editor.", EditorStyles.wordWrappedMiniLabel);
+            }
+            else if (IsSteam)
             {
                 DrawSteam(mainBuildSetup);
             }
@@ -1071,7 +1126,7 @@ namespace UnityEssentials.BuildSetup
         {
             bool mac = target == BuildTarget.StandaloneOSX;
             string path = DesktopBuildPath(mac, dev);
-            bool built = DesktopBuildExists(mac, dev);
+            bool built = Cached("desktop|" + path, 2.0, () => DesktopBuildExists(mac, dev));
             using (new EditorGUILayout.HorizontalScope())
             {
                 if (GUILayout.Toggle(UseDev(target) == dev, new GUIContent(name, dev ? "Build makes a dev build" : "Build makes the build sent to the store"), EditorStyles.radioButton, GUILayout.Width(52f)) && UseDev(target) != dev)
@@ -1083,7 +1138,7 @@ namespace UnityEssentials.BuildSetup
                     GUILayout.Label(new GUIContent("(not built yet)", "Set in Settings > Windows / MacOS Folder"), EditorStyles.miniLabel, GUILayout.ExpandWidth(false), GUILayout.Height(18f));
                 }
                 string folder = Path.GetDirectoryName(DesktopBuildRoot(mac, dev));
-                if (SelectableLink(path, "Click to select, then Cmd+C", "Show in the Finder", Directory.Exists(folder)))
+                if (SelectableLink(path, "Click to select, then Cmd+C", "Show in the Finder", Cached("dir|" + folder, 2.0, () => Directory.Exists(folder))))
                 {
                     EditorUtility.RevealInFinder(built ? path : folder);
                 }
@@ -1198,7 +1253,7 @@ namespace UnityEssentials.BuildSetup
             string name = mac ? "macOS" : "Windows";
             using (new EditorGUILayout.HorizontalScope())
             {
-                GUILayout.Label(new GUIContent(mac ? "macOS" : "Win", "Where the " + name + " build sent to " + store + " is: the build itself (.app, folder of the .exe), a .zip of it, or a folder holding them (ex: the folder where a build received on Discord was downloaded, zipped or not). Empty: " + defaultFolder),
+                GUILayout.Label(new GUIContent(mac ? "macOS" : "Win", "Where the " + name + " build sent to " + store + " is: the build itself (.app, folder of the .exe), a .zip of it, or a folder holding them (ex: the folder where a build received from a teammate was downloaded, zipped or not). Empty: " + defaultFolder),
                     s_stepStyle, GUILayout.Width(46f), GUILayout.Height(22f));
                 Rect rect = EditorGUILayout.GetControlRect(false, 20f, GUILayout.MinWidth(60f));
                 rect.y += 1f;
@@ -1231,11 +1286,10 @@ namespace UnityEssentials.BuildSetup
         }
 
         /// makes the Android build a prod one (.aab) or a dev one (.apk: Build App Bundle off), in the Android folder
-        /// (created when missing): Build (Build Profiles) opens its dialog there
+        /// (made when Build is pressed): Build (Build Profiles) opens its dialog there
         public static void UseAndroidFolder(bool dev)
         {
             SetUseDev(BuildTarget.Android, dev);
-            Directory.CreateDirectory(AndroidFolder);
             if (EditorUserBuildSettings.buildAppBundle == dev)
             {
                 EditorUserBuildSettings.buildAppBundle = !dev;
@@ -1249,12 +1303,7 @@ namespace UnityEssentials.BuildSetup
 
         private static void DrawAndroid()
         {
-            //the build file and its format follow the radio (on Layout, so Layout and Repaint draw the same)
-            if (Event.current.type == EventType.Layout
-                && (EditorUserBuildSettings.GetBuildLocation(BuildTarget.Android) != AndroidBuildPath(UseDevAndroid) || EditorUserBuildSettings.buildAppBundle == UseDevAndroid))
-            {
-                UseAndroidFolder(UseDevAndroid);
-            }
+            //the build file and its format follow the radio when Build is pressed, not on each draw
             AndroidKeystorePassword.DrawStatus();
             DrawAndroidMode("AAB", false);
             DrawAndroidMode("APK", true);
@@ -1264,19 +1313,22 @@ namespace UnityEssentials.BuildSetup
             using (new EditorGUILayout.HorizontalScope())
             {
                 GUILayout.Label("Unity", s_stepStyle, GUILayout.Width(46f), GUILayout.Height(PRIMARY_HEIGHT));
-                bool built = File.Exists(build) && IsBuilt;
+                bool exists = CachedFileExists(build);
+                bool built = exists && IsBuilt;
                 if (StepButton("Build", "Build of Build Profiles: " + build + "\n(the version code must grow for each .aab: proposed when it was already built)", built, true)
                     && CheckAndroidCodeBeforeBuild())
                 {
+                    UseAndroidFolder(UseDevAndroid);
                     BuildPlayer();
                 }
                 //the .apk can be installed and started on the plugged device
                 if (UseDevAndroid && StepButton("Build and Run", "Build of Build Profiles: " + build + ", then installs and starts it on the plugged device", false, true))
                 {
+                    UseAndroidFolder(UseDevAndroid);
                     BuildPlayer(true, true);
                 }
-                //the .apk already built: installed and started on the plugged device (adb), without building again
-                if (UseDevAndroid && File.Exists(build) && StepButton("Play", "Installs " + Path.GetFileName(build) + " on the plugged device and starts it (adb of the Android SDK of Unity)", false, true))
+                //the .apk already built: installed and started on the plugged device (adb, in a terminal), without building again
+                if (UseDevAndroid && exists && DesktopBuilds.HasTerminal && StepButton("Play", "Installs " + Path.GetFileName(build) + " on the plugged device and starts it (adb of the Android SDK of Unity)", false, true))
                 {
                     RunAndroidApk(build);
                 }
@@ -1288,9 +1340,10 @@ namespace UnityEssentials.BuildSetup
                 using (new EditorGUILayout.HorizontalScope())
                 {
                     GUILayout.Label("Play", s_stepStyle, GUILayout.Width(46f), GUILayout.Height(22f));
-                    using (new EditorGUI.DisabledScope(!File.Exists(aab)))
+                    bool hasAab = CachedFileExists(aab);
+                    using (new EditorGUI.DisabledScope(!hasAab))
                     {
-                        if (StepButton("Publish", File.Exists(aab)
+                        if (StepButton("Publish", hasAab
                                 ? "Sends " + Path.GetFileName(aab) + " to Google Play, as a draft release of Production (not sent for review)"
                                 : "Build the .aab of prod first", IsDone("Publish")))
                         {
@@ -1321,7 +1374,7 @@ namespace UnityEssentials.BuildSetup
         private static void DrawAndroidMode(string name, bool dev)
         {
             string path = AndroidBuildPath(dev);
-            bool built = File.Exists(path);
+            bool built = CachedFileExists(path);
             using (new EditorGUILayout.HorizontalScope())
             {
                 if (GUILayout.Toggle(UseDevAndroid == dev, new GUIContent(name, dev ? "Build makes a .apk, to install by hand" : "Build makes a .aab, for Google Play"), EditorStyles.radioButton, GUILayout.Width(52f)) && UseDevAndroid != dev)
@@ -1332,53 +1385,73 @@ namespace UnityEssentials.BuildSetup
                 {
                     GUILayout.Label(new GUIContent("(not built yet)", "Set in Settings > Android Folder"), EditorStyles.miniLabel, GUILayout.ExpandWidth(false), GUILayout.Height(18f));
                 }
-                if (SelectableLink(path, "Click to select, then Cmd+C", "Show in the Finder", Directory.Exists(AndroidFolder)))
+                if (SelectableLink(path, "Click to select, then Cmd+C", "Show in the Finder", Cached("dir|" + AndroidFolder, 2.0, () => Directory.Exists(AndroidFolder))))
                 {
                     EditorUtility.RevealInFinder(built ? path : AndroidFolder);
                 }
             }
         }
 
-        /// sends the .aab with the publish script (Settings > Android Publish Script) in a Terminal. Without script, or
-        /// when it fails (no Google service account yet...): opens the release page and shows the .aab to drag & drop
+        /// sends the .aab with the publish script (Settings > Android Publish Script, run with Python: its venv when it has
+        /// one) in a terminal (macOS: bash, Windows: a .bat). Without script, on Linux, or when it fails (no Google service
+        /// account yet...): opens the release page and shows the .aab to drag & drop
         private static void PublishAndroid(string aab)
         {
-            string fallback = "open \"" + (PlayProductionUrl ?? PlayDashboardUrl ?? "https://play.google.com/console") + "\"\nopen -R \"" + aab + "\"\n";
+            string release = PlayProductionUrl ?? PlayDashboardUrl ?? "https://play.google.com/console";
+            string dashboard = PlayDashboardUrl ?? "https://play.google.com/console";
             string script = string.IsNullOrEmpty(Stores.AndroidPublishScript) ? null : FromProject(Stores.AndroidPublishScript);
-            if (script == null || !File.Exists(script) || Application.platform != RuntimePlatform.OSXEditor)
+            if (script == null || !File.Exists(script) || !DesktopBuilds.HasTerminal)
             {
-                Application.OpenURL(PlayProductionUrl ?? PlayDashboardUrl ?? "https://play.google.com/console");
+                Application.OpenURL(release);
                 EditorUtility.RevealInFinder(aab);
                 return;
             }
             string directory = Path.GetDirectoryName(script);
-            RunInTerminal("Publish Android",
-                "cd \"" + directory + "\" || exit 1\n"
-                + "PYTHON=python3; [ -x venv/bin/python ] && PYTHON=venv/bin/python\n"
-                + "if \"$PYTHON\" \"" + script + "\" \"" + aab + "\"; then\n"
-                + "  open \"" + (PlayDashboardUrl ?? "https://play.google.com/console") + "\"\n"
-                + "else\n"
-                + "  echo\n  echo \"Not sent: drag & drop the .aab in the release page (opening it).\"\n"
-                + "  " + fallback.Replace("\n", "\n  ").TrimEnd(' ')
-                + "fi\n");
+            RunInTerminal("Publish Android", values => values.IsBatch
+                ? "cd /d " + values.Q(directory) + " || exit /b 1\r\n"
+                  + "set \"PYTHON=python\"\r\n"
+                  + "where py >nul 2>&1 && set \"PYTHON=py -3\"\r\n"
+                  + "if exist venv\\Scripts\\python.exe set \"PYTHON=venv\\Scripts\\python.exe\"\r\n"
+                  + "%PYTHON% " + values.Q(script) + " " + values.Q(aab) + "\r\n"
+                  + "if errorlevel 1 (\r\n"
+                  + "  echo.\r\n"
+                  + "  echo Not sent: drag and drop the .aab in the release page, opening it.\r\n"
+                  + "  start \"\" " + values.Q(release) + "\r\n"
+                  + "  explorer /select," + values.Q(aab) + "\r\n"
+                  + ") else (\r\n"
+                  + "  start \"\" " + values.Q(dashboard) + "\r\n"
+                  + ")\r\n"
+                : "cd " + values.Q(directory) + " || exit 1\n"
+                  + "PYTHON=python3; [ -x venv/bin/python ] && PYTHON=venv/bin/python\n"
+                  + "if \"$PYTHON\" " + values.Q(script) + " " + values.Q(aab) + "; then\n"
+                  + "  open " + values.Q(dashboard) + "\n"
+                  + "else\n"
+                  + "  echo\n  echo \"Not sent: drag & drop the .aab in the release page (opening it).\"\n"
+                  + "  open " + values.Q(release) + "\n"
+                  + "  open -R " + values.Q(aab) + "\n"
+                  + "fi\n");
         }
         #endregion
 
-        /// runs a bash script in a new Terminal window (macOS), so its progress is shown; the window waits for Enter
-        private static void RunInTerminal(string title, string script)
+        /// <summary>
+        /// Runs a script in a new terminal window, so its progress is shown; the window waits for Enter. script makes the
+        /// lines from the values it quotes (DesktopBuilds.ScriptValues): bash on macOS, a .bat on Windows (it returns
+        /// null when the step has no Windows version: macOS only, Xcode). Not on Linux (no terminal opened from here).
+        /// </summary>
+        private static void RunInTerminal(string title, Func<DesktopBuilds.ScriptValues, string> script)
         {
-            if (Application.platform != RuntimePlatform.OSXEditor)
+            DesktopBuilds.ScriptValues values = new DesktopBuilds.ScriptValues();
+            string body = DesktopBuilds.HasTerminal ? script(values) : null;
+            if (body == null)
             {
-                EditorUtility.DisplayDialog(title, "This step needs macOS (Xcode).", "Ok");
+                EditorUtility.DisplayDialog(title, DesktopBuilds.HasTerminal ? "This step needs macOS (Xcode)." : "This step opens a terminal: it runs from a macOS or Windows editor.", "Ok");
                 return;
             }
-            string directory = Path.Combine(ProjectDirectory, "Temp");
-            Directory.CreateDirectory(directory);
-            string path = Path.Combine(directory, "LaunchInProd" + title.Replace(" ", string.Empty).Replace("&", "And") + ".command");
-            File.WriteAllText(path, "#!/bin/bash\necho \"== " + title + " ==\"\n" + script + "\necho\nread -p \"Press Enter to close\"\n");
-            Process.Start("chmod", "+x \"" + path + "\"")?.WaitForExit();
-            Process.Start("open", "-a Terminal \"" + path + "\"");
-            Debug.Log(title + ": started in a Terminal");
+            string name = "LaunchInProd" + title.Replace(" ", string.Empty).Replace("&", "And");
+            if (DesktopBuilds.RunInTerminal(name, values.Echo("== " + title + " ==") + body + (values.IsBatch ? "echo.\r\n" : "echo\n"), values))
+            {
+                Debug.Log(title + ": started in a terminal");
+            }
         }
     }
 }

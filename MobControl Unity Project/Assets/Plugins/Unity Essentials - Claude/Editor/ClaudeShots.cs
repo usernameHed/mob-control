@@ -356,7 +356,7 @@ namespace UnityEssentials.Claude
 #endif
             if (parts.Length > 1 && parts[1] == "context")
             {
-                Debug.Log("Claude chat test: the editor's state\n" + EditorContext.Snapshot());
+                Debug.Log("Claude chat test: the editor's state\n" + EditorContext.Snapshot(windows: true));
             }
             window.Repaint();
             s_shootAt = now + 1.5; // time to draw, and for a first load from the dashboard

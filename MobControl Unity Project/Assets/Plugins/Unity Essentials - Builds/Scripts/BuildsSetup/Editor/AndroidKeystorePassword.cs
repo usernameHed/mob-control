@@ -96,6 +96,10 @@ namespace UnityEssentials.BuildSetup
 
         private static void Save()
         {
+            if (MainBuildSetup.Instance == null)
+            {
+                return;
+            }
             EnvFile.Set(Stores.AndroidKeystorePassEnvKey, s_keystorePass);
             if (!string.IsNullOrEmpty(s_aliasPass))
             {

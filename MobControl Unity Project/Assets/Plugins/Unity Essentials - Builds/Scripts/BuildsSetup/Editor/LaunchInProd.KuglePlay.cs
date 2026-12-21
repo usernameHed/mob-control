@@ -12,35 +12,91 @@ using Debug = UnityEngine.Debug;
 namespace UnityEssentials.BuildSetup
 {
     /// <summary>
-    /// The tools of the web build, the same on macOS and Windows: the repo kugle-play (next to the repo of the game,
-    /// found from Settings > Web Deploy Script: ../../kugle-play/deploy.mjs), run with Node. deploy.mjs sends a build
-    /// (Publish), serve.mjs serves it on this computer (Play > Local). The box shows what is missing on this computer,
-    /// with a button for each: Clone kugle-play (git clone, then npm install), the keys of .env.r2, Node, Git.
+    /// OWNER ONLY (left out of the store copy: the tool compiles and works without this file).
+    /// The owner's web deploy: the private repo kugle-play, next to the repo of the game (Settings > Web Deploy Script:
+    /// ../../kugle-play/deploy.mjs), run with Node. deploy.mjs sends a build (Publish), serve.mjs serves it on this
+    /// computer (Play > Local). The box shows what this computer misses, with a button for each: Clone kugle-play (git
+    /// clone, then npm install), the keys of .env.r2, Node, Git.
+    /// Plugged into the generic tool (LaunchInProd.Web.cs, LaunchInProd.ScriptRunner.cs) through its partial methods.
     /// </summary>
     public static partial class LaunchInProd
     {
         private const string KUGLE_PLAY_REPOSITORY = "https://github.com/KugleCorp/kugle-play.git";
         private const string KUGLE_PLAY_ENV_FILE = ".env.r2";
-        private const string NODE_DOWNLOAD_URL = "https://nodejs.org";
-        private const int NODE_MIN_MAJOR = 20;
-        private static bool IsWindowsEditor => Application.platform == RuntimePlatform.WindowsEditor;
-        private static string GitDownloadUrl => IsWindowsEditor ? "https://git-scm.com/download/win" : "https://git-scm.com/downloads";
+        //the path kugle-play/serve.mjs answers with the folder it serves (the tool's Python servers use the same here)
+        private const string KUGLE_PLAY_PROBE = "__kugle_local_server";
 
-        #region paths
-        /// the deploy script run with Node: Web Deploy Script, its deploy.mjs when it still names deploy.sh (null: not set)
-        public static string WebDeployScriptPath
+        #region hooks
+        static partial void OwnerDeployProblem(ref string problem)
         {
-            get
+            if (!KuglePlayCloned)
             {
-                if (string.IsNullOrEmpty(Stores.WebDeployScript))
-                {
-                    return null;
-                }
-                string script = FromProject(Stores.WebDeployScript);
-                return script.EndsWith(".sh", StringComparison.OrdinalIgnoreCase) ? script.Substring(0, script.Length - 3) + ".mjs" : script;
+                problem = "kugle-play is not on this computer (" + KuglePlayFolder + "): Clone kugle-play, in the Launch in Prod box";
+            }
+            else if (!File.Exists(WebDeployScriptPath))
+            {
+                problem = "Deploy script not found: " + WebDeployScriptPath + " (Update kugle-play, in the Launch in Prod box)";
             }
         }
 
+        static partial void OwnerDeployKeysProblem(ref string problem)
+        {
+            if (problem == null && !HasR2Keys && !HasWranglerLogin)
+            {
+                problem = "kugle-play/" + KUGLE_PLAY_ENV_FILE + " is missing: ask Ugo for the upload keys (R2 token), to paste in that file";
+            }
+        }
+
+        static partial void DrawOwnerDeploySetup(ref bool drawn)
+        {
+            drawn = true;
+            DrawKuglePlaySetup();
+        }
+
+        static partial void OwnerOnDrawWeb()
+        {
+            MigrateWebDeployScript();
+        }
+
+        static partial void OwnerDeployStartNote(ref string note)
+        {
+            if (!HasR2Keys)
+            {
+                note += ", without " + KUGLE_PLAY_ENV_FILE + ": with wrangler";
+            }
+        }
+
+        static partial void OwnerDeployFailureHint(bool networkTrouble, ref string hint)
+        {
+            hint = networkTrouble
+                ? "the network to Cloudflare is unstable (upload timed out): press Publish again, the files already sent are sent again quickly"
+                : HasR2Keys ? "see the [deploy] lines above (keys of kugle-play/" + KUGLE_PLAY_ENV_FILE + " still valid? ask Ugo)"
+                : "see the [deploy] lines above (no kugle-play/" + KUGLE_PLAY_ENV_FILE + ": ask Ugo for it; else wrangler logged in? npx wrangler@4 login)";
+        }
+
+        static partial void OwnerLocalServer(ref string serveScript)
+        {
+            serveScript = KuglePlayServer;
+        }
+
+        static partial void OwnerLocalServerProbe(ref string probe)
+        {
+            probe = KUGLE_PLAY_PROBE;
+        }
+
+        /// the flags BuildWebFromCommandLine had before -buildSetup / -buildDevelopment, still read
+        static partial void OwnerCommandLine(string[] args, ref string setupName, ref bool development)
+        {
+            int setupArg = Array.IndexOf(args, "-kugleSetup");
+            if (setupName == null && setupArg >= 0 && setupArg + 1 < args.Length)
+            {
+                setupName = args[setupArg + 1];
+            }
+            development |= args.Contains("-kugleDevelopment");
+        }
+        #endregion
+
+        #region paths
         /// the folder of kugle-play on this computer, the one of the deploy script (null: Web Deploy Script not set)
         public static string KuglePlayFolder => WebDeployScriptPath == null ? null : Path.GetDirectoryName(WebDeployScriptPath);
         private static bool KuglePlayCloned => KuglePlayFolder != null && Directory.Exists(KuglePlayFolder);
@@ -75,7 +131,8 @@ namespace UnityEssentials.BuildSetup
         private static void MigrateWebDeployScript()
         {
             string value = Stores.WebDeployScript;
-            if (string.IsNullOrEmpty(value) || !value.EndsWith("deploy.sh", StringComparison.OrdinalIgnoreCase) || !File.Exists(WebDeployScriptPath))
+            if (string.IsNullOrEmpty(value) || !value.EndsWith("deploy.sh", StringComparison.OrdinalIgnoreCase)
+                || !File.Exists(FromProject(value.Substring(0, value.Length - 3) + ".mjs")))
             {
                 return;
             }
@@ -94,213 +151,6 @@ namespace UnityEssentials.BuildSetup
         }
         #endregion
 
-        #region node and git
-        private static string s_node;
-        private static string s_nodeTooOld;
-        private static double s_nodeSearchTime = -1000.0;
-
-        /// node.exe / node of this computer, version 20 or more, the newest found (null: none; the search is done again
-        /// every 10 s, so a Node installed while Unity is open is found). Unity started from the Hub has a short PATH:
-        /// the usual places of Node are looked at too (installer, nvm, Homebrew, Volta, Scoop)
-        public static string NodePath
-        {
-            get
-            {
-                if (s_node == null && EditorApplication.timeSinceStartup - s_nodeSearchTime > 10.0)
-                {
-                    s_nodeSearchTime = EditorApplication.timeSinceStartup;
-                    s_node = FindNode(out s_nodeTooOld);
-                }
-                return s_node;
-            }
-        }
-
-        /// what to say when Node is not found (null: found)
-        private static string NodeProblem => NodePath != null ? null
-            : s_nodeTooOld != null ? "Node.js " + s_nodeTooOld + " est trop ancien (il faut " + NODE_MIN_MAJOR + "+) : installe Node.js LTS : " + NODE_DOWNLOAD_URL
-            : "Node.js introuvable. Installe Node.js LTS : " + NODE_DOWNLOAD_URL + " (options par défaut), puis reviens ici.";
-
-        private static string FindNode(out string tooOld)
-        {
-            tooOld = null;
-            string executable = IsWindowsEditor ? "node.exe" : "node";
-            List<string> candidates = new List<string>();
-            candidates.AddRange(PathDirectories().Select(directory => Path.Combine(directory, executable)));
-            string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-            if (IsWindowsEditor)
-            {
-                string programFiles = Environment.GetEnvironmentVariable("ProgramFiles") ?? @"C:\Program Files";
-                string programFilesX86 = Environment.GetEnvironmentVariable("ProgramFiles(x86)") ?? @"C:\Program Files (x86)";
-                string localAppData = Environment.GetEnvironmentVariable("LOCALAPPDATA") ?? string.Empty;
-                string appData = Environment.GetEnvironmentVariable("APPDATA") ?? string.Empty;
-                candidates.Add(@"C:\Program Files\nodejs\node.exe");
-                candidates.Add(Path.Combine(programFiles, "nodejs", executable));
-                candidates.Add(Path.Combine(programFilesX86, "nodejs", executable));
-                candidates.Add(Path.Combine(localAppData, "Programs", "nodejs", executable));
-                candidates.Add(Path.Combine(Environment.GetEnvironmentVariable("NVM_SYMLINK") ?? Path.Combine(programFiles, "nodejs"), executable));
-                candidates.AddRange(VersionFolders(Environment.GetEnvironmentVariable("NVM_HOME")).Select(version => Path.Combine(version, executable)));
-                candidates.AddRange(VersionFolders(Path.Combine(appData, "nvm")).Select(version => Path.Combine(version, executable)));
-                candidates.Add(Path.Combine(localAppData, "Volta", "bin", executable));
-                candidates.Add(Path.Combine(home, "scoop", "apps", "nodejs-lts", "current", executable));
-                candidates.Add(Path.Combine(home, "scoop", "apps", "nodejs", "current", executable));
-            }
-            else
-            {
-                candidates.Add("/opt/homebrew/bin/node");
-                candidates.Add("/usr/local/bin/node");
-                candidates.Add("/usr/bin/node");
-                candidates.AddRange(VersionFolders(Path.Combine(home, ".nvm", "versions", "node")).Select(version => Path.Combine(version, "bin", "node")));
-                candidates.Add(Path.Combine(home, ".volta", "bin", "node"));
-            }
-            string best = null;
-            Version bestVersion = null;
-            foreach (string candidate in candidates.Where(c => !string.IsNullOrEmpty(c)).Distinct())
-            {
-                if (!File.Exists(candidate) || !(NodeVersion(candidate) is Version version))
-                {
-                    continue;
-                }
-                if (bestVersion == null || version > bestVersion)
-                {
-                    best = candidate;
-                    bestVersion = version;
-                }
-            }
-            if (bestVersion != null && bestVersion.Major < NODE_MIN_MAJOR)
-            {
-                tooOld = bestVersion.ToString();
-                return null;
-            }
-            return best;
-        }
-
-        /// the folders of the PATH of the editor
-        private static IEnumerable<string> PathDirectories()
-        {
-            return (Environment.GetEnvironmentVariable("PATH") ?? string.Empty).Split(Path.PathSeparator)
-                .Select(directory => directory.Trim().Trim('"')).Where(directory => directory.Length > 0);
-        }
-
-        /// the v<version> folders of nvm, newest first
-        private static IEnumerable<string> VersionFolders(string root)
-        {
-            if (string.IsNullOrEmpty(root) || !Directory.Exists(root))
-            {
-                return Enumerable.Empty<string>();
-            }
-            return Directory.GetDirectories(root, "v*")
-                .Select(folder => (folder, version: Version.TryParse(Path.GetFileName(folder).Substring(1), out Version v) ? v : null))
-                .Where(pair => pair.version != null)
-                .OrderByDescending(pair => pair.version)
-                .Select(pair => pair.folder);
-        }
-
-        /// node -v of this binary (null: it does not run)
-        private static Version NodeVersion(string node)
-        {
-            try
-            {
-                ProcessStartInfo start = new ProcessStartInfo(node, "-v")
-                {
-                    UseShellExecute = false,
-                    CreateNoWindow = true,
-                    RedirectStandardOutput = true,
-                    RedirectStandardError = true,
-                };
-                using (Process process = Process.Start(start))
-                {
-                    string output = process.StandardOutput.ReadToEnd().Trim().TrimStart('v');
-                    if (!process.WaitForExit(5000) || process.ExitCode != 0)
-                    {
-                        return null;
-                    }
-                    return Version.TryParse(output, out Version version) ? version : null;
-                }
-            }
-            catch (Exception)
-            {
-                return null;
-            }
-        }
-
-        /// git of this computer (null: none): the PATH, then the usual places of Git for Windows / of macOS
-        private static string FindGit()
-        {
-            string executable = IsWindowsEditor ? "git.exe" : "git";
-            List<string> candidates = PathDirectories().Select(directory => Path.Combine(directory, executable)).ToList();
-            if (IsWindowsEditor)
-            {
-                string programFiles = Environment.GetEnvironmentVariable("ProgramFiles") ?? @"C:\Program Files";
-                string localAppData = Environment.GetEnvironmentVariable("LOCALAPPDATA") ?? string.Empty;
-                candidates.Add(Path.Combine(programFiles, "Git", "cmd", executable));
-                candidates.Add(Path.Combine(Environment.GetEnvironmentVariable("ProgramFiles(x86)") ?? @"C:\Program Files (x86)", "Git", "cmd", executable));
-                candidates.Add(Path.Combine(localAppData, "Programs", "Git", "cmd", executable));
-            }
-            else
-            {
-                candidates.Add("/opt/homebrew/bin/git");
-                candidates.Add("/usr/local/bin/git");
-                candidates.Add("/usr/bin/git");
-            }
-            return candidates.FirstOrDefault(File.Exists);
-        }
-
-        /// the npm-cli.js installed with this node (Windows: next to node.exe; macOS / Linux: in ../lib). Null: not found
-        private static string NpmScript(string node)
-        {
-            string directory = Path.GetDirectoryName(node);
-            string[] paths =
-            {
-                Path.Combine(directory, "node_modules", "npm", "bin", "npm-cli.js"),
-                Path.Combine(directory, "..", "lib", "node_modules", "npm", "bin", "npm-cli.js"),
-            };
-            return paths.FirstOrDefault(File.Exists);
-        }
-
-        /// an argument of a command line, in quotes when needed (a path never ends with \ here: it would escape the quote)
-        private static string Quote(string argument)
-        {
-            argument = argument ?? string.Empty;
-            if (argument.Length > 0 && argument.IndexOfAny(new[] { ' ', '\t', '"', '&', '(', ')' }) < 0)
-            {
-                return argument;
-            }
-            return "\"" + argument.TrimEnd('\\').Replace("\"", "\\\"") + "\"";
-        }
-
-        /// a process started without a window, with node first in its PATH and plain text (no colors)
-        private static ProcessStartInfo NodeTool(string file, string arguments, string workingDirectory)
-        {
-            ProcessStartInfo start = new ProcessStartInfo(file, arguments)
-            {
-                WorkingDirectory = workingDirectory,
-                UseShellExecute = false,
-                CreateNoWindow = true,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                StandardOutputEncoding = Encoding.UTF8,
-                StandardErrorEncoding = Encoding.UTF8,
-            };
-            List<string> path = new List<string>();
-            if (NodePath != null)
-            {
-                path.Add(Path.GetDirectoryName(NodePath));
-            }
-            if (!IsWindowsEditor)
-            {
-                path.Add("/opt/homebrew/bin");
-                path.Add("/usr/local/bin");
-            }
-            path.Add(Environment.GetEnvironmentVariable("PATH") ?? string.Empty);
-            start.EnvironmentVariables["PATH"] = string.Join(Path.PathSeparator.ToString(), path);
-            start.EnvironmentVariables["NO_COLOR"] = "1";
-            start.EnvironmentVariables["FORCE_COLOR"] = "0";
-            //git: never waits for a user name typed in a terminal (there is none); the login window of Git for Windows still opens
-            start.EnvironmentVariables["GIT_TERMINAL_PROMPT"] = "0";
-            return start;
-        }
-        #endregion
-
         #region clone kugle-play
         //the commands of Clone / Update kugle-play, one after the other, their lines read on other threads
         private static Process s_setupProcess;
@@ -316,7 +166,7 @@ namespace UnityEssentials.BuildSetup
             string git = FindGit();
             if (git == null)
             {
-                s_setupError = "Git introuvable : installe Git" + (IsWindowsEditor ? " for Windows" : string.Empty) + " (" + GitDownloadUrl + ", options par défaut), puis reviens ici.";
+                s_setupError = "Git not found: install Git" + (IsWindowsEditor ? " for Windows" : string.Empty) + " (" + GitDownloadUrl + ", default options), then come back here.";
                 return;
             }
             string parent = Path.GetDirectoryName(folder);
@@ -333,7 +183,7 @@ namespace UnityEssentials.BuildSetup
             string git = FindGit();
             if (git == null)
             {
-                s_setupError = "Git introuvable : installe Git (" + GitDownloadUrl + "), puis reviens ici.";
+                s_setupError = "Git not found: install Git (" + GitDownloadUrl + "), then come back here.";
                 return;
             }
             RunSetupSteps("Update kugle-play", new List<ProcessStartInfo> { NodeTool(git, "pull --ff-only", KuglePlayFolder) }, NpmInstallKuglePlay);
@@ -377,7 +227,7 @@ namespace UnityEssentials.BuildSetup
             catch (Exception exception)
             {
                 s_setupProcess = null;
-                s_setupError = title + " : impossible de lancer " + start.FileName + " (" + exception.Message + ")";
+                s_setupError = title + ": could not start " + start.FileName + " (" + exception.Message + ")";
                 return;
             }
             Debug.Log(title + ": " + start.FileName + " " + start.Arguments);
@@ -406,6 +256,7 @@ namespace UnityEssentials.BuildSetup
                 s_setupProcess = null;
                 s_setupStatus = null;
                 EditorApplication.update -= Update;
+                ClearCache();
                 if (code != 0)
                 {
                     s_setupError = SetupFailure(title, output.ToString(), code);
@@ -429,17 +280,17 @@ namespace UnityEssentials.BuildSetup
         {
             if (output.Contains("Repository not found") || output.Contains("Authentication failed") || output.Contains("could not read Username") || output.Contains("terminal prompts disabled"))
             {
-                return title + " : accès refusé. Le repo kugle-play est privé : connecte-toi à GitHub avec un compte qui a accès à KugleCorp (demande à Ugo de t'inviter), puis recommence.";
+                return title + ": access denied. The kugle-play repo is private: sign in to GitHub with an account that has access to KugleCorp (ask Ugo for an invite), then try again.";
             }
             if (output.Contains("already exists and is not an empty directory"))
             {
-                return title + " : le dossier " + KuglePlayFolder + " existe déjà sans être un clone de kugle-play : renomme-le, puis recommence.";
+                return title + ": the folder " + KuglePlayFolder + " already exists and is not a clone of kugle-play: rename it, then try again.";
             }
             if (output.Contains("Could not resolve host") || output.Contains("unable to access") || output.Contains("ENOTFOUND") || output.Contains("ETIMEDOUT"))
             {
-                return title + " : pas de connexion à Internet (ou GitHub / npm injoignable) : vérifie la connexion, puis recommence.";
+                return title + ": no Internet connection (or GitHub / npm unreachable): check the connection, then try again.";
             }
-            return title + " : échec (code " + code + "), voir les lignes [" + title + "] dans la Console.";
+            return title + ": failed (code " + code + "), see the [" + title + "] lines in the Console.";
         }
         #endregion
 
@@ -470,9 +321,9 @@ namespace UnityEssentials.BuildSetup
             string folder = KuglePlayFolder;
             if (!KuglePlayCloned)
             {
-                bool hasGit = FindGit() != null;
-                EditorGUILayout.HelpBox("Publish : kugle-play (l'outil qui envoie les builds web) n'est pas sur cet ordinateur. Clone kugle-play le télécharge ici :\n" + folder
-                    + (hasGit ? string.Empty : "\nIl faut d'abord Git" + (IsWindowsEditor ? " for Windows" : string.Empty) + " : " + GitDownloadUrl + " (options par défaut)."), MessageType.Warning);
+                bool hasGit = Cached("owner|git", 10.0, () => FindGit() != null);
+                EditorGUILayout.HelpBox("Publish: kugle-play (the tool that sends the web builds) is not on this computer. Clone kugle-play downloads it here:\n" + folder
+                    + (hasGit ? string.Empty : "\nGit" + (IsWindowsEditor ? " for Windows" : string.Empty) + " is needed first: " + GitDownloadUrl + " (default options)."), MessageType.Warning);
                 using (new EditorGUILayout.HorizontalScope())
                 {
                     using (new EditorGUI.DisabledScope(!hasGit))
@@ -490,9 +341,9 @@ namespace UnityEssentials.BuildSetup
                 DrawNodeProblem();
                 return;
             }
-            if (!File.Exists(WebDeployScriptPath))
+            if (!CachedFileExists(WebDeployScriptPath))
             {
-                EditorGUILayout.HelpBox("Publish : " + Path.GetFileName(WebDeployScriptPath) + " introuvable dans " + folder + " : kugle-play est ancien (ou Web Deploy Script est faux). Update kugle-play le met à jour (git pull).", MessageType.Warning);
+                EditorGUILayout.HelpBox("Publish: " + Path.GetFileName(WebDeployScriptPath) + " not found in " + folder + ": kugle-play is old (or Web Deploy Script is wrong). Update kugle-play updates it (git pull).", MessageType.Warning);
                 if (GUILayout.Button(new GUIContent("Update kugle-play", "git pull in " + folder + ", then npm install"), GUILayout.Height(22f)))
                 {
                     UpdateKuglePlay();
@@ -500,26 +351,14 @@ namespace UnityEssentials.BuildSetup
                 return;
             }
             DrawNodeProblem();
-            if (!HasR2Keys)
+            if (!Cached("owner|r2", 3.0, () => HasR2Keys))
             {
-                EditorGUILayout.HelpBox("Publish : il manque kugle-play/" + KUGLE_PLAY_ENV_FILE + " — demande les clés d'envoi à Ugo (token R2), à coller dans ce fichier (modèle : " + KUGLE_PLAY_ENV_FILE + ".example)."
-                    + (HasWranglerLogin ? "\nEn attendant, Publish passe par wrangler (connecté sur cet ordinateur) : plus lent, il échoue sur une connexion lente." : string.Empty), MessageType.Warning);
+                EditorGUILayout.HelpBox("Publish: kugle-play/" + KUGLE_PLAY_ENV_FILE + " is missing: ask Ugo for the upload keys (R2 token), to paste in that file (template: " + KUGLE_PLAY_ENV_FILE + ".example)."
+                    + (Cached("owner|wrangler", 10.0, () => HasWranglerLogin) ? "\nMeanwhile, Publish goes through wrangler (logged in on this computer): slower, it fails on a slow connection." : string.Empty), MessageType.Warning);
                 if (GUILayout.Button(new GUIContent("Open the kugle-play folder", folder), GUILayout.Height(22f)))
                 {
                     string example = Path.Combine(folder, KUGLE_PLAY_ENV_FILE + ".example");
                     EditorUtility.RevealInFinder(File.Exists(example) ? example : folder);
-                }
-            }
-        }
-
-        private static void DrawNodeProblem()
-        {
-            if (NodeProblem is string problem)
-            {
-                EditorGUILayout.HelpBox(problem, MessageType.Warning);
-                if (GUILayout.Button(new GUIContent("Download Node.js LTS", NODE_DOWNLOAD_URL), GUILayout.Height(22f)))
-                {
-                    Application.OpenURL(NODE_DOWNLOAD_URL);
                 }
             }
         }

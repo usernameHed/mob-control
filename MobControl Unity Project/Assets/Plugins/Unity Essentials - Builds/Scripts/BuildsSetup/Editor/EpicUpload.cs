@@ -9,13 +9,14 @@ namespace UnityEssentials.BuildSetup
 {
     /// <summary>
     /// Epic Games Store, in the box "Launch in Prod" of the build tool (LaunchInProd, Windows / macOS with Epic):
-    /// - Setup: downloads BuildPatchTool (the tool of Epic to send a build) into Stores.EpicBuildPatchToolFolder (out
-    ///   of git). Once installed, it opens its folder
+    /// - Setup: downloads BuildPatchTool (the tool of Epic to send a build, from Epic's official link) into
+    ///   Stores.EpicBuildPatchToolFolder (out of git). Once installed, it opens its folder
     /// - Publish (Windows) / Publish (macOS), both shown whatever the platform of the editor: sends the build found in the
     ///   folder of the platform (Stores.EpicWindowsBuildFolder / EpicMacOSBuildFolder, the build folders by default, or
     ///   any folder / .zip of a build received from someone else: DesktopBuilds.Find) with BuildPatchTool (mode
-    ///   UploadBinary), in a terminal. Nothing is published: the binary is then given to its platform in the Epic Dev Portal
-    /// Works from a Mac or a Windows editor (BuildPatchTool of the editor's OS, .command or .bat script).
+    ///   UploadBinary), in a terminal. Nothing is published: the binary is then given to its platform in the Epic Dev Portal.
+    ///   The step turns green once BuildPatchTool exited with 0 (the script leaves a marker)
+    /// Works from a Mac or a Windows editor (BuildPatchTool of the editor's OS, .command or .bat script); hidden on Linux.
     /// The ids of the product are in MainBuildSetup.Stores; the client id and the client secret come from the .env of
     /// the project (asked once in the red reminder of the tool when missing). The secret is given to BuildPatchTool
     /// through an environment variable, never written in the command.
@@ -23,6 +24,9 @@ namespace UnityEssentials.BuildSetup
     public static class EpicUpload
     {
         private const string SECRET_VARIABLE = "EPIC_BPT_CLIENT_SECRET";
+        //Epic's official link (in the code: an edited asset can never point the download elsewhere)
+        private const string DOWNLOAD_URL = "https://launcher-public-service-prod06.ol.epicgames.com/launcher/api/installer/download/BuildPatchTool.zip";
+        private const string STORE = "Epic";
 
         private static MainBuildSetup.StoresSettings Stores => MainBuildSetup.Instance.Stores;
         public static string ToolDirectory => LaunchInProd.FromProject(Stores.EpicBuildPatchToolFolder);
@@ -49,15 +53,10 @@ namespace UnityEssentials.BuildSetup
         }
 
         /// the build to send for the platform (null: none), found in its folder by DesktopBuilds.Find (folder, .app or
-        /// .zip, made here or received from someone else). The default folder is made when missing, so it can be picked
-        /// or filled; a folder picked by hand is never made
+        /// .zip, made here or received from someone else). No folder is made here: Build makes the build folders
         public static DesktopBuilds.Build FindBuild(bool mac, bool now = false)
         {
             string folder = FolderOf(mac);
-            if (folder == DefaultFolder(mac) && !Directory.Exists(folder))
-            {
-                Directory.CreateDirectory(folder);
-            }
             return DesktopBuilds.Find(folder, mac, Path.GetFileName(LaunchInProd.DesktopBuildRoot(mac, false)), now);
         }
         #endregion
@@ -71,7 +70,7 @@ namespace UnityEssentials.BuildSetup
                 EditorUtility.RevealInFinder(ToolPath);
                 return;
             }
-            EditorApplication.delayCall += () => DesktopBuilds.DownloadTool("BuildPatchTool", Stores.EpicBuildPatchToolDownloadUrl, ToolDirectory, ToolPath, () => IsInstalled);
+            EditorApplication.delayCall += () => DesktopBuilds.DownloadTool("BuildPatchTool", DOWNLOAD_URL, ToolDirectory, ToolPath, () => IsInstalled);
         }
         #endregion
 
@@ -87,7 +86,7 @@ namespace UnityEssentials.BuildSetup
         private static bool s_missing;
         public static bool IsSecretMissing()
         {
-            if (MainBuildSetup.Instance == null || !LaunchInProd.IsDesktop(EditorUserBuildSettings.activeBuildTarget) || LaunchInProd.IsSteam)
+            if (MainBuildSetup.Instance == null || !LaunchInProd.IsDesktop(EditorUserBuildSettings.activeBuildTarget) || !LaunchInProd.IsEpic || !DesktopBuilds.HasTerminal)
             {
                 return false;
             }
@@ -110,7 +109,7 @@ namespace UnityEssentials.BuildSetup
             }
             if (needSecret)
             {
-                s_secret = EditorGUILayout.PasswordField(new GUIContent("Client secret", "Of the BuildPatchTool client (in the private doc)"), s_secret);
+                s_secret = EditorGUILayout.PasswordField(new GUIContent("Client secret", "Of the BuildPatchTool client: shown once by the Epic Dev Portal when the client is made"), s_secret);
             }
             bool ready = (!needId || !string.IsNullOrEmpty(s_clientId)) && (!needSecret || !string.IsNullOrEmpty(s_secret));
             using (new EditorGUI.DisabledScope(!ready))
@@ -137,12 +136,12 @@ namespace UnityEssentials.BuildSetup
         #region publish
         //when each build was sent last (EditorPrefs, per project and per build): done while the build is not rebuilt
         private static string PublishedKey(DesktopBuilds.Build build) => "EpicUpload." + Application.dataPath + "." + build.Key;
+        private static string Marker(DesktopBuilds.Build build) => DesktopBuilds.SuccessMarker(STORE, PublishedKey(build));
 
-        /// the build was sent after it was built
+        /// the build was sent (BuildPatchTool exited with 0) after it was built
         public static bool IsPublished(DesktopBuilds.Build build)
         {
-            string ticks = EditorPrefs.GetString(PublishedKey(build), string.Empty);
-            return long.TryParse(ticks, out long value) && new DateTime(value) >= build.BuiltAt;
+            return DesktopBuilds.IsDoneSince(PublishedKey(build), Marker(build), build.BuiltAt);
         }
 
         public static void Publish(bool mac)
@@ -182,47 +181,62 @@ namespace UnityEssentials.BuildSetup
                 return;
             }
             RunUpload(build, clientId, mac, version);
-            EditorPrefs.SetString(PublishedKey(build), DateTime.Now.Ticks.ToString());
         }
 
         private static void RunUpload(DesktopBuilds.Build build, string clientId, bool mac, string version)
         {
-            string root = build.RootAfterUnzip("Epic");
+            if (!DesktopBuilds.IsSafeEnvKey(Stores.EpicClientSecretEnvKey))
+            {
+                EditorUtility.DisplayDialog("Publish on Epic", "The key of the client secret in the .env (Settings > Epic Client Secret Env Key) can only have letters, digits, _ . and -.", "Ok");
+                return;
+            }
+            DesktopBuilds.ScriptValues values = new DesktopBuilds.ScriptValues();
+            string root = build.RootAfterUnzip(STORE);
             string cloudDir = Path.Combine(ToolDirectory, "CloudDir");
-            string envPath = EnvFile.Path;
-            string arguments = "-OrganizationId=\"" + Stores.EpicOrganizationId + "\" -ProductId=\"" + Stores.EpicProductId + "\" -ArtifactId=\"" + Stores.EpicArtifactId + "\""
-                + " -ClientId=\"" + clientId + "\" -ClientSecretEnvVar=\"" + SECRET_VARIABLE + "\" -mode=UploadBinary"
-                + " -BuildRoot=\"" + root + "\" -CloudDir=\"" + cloudDir + "\" -BuildVersion=\"" + version + "\""
-                + " -AppLaunch=\"" + build.AppLaunch + "\" -AppArgs=\"\"";
+            string marker = Marker(build);
+            //each value in quotes of the script (bash: single quotes; .bat: an environment variable), so no name runs
+            string arguments = "-OrganizationId=" + values.Q(Stores.EpicOrganizationId) + " -ProductId=" + values.Q(Stores.EpicProductId)
+                + " -ArtifactId=" + values.Q(Stores.EpicArtifactId) + " -ClientId=" + values.Q(clientId)
+                + " -ClientSecretEnvVar=" + SECRET_VARIABLE + " -mode=UploadBinary"
+                + " -BuildRoot=" + values.Q(root) + " -CloudDir=" + values.Q(cloudDir) + " -BuildVersion=" + values.Q(version)
+                + " -AppLaunch=" + values.Q(build.AppLaunch) + " -AppArgs=\"\"";
 
             //the secret is read from the .env by the script itself, into an environment variable: it is never written in
             //the script nor in the command
             string portal = LaunchInProd.EpicPortalUrl ?? "the Epic Dev Portal";
+            string key = Stores.EpicClientSecretEnvKey;
             string body;
-            if (DesktopBuilds.IsMacEditor)
+            if (!values.IsBatch)
             {
-                body = "cd \"" + Path.GetDirectoryName(ToolPath) + "\" || exit 1\n"
-                    + "export " + SECRET_VARIABLE + "=\"$(grep -E '^" + Stores.EpicClientSecretEnvKey + "=' \"" + envPath + "\" | head -1 | cut -d= -f2- | tr -d '\\r' | sed -e 's/^[\"'\\'']//' -e 's/[\"'\\'']$//')\"\n"
-                    + DesktopBuilds.PrepareLines(build, mac, "Epic")
-                    + "echo \"Epic upload: " + build.Name + " (" + version + ")\"\n"
-                    + "./BuildPatchTool " + arguments + "\n"
-                    + DesktopBuilds.CleanLines(build, "Epic")
+                body = "cd " + values.Q(Path.GetDirectoryName(ToolPath)) + " || exit 1\n"
+                    + "export " + SECRET_VARIABLE + "=\"$(grep -E '^" + key.Replace(".", "\\.") + "=' " + values.Q(EnvFile.Path) + " | head -1 | cut -d= -f2- | tr -d '\\r' | sed -e 's/^[\"'\\'']//' -e 's/[\"'\\'']$//')\"\n"
+                    + DesktopBuilds.PrepareLines(build, mac, STORE, values)
+                    + values.Echo("Epic upload: " + build.Name + " (" + version + ")")
+                    + DesktopBuilds.RunAndKeepCode("./BuildPatchTool " + arguments, values)
+                    + DesktopBuilds.SuccessLines(marker, values)
+                    + "unset " + SECRET_VARIABLE + "\n"
+                    + DesktopBuilds.CleanLines(build, STORE, values)
                     + "echo\n"
-                    + "echo \"If the upload succeeded, give the binary to its platform: " + portal + "\"\n";
+                    + values.Echo("If the upload succeeded, give the binary to its platform: " + portal);
             }
             else
             {
-                body = "cd /d \"" + Path.GetDirectoryName(ToolPath) + "\"\r\n"
-                    + "for /f \"tokens=1,* delims==\" %%a in ('findstr /b \"" + Stores.EpicClientSecretEnvKey + "=\" \"" + envPath + "\"') do set \"" + SECRET_VARIABLE + "=%%~b\"\r\n"
-                    + DesktopBuilds.PrepareLines(build, mac, "Epic")
-                    + "echo Epic upload: " + build.Name + " (" + version + ")\r\n"
-                    + "BuildPatchTool.exe " + arguments + "\r\n"
-                    + DesktopBuilds.CleanLines(build, "Epic")
+                body = "cd /d " + values.Q(Path.GetDirectoryName(ToolPath)) + "\r\n"
+                    + "for /f \"tokens=1,* delims==\" %%a in ('findstr /b \"" + key + "=\" " + values.Q(EnvFile.Path) + "') do set \"" + SECRET_VARIABLE + "=%%~b\"\r\n"
+                    + DesktopBuilds.PrepareLines(build, mac, STORE, values)
+                    + values.Echo("Epic upload: " + build.Name + " (" + version + ")")
+                    + DesktopBuilds.RunAndKeepCode("BuildPatchTool.exe " + arguments, values)
+                    + DesktopBuilds.SuccessLines(marker, values)
+                    + "set \"" + SECRET_VARIABLE + "=\"\r\n"
+                    + DesktopBuilds.CleanLines(build, STORE, values)
                     + "echo.\r\n"
-                    + "echo If the upload succeeded, give the binary to its platform: " + portal.Replace("&", "^&") + "\r\n";
+                    + values.Echo("If the upload succeeded, give the binary to its platform: " + portal);
             }
-            DesktopBuilds.RunInTerminal("EpicUpload", body);
-            Debug.Log("Epic upload started in a terminal: " + build.Source + " (" + version + ")");
+            DesktopBuilds.ResetMarker(marker);
+            if (DesktopBuilds.RunInTerminal("EpicUpload", body, values))
+            {
+                Debug.Log("Epic upload sent to a terminal: " + build.Source + " (" + version + "). The step turns green once BuildPatchTool succeeds.");
+            }
         }
         #endregion
 

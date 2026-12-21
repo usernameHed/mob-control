@@ -91,7 +91,8 @@ Button.primary:hover { background-color: var(--unity-colors-highlight-background
 #ctx-fps > .ctx-text { -unity-text-align: middle-right; flex-grow: 1; }
 #ctx-target { flex-shrink: 8; min-width: 0; overflow: hidden; }
 #ctx-git { flex-shrink: 3; min-width: 0; overflow: hidden; }
-#ctx-selection { flex-shrink: 0.5; min-width: 0; overflow: hidden; }
+#ctx-project, #ctx-consoleline { flex-shrink: 6; min-width: 0; overflow: hidden; }
+#ctx-selection { flex-shrink: 0; min-width: 0; overflow: hidden; }
 .ctx-spacer { flex-grow: 1; flex-shrink: 1; min-width: 6px; }
 .ctx-icon { width: 12px; height: 12px; flex-shrink: 0; margin: 0 4px 0 0; -unity-background-scale-mode: scale-to-fit; }
 .ctx-faint .ctx-icon { opacity: 0.6; }
