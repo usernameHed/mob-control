@@ -21,8 +21,8 @@ namespace UnityEssentials.Claude
         {
             get
             {
-                string m = EditorPrefs.GetString(MODEL_PREF, ClaudeModels.DefaultModel);
-                return (Array.IndexOf(ClaudeModels.Ids, m) >= 0 ? m : ClaudeModels.DefaultModel);
+                // an id kept before the list changed (Opus 5.5 once Opus 5.6 is out) is read as the current one of its family
+                return (ClaudeModels.Current(EditorPrefs.GetString(MODEL_PREF, ClaudeModels.DefaultModel)));
             }
             set
             {

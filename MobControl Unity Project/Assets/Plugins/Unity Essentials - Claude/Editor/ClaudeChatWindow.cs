@@ -114,6 +114,9 @@ namespace UnityEssentials.Claude
             // the Mac helper tools are built the first time they are needed (a few seconds, once per Mac)
             _ = MacCapture.Prepare();
             _ = ScreenReader.Prepare();
+#if !UNITYESSENTIALS_CLAUDE_STORE
+            _ = ClaudeModels.Refresh(); // the dashboard's current list of Claudes, once per editor session
+#endif
         }
 
         /// <summary>Behind another tab or minimised: the conversation is not read again until it shows</summary>

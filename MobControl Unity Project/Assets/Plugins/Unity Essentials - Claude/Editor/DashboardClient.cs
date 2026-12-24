@@ -160,6 +160,12 @@ namespace UnityEssentials.Claude
             return (json);
         }
 
+        /// <summary>GET /api/asks/models: the Claudes a conversation may ask, as JSON (ClaudeModels keeps it)</summary>
+        public static Task<string> GetModelsJson()
+        {
+            return (Send(HttpMethod.Get, "/api/asks/models"));
+        }
+
         public static async Task<List<ProjectInfo>> GetProjects()
         {
             return (JsonUtility.FromJson<ProjectsReply>(await Send(HttpMethod.Get, "/api/asks/projects")).projects);
@@ -176,6 +182,18 @@ namespace UnityEssentials.Claude
         {
             ThreadReply reply = JsonUtility.FromJson<ThreadReply>(await Send(HttpMethod.Get, $"/api/asks/{id}?since={since}&watch"));
             return (reply.ask != null && !string.IsNullOrEmpty(reply.ask.id) ? reply.ask : null);
+        }
+
+        /// <summary>The agents an answer started; an empty list when none changed since `since`</summary>
+        public static async Task<AgentsReply> Agents(string id, long since)
+        {
+            return (JsonUtility.FromJson<AgentsReply>(await Send(HttpMethod.Get, $"/api/asks/{id}/agents?since={since}")));
+        }
+
+        /// <summary>What one of them was asked and its last steps; `at` 0 until its computer sent them</summary>
+        public static async Task<AgentLog> AgentSteps(string id, string agent)
+        {
+            return (JsonUtility.FromJson<AgentLog>(await Send(HttpMethod.Get, $"/api/asks/{id}/agents/{agent}")));
         }
 
         public static async Task<SendReply> Ask(SendRequest request)

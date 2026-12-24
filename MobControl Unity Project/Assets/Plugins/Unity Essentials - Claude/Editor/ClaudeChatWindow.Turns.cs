@@ -296,6 +296,7 @@ namespace UnityEssentials.Claude
             public string headKey;
             public VisualElement unread;   // the messages sent while Claude works, not read yet
             public string unreadKey;
+            public AgentsPanel agents;     // the agents it started, kept as it is (opened, scrolled) while the turn changes
         }
 
         private readonly Dictionary<string, TurnParts> _turnParts = new Dictionary<string, TurnParts>();
@@ -469,7 +470,7 @@ namespace UnityEssentials.Claude
             List<AskBlock> blocks = ask.blocks ?? new List<AskBlock>();
             // cut at the messages sent while Claude worked: the parts before the last one in a box of their own, drawn
             // again only when they change; the last part's steps and answer as a turn's always were
-            List<Part> cut = Cut(blocks, ask.status == "running");
+            List<Part> cut = Cut(blocks, ask.IsWriting); // its agents still at work, its answer given: shown as an answer
             Part last = cut[cut.Count - 1];
             string headKey = cut.Count == 1 ? "" : string.Join("\u0002", cut.Take(cut.Count - 1).SelectMany(c => (c.asked != null ? new[] { c.asked } : new AskBlock[0]).Concat(c.reply).Concat(c.steps))
                 .Concat(new[] { last.asked }).Concat(last.reply).Select(BlockKey));
@@ -493,7 +494,7 @@ namespace UnityEssentials.Claude
                     turn.Insert(parts.askedEnd + (parts.head != null ? 1 : 0), parts.steps);
                 }
                 string latest = steps[steps.Count - 1].text.Trim().Split('\n').Last();
-                parts.steps.text = ClaudeText.Short(ask.IsWorking ? latest : $"{steps.Count} step{(steps.Count > 1 ? "s" : "")}", 120);
+                parts.steps.text = ClaudeText.Short(ask.IsWriting || ask.status == "queued" ? latest : $"{steps.Count} step{(steps.Count > 1 ? "s" : "")}", 120);
                 SyncBlocks(parts.steps, parts.stepKeys, steps.Select(BlockKey).ToList(), i => Step(ask, steps[i], i));
             }
             else if (parts.steps != null)
@@ -539,6 +540,16 @@ namespace UnityEssentials.Claude
                     parts.unread.Add(SendUnreadNow());
                     turn.Insert(turn.IndexOf(parts.answer) + 1, parts.unread);
                 }
+            }
+
+            if (ask.HasAgents)
+            {
+                if (parts.agents == null)
+                {
+                    parts.agents = new AgentsPanel(ask);
+                    turn.Insert(turn.IndexOf(parts.answer) + 1, parts.agents);
+                }
+                parts.agents.Show(ask);
             }
 
             string tailKey = TailKey(ask);
@@ -681,7 +692,7 @@ namespace UnityEssentials.Claude
                 return (ask.status);
             }
             bool awake = _list?.machines?.Any(m => m.awake) ?? false;
-            return ("working|" + IsLocal(ask) + "|" + _offline + "|" + ask.status + "|" + awake + "|" + ask.TasksLine);
+            return ("working|" + IsLocal(ask) + "|" + _offline + "|" + ask.status + "|" + awake + "|" + ask.IsWriting + "|" + ask.TasksLine);
         }
 
         /// <summary>A question's own messages, each its own bubble with its pictures above it (several when written while
@@ -829,7 +840,7 @@ namespace UnityEssentials.Claude
             bool awake = _list?.machines?.Any(m => m.awake) ?? false;
             string what = IsLocal(ask) ? (_offline ? "Waiting to send: offline" : "Sending...")
                 : ask.status == "queued" ? (awake ? "Waiting for Claude..." : "Waiting for your Mac to wake up...")
-                : "Claude is working...";
+                : ask.IsWriting ? "Claude is working..." : "Claude waits for its agents, then goes on";
             row.Add(new Label(what));
             // the sub-agents and background commands running beside it (the dashboard's same line), so none runs unseen
             string tasks = ask.TasksLine;

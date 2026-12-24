@@ -26,6 +26,13 @@ namespace UnityEssentials.Claude
         private readonly MediaIcon _play = new MediaIcon(MediaIcon.Shape.Pause), _sound = new MediaIcon(MediaIcon.Shape.Sound);
         private static bool s_muted; // the sound button's choice, kept for the next video
         private static float s_volume = 1f;
+        // the viewer on the top 2/3 of the window, the chat's end and the question box left in sight under it (a toggle, kept)
+        private const string SPLIT_KEY = "UnityEssentials.Claude.ViewerSplit";
+        private static bool Split
+        {
+            get { return (UnityEditor.EditorPrefs.GetBool(SPLIT_KEY, false)); }
+            set { UnityEditor.EditorPrefs.SetBool(SPLIT_KEY, value); }
+        }
         private VideoSound _soundtrack; // the sound on a Mac, played beside the picture (the VideoPlayer plays none in edit mode)
         private string _soundFor;
         private readonly SeekBar _volume = new SeekBar(Color.white) { tooltip = "Volume" };
@@ -148,6 +155,20 @@ namespace UnityEssentials.Claude
             _count.AddToClassList("mv-count");
             bar.Add(_count);
             bar.Add(new VisualElement { style = { flexGrow = 1 } });
+            Button split = BarButton(bar, "", "Keep the question box in sight: the viewer takes the top 2/3", null);
+            split.AddToClassList("mv-split-button");
+            VisualElement frame = new VisualElement(); // drawn: a window whose bottom third is the question box
+            frame.AddToClassList("mv-split-icon");
+            VisualElement box = new VisualElement();
+            box.AddToClassList("mv-split-icon-box");
+            frame.Add(box);
+            split.Add(frame);
+            split.clicked += () =>
+            {
+                Split = !Split;
+                ApplySplit(split);
+            };
+            ApplySplit(split);
             BarButton(bar, "↓", "Save it (a copy, where you choose)", SaveCopy);
             BarButton(bar, "↗", "Open it in its app", OpenOutside);
             BarButton(bar, "×", "Close (Escape)", Close);
@@ -266,6 +287,12 @@ namespace UnityEssentials.Claude
             b.AddToClassList("mv-button");
             bar.Add(b);
             return (b);
+        }
+
+        private void ApplySplit(Button button)
+        {
+            EnableInClassList("mv-split", Split);
+            button.EnableInClassList("mv-button-on", Split);
         }
 
         private void OpenOutside()

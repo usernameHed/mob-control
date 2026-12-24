@@ -144,7 +144,7 @@ namespace UnityEssentials.Claude
                 EditorPrefs.SetInt(FONT_SIZE_KEY, font);
                 ClaudeChatWindow.RefreshStyleOfOpenWindows();
             }
-            int model = System.Array.IndexOf(ClaudeModels.Ids, EditorPrefs.GetString("UnityEssentials.Claude.Model", ClaudeModels.DefaultModel));
+            int model = System.Array.IndexOf(ClaudeModels.Ids, ClaudeModels.Current(EditorPrefs.GetString("UnityEssentials.Claude.Model", ClaudeModels.DefaultModel)));
             int pickedModel = EditorGUILayout.Popup("Default model", Mathf.Max(0, model), ClaudeModels.Names);
             if (pickedModel != model)
             {

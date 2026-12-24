@@ -165,6 +165,12 @@ Button.primary:hover { background-color: var(--unity-colors-highlight-background
 
 /* ---- a picture or a video shown big inside the window (dashboard PicsView) ---- */
 .mv { position: absolute; left: 0; top: 0; right: 0; bottom: 0; background-color: rgba(0, 0, 0, 0.94); justify-content: center; align-items: center; }
+/* the split button: the viewer on the top 2/3, the chat's end and the question box under it */
+.mv-split { bottom: 34%; border-bottom-width: 1px; border-color: rgba(255, 255, 255, 0.18); }
+.mv-button-on { background-color: rgba(255, 255, 255, 0.16); }
+.mv-split-button { align-items: center; justify-content: center; }
+.mv-split-icon { width: 14px; height: 13px; border-width: 1.5px; border-color: rgb(230, 230, 230); border-radius: 2px; justify-content: flex-end; }
+.mv-split-icon-box { height: 4px; background-color: rgb(230, 230, 230); }
 .mv-image { position: absolute; left: 16px; top: 44px; right: 16px; bottom: 16px; }
 .mv-wait { color: var(--unity-colors-label-text, #a0a0a0); }
 .mv-bar { position: absolute; left: 0; top: 0; right: 0; height: 40px; flex-direction: row; align-items: center; padding: 0 8px 0 14px; }
@@ -450,3 +456,21 @@ Button.primary:hover { background-color: var(--unity-colors-highlight-background
 .reply-close { width: 20px; height: 20px; margin: 0 0 0 4px; padding: 0; border-width: 0; background-color: rgba(0, 0, 0, 0); }
 .q-quote { flex-shrink: 1; max-width: 300px; font-size: 11px; color: var(--unity-colors-label-text, #a0a0a0); border-left-width: 2px; border-color: var(--unity-colors-default-border, #232323); padding: 0 0 0 8px; margin: 0 0 3px 0; white-space: normal; }
 .q-quote:hover { color: var(--unity-colors-label-text-focus, #d2d2d2); border-color: #6a8fd0; cursor: link; }
+
+/* the agents an answer started (AgentsPanel.cs) */
+.agents { margin: 6px 0; border-width: 1px; border-color: var(--unity-colors-default-border, #232323); border-radius: 6px; overflow: hidden; }
+.agents-fold > Toggle { padding: 4px 6px; margin: 0; }
+.agents-fold > Toggle Label { -unity-font-style: bold; }
+.agents-fold > #unity-content { margin-left: 6px; padding-bottom: 4px; }
+.agents-bar { height: 3px; background-color: rgba(128, 128, 128, 0.25); }
+.agents-bar-done { height: 3px; background-color: rgb(76, 175, 120); }
+.agents-group > Toggle Label { color: var(--unity-colors-label-text, #a0a0a0); font-size: 12px; }
+.agents-group > #unity-content { margin-left: 4px; }
+.agent { padding: 2px 6px 4px 0; }
+.agent-fold > Toggle { margin: 0; }
+.agent-fold > Toggle > .unity-toggle__input { flex-grow: 0; flex-shrink: 0; }
+.agent-head { flex-direction: row; flex-grow: 1; flex-shrink: 1; min-width: 0; }
+.agent-name { flex-grow: 1; flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.agent-facts { flex-shrink: 0; margin-left: 8px; color: var(--unity-colors-label-text, #a0a0a0); font-size: 11px; }
+.agent-now { margin-left: 18px; color: var(--unity-colors-label-text, #a0a0a0); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.agent-log { max-height: 320px; margin: 4px 0; padding: 4px 6px; background-color: rgba(0, 0, 0, 0.15); border-radius: 4px; }

@@ -8,6 +8,7 @@ editor, how to film it. The chat window tells Claude they are here; they apply t
 - `UNITY-EDITOR-TOOLS.md`: making editor tools (version differences, data safety, secrets, editor performance, Scene view
   and inspector behaviour, running processes on macOS and Windows).
 - `UNITY-ASSET-STORE.md`: building, uploading and updating an Asset Store package, review, the store page and its media.
+- `UNITY-WEBGL.md`: making a WebGL build small and smooth (what weighs, draws, frame clock, code stripping, assets).
 - `UNITY-VIDEO.md`: filming the Unity editor and a game for a video (capture, timing, the mouse, captions, delivery).
 
 ## The rule: save what you learn, as you learn it

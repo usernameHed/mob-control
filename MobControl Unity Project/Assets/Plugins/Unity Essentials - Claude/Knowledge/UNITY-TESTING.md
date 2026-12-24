@@ -28,6 +28,15 @@ Read before testing or checking a change in a Unity project. Add a line when you
 - To see the Game view without the screen: render the camera into a RenderTexture, ReadPixels, save a PNG. UI Toolkit
   overlays are not in it.
 - Log a mark from inside the game (`Debug.Log("TEST> ...")`) and grep the log file: the simplest way to know what ran.
+- A Play mode test in a batch editor still plays the game's sound through the user's speakers: mute at the start of the
+  test (`AudioListener.volume = 0`, and the FMOD master bus `RuntimeManager.GetBus("bus:/").setVolume(0)` once the banks
+  are loaded), or the user hears the game while working.
+- An automated run of a game: do not steer the character to its goals (it gets stuck for hours). Teleport it onto the real
+  triggers, hold it there a moment, with its velocity at zero, and let the scene's own events fire; log apart the steps
+  that had to be called by code. A trigger that does not answer is often in an object switched off until the player
+  arrives: look for what calls SetActive on it, and go through that first. Speed up time only in cutscenes.
+- Overlay canvases are not in a camera's RenderTexture: for a screenshot with the UI, switch them to ScreenSpaceCamera on
+  that camera for the render, then back.
 
 ## Crashes and hangs
 - A crash leaves a report in `~/Library/Logs/DiagnosticReports/Unity-<date>.ips` on a Mac: read the triggered thread's

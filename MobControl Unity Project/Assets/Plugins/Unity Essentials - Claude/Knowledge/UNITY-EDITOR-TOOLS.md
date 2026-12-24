@@ -12,6 +12,12 @@ learn something new (see README.md). Drawing and IMGUI basics are in UNITY-TESTI
 - `versionDefines` only detect packages, never an asmdef in Assets. Use them for optional packages (`com.unity.inputsystem`, `com.unity.modules.physics` to a define). For an Assets plugin, use a hook the plugin sets itself.
 - Prefer public APIs to reflection on internals: `BuildPlayerWindow.DefaultBuildMethods.GetBuildPlayerOptions` and `EditorWindow.windowFocusChanged` (2023.1+) replace common reflection and polling.
 
+## Exporting a scene to another engine
+- `EditorJsonUtility.ToJson` writes references as `instanceID: 0` in batch mode: walk the `SerializedObject` yourself and write your own number per object (`GlobalObjectId`), plus a table of what each number is.
+- `Renderer.GetPropertyBlock` is empty while its object is switched off (scripts set the block when it is enabled): turn the object on and wait a frame before reading colors, else everything comes out in the material's default ones.
+- A `Gradient` inside a component comes out null from `SerializedProperty` walkers that only know the usual types: handle `SerializedPropertyType.Gradient` (`gradientValue`).
+- Compare a few exported objects with a picture taken by Unity itself before exporting all of them.
+
 ## Input and runtime pieces in demos
 - With only the Input System, `OnMouse*` never runs. Support both inputs with `ENABLE_INPUT_SYSTEM` (plus a versionDefine) and `ENABLE_LEGACY_INPUT_MANAGER`.
 - TMP fonts may lack symbols such as ◀ ▶: use a sprite.
@@ -85,3 +91,4 @@ learn something new (see README.md). Drawing and IMGUI basics are in UNITY-TESTI
 - Opening a Claude Code conversation in VS Code (vscode://anthropic.claude-code/open?session=ID): the link goes to the VS Code window in front, and the session only opens in a window on the folder it was started in. Open that folder first (Code.exe by its full path: Unity's PATH may lack `code`) and wait several seconds before the link.
 - A full-screen popup (EditorWindow.ShowPopup) on macOS is pushed below the menu bar, but `position` keeps saying the place asked for until a later frame (setting it again reads back the old value too): content aligned with `position` jumps on show. Read the real NSWindow frame (Objective-C runtime) right after ShowPopup and use it until `position` catches up.
 - `HandleUtility.PickGameObject` / `PlaceObject` from `SceneView.duringSceneGui` in a Layout pass you asked for (Repaint) asserts 'm_InsideContext' (console errors): call them on a mouse event; to pick when the mouse leaves, set `wantsMouseEnterLeaveWindow` and pick on `EventType.MouseLeaveWindow`.
+- To see a UI Toolkit panel without opening any window: `-batchmode` without `-nographics`, a `PanelSettings` with a `targetTexture` and an empty `ThemeStyleSheet` on a `UIDocument`, the editor look added with `EditorGUIUtility.Load("StyleSheets/Generated/DefaultCommonDark.uss.asset")`, then each update call `UIElementsRuntimeUtility.UpdatePanels` and `RenderOffscreenPanels` (internal, by reflection) for about 40 frames and read the texture. An empty label in a Foldout's Toggle still takes half the line: `.unity-toggle__input { flex-grow: 0 }` before adding your own header to it.

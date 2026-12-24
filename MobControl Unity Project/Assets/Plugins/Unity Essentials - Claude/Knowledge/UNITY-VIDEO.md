@@ -146,3 +146,5 @@ README.md).
 - A floating editor popup (a window shown with ShowPopup) does not get clicks sent to the main window: send the mouse events to that window itself (EditorWindow.SendEvent with its local point). Popups that toggle from a menu item: open them only when they are not already open.
 - A hidden editor (opened in the background) does not reimport a changed script by itself: run the Assets/Refresh menu item, then wait for the new assembly before sending commands that use it.
 - Unity 6.6 has a new Hierarchy window (no SceneHierarchyWindow, no m_SceneHierarchy): code that folds scenes through the old one does nothing there; check the window type before relying on it.
+- A hidden editor in Play runs its player loop very fast (deltaTime ~0.001 s): a take graded per editor update shows the game in slow motion. Set Time.captureFramerate = 30 right after entering Play (entering Play resets it): one game frame = 1/30 s, real time on the film.
+- A hidden editor's main window snaps to the screen it opens on (a 1920 px size on a 1728 px laptop screen comes back as 1726): read the real size (window rects) before writing click coordinates.

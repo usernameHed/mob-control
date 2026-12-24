@@ -307,6 +307,11 @@ namespace UnityEssentials.Claude
             {
                 window.VideoPeekForShot(parts[1].Substring(10));
             }
+            // "viewersplit=1|0": the viewer on the top 2/3 (the question box under it) or the whole window, for the next opening
+            if (parts.Length > 1 && parts[1].StartsWith("viewersplit="))
+            {
+                EditorPrefs.SetBool("UnityEssentials.Claude.ViewerSplit", parts[1].EndsWith("1"));
+            }
             if (parts.Length > 1 && parts[1] == "previewopen")
             {
                 window.OpenFirstPreviewForShot();

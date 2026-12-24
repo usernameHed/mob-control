@@ -34,7 +34,7 @@ namespace UnityEssentials.Claude
         public bool ok;
     }
 
-    /// <summary>A sub-agent ("agent") or background command ("command") Claude Code runs beside the answer, by the
+    /// <summary>A sub-agent ("agent"), a workflow of many ("workflow") or a background command ("command") Claude Code runs beside the answer, by the
     /// description Claude gave it (the dashboard's AskTask)</summary>
     [Serializable]
     public class AskTask
@@ -42,6 +42,74 @@ namespace UnityEssentials.Claude
         public string kind;
         public string text;
         public string id; // Claude Code's task id (the guest mode's own runs only)
+
+        /// <summary>"1 workflow, 3 agents and 1 command"</summary>
+        public static string Counted(List<AskTask> tasks)
+        {
+            List<string> said = new[] { "workflow", "agent", "command" }.Select(k => (k, n: tasks.Count(t => t.kind == k))).Where(c => c.n > 0).Select(c => $"{c.n} {c.k}{(c.n > 1 ? "s" : "")}").ToList();
+            return (said.Count < 2 ? string.Join("", said) : string.Join(", ", said.Take(said.Count - 1)) + " and " + said[said.Count - 1]);
+        }
+    }
+
+    /// <summary>One agent of an answer, those of its workflows too: its name, its state (wait, run, done, error, stopped),
+    /// what it does now or what it answered</summary>
+    [Serializable]
+    public class AskAgent
+    {
+        public string id;    // its transcript's name; empty while it waits for its turn
+        public string text;
+        public string group;
+        public string state;
+        public long at;
+        public long end;
+        public int steps;
+        public string now;
+        public string key;   // Claude Code's task, and its workflow (the guest mode's own answers only)
+        public string flow;
+    }
+
+    /// <summary>How many agents an answer started, by state; `answered`: Claude gave its answer and waits for them</summary>
+    [Serializable]
+    public class AgentsSum
+    {
+        public int total;
+        public int wait;
+        public int run;
+        public int done;
+        public int error;
+        public int stopped;
+        public bool answered;
+
+        /// <summary>"10 agents working, 78 of 163 done"; once over: "163 agents, 160 done, 3 stopped"</summary>
+        public string Line(bool running)
+        {
+            string failed = error > 0 ? $", {error} failed" : "";
+            if (running && run + wait > 0)
+            {
+                return ((run > 0 ? Many(run) + " working" : Many(wait) + " waiting") + (total > run ? $", {done} of {total} done" : "") + failed);
+            }
+            int ended = stopped + run + wait, known = done + error + ended;
+            return (done == known ? Many(known) + " done" : $"{Many(known)}, {done} done{failed}{(ended > 0 ? $", {ended} stopped" : "")}");
+        }
+
+        private static string Many(int n) { return ($"{n} agent{(n > 1 ? "s" : "")}"); }
+    }
+
+    /// <summary>GET /api/asks/:id/agents: the list, empty when nothing changed since the last read</summary>
+    [Serializable]
+    public class AgentsReply
+    {
+        public List<AskAgent> agents = new List<AskAgent>();
+        public long at;
+    }
+
+    /// <summary>GET /api/asks/:id/agents/:agent: what an agent was asked and its last steps</summary>
+    [Serializable]
+    public class AgentLog
+    {
+        public string asked;
+        public List<AskBlock> blocks = new List<AskBlock>();
+        public long at;
     }
 
     /// <summary>How much of the model's context window the conversation uses</summary>
@@ -73,23 +141,23 @@ namespace UnityEssentials.Claude
         public AskContext context;
         public List<AskAdded> added = new List<AskAdded>(); // messages sent while it ran
         public List<AskTask> tasks = new List<AskTask>(); // sub-agents and background commands running beside it now
+        public AgentsSum agents = new AgentsSum(); // how many agents it started, by state
+        public List<AskAgent> agentList = new List<AskAgent>(); // the agents themselves (the guest mode's own answers only)
 
-        /// <summary>"3 agents and 1 command running: Fix tower, ..."; empty when none</summary>
+        public bool HasAgents { get { return (agents != null && agents.total > 0); } }
+
+        /// <summary>Claude is at work itself: not only its agents, its answer given</summary>
+        public bool IsWriting { get { return (status == "running" && !(HasAgents && agents.answered)); } }
+
+        /// <summary>"1 command running: Build": what runs beside it but the agents, which have their own list; empty when none</summary>
         public string TasksLine
         {
             get
             {
-                if (!IsWorking || tasks == null || tasks.Count == 0)
-                {
-                    return ("");
-                }
-                int agents = tasks.Count(t => t.kind == "agent"), commands = tasks.Count - agents;
-                string said = string.Join(" and ", new[] { Count(agents, "agent"), Count(commands, "command") }.Where(c => c != null));
-                return ($"{said} running: {string.Join(", ", tasks.Select(t => t.text))}");
+                List<AskTask> shown = IsWorking && tasks != null ? tasks.Where(t => !HasAgents || t.kind == "command").ToList() : new List<AskTask>();
+                return (shown.Count == 0 ? "" : $"{AskTask.Counted(shown)} running: {string.Join(", ", shown.Select(t => t.text))}");
             }
         }
-
-        private static string Count(int n, string what) { return (n == 0 ? null : $"{n} {what}{(n > 1 ? "s" : "")}"); }
 
         public bool IsWorking { get { return (status == "queued" || status == "running"); } }
 
@@ -266,27 +334,149 @@ namespace UnityEssentials.Claude
         public long resetsAt;       // seconds
     }
 
-    /// <summary>The models the dashboard offers (shared/ask.ts ASK_MODELS), same ids and order</summary>
+    /// <summary>One Claude the dashboard offers: its id for Claude Code, its name, and what it is good for</summary>
+    [Serializable]
+    public class ClaudeModel
+    {
+        public string id;
+        public string name;
+        public string about;
+    }
+
+    /// <summary>GET /api/asks/models: the list, the efforts and the defaults (dashboard shared/ask.ts)</summary>
+    [Serializable]
+    public class ClaudeModelsReply
+    {
+        public ClaudeModel[] models;
+        public string[] efforts;
+        public string defaultModel;
+        public string defaultEffort;
+    }
+
+    /// <summary>
+    /// The models the dashboard offers (shared/ask.ts ASK_MODELS), same ids and order. The list below is the one known when
+    /// this file was written; the dashboard's current one is read once per editor session (<see cref="Refresh"/>) and kept
+    /// in EditorPrefs, so a new Claude shows here the day the dashboard has it, without a new copy of the plugin.
+    /// </summary>
     public static class ClaudeModels
     {
-        public static readonly string[] Ids = { "claude-fable-5-1", "claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5" };
-        public static readonly string[] Names = { "Fable 5.1", "Opus 5.5", "Sonnet 5.5", "Haiku 5.5" };
-        public static readonly string[] Efforts = { "low", "medium", "high" };
-        // what each is good for and its price per million tokens in / out (dashboard shared/ask.ts ASK_MODELS)
-        public static readonly string[] About =
+        private const string PREF = "UnityEssentials.Claude.Models"; // the dashboard's last list, as JSON
+        private static readonly ClaudeModelsReply BuiltIn = new ClaudeModelsReply
         {
-            "The most capable: the hardest reasoning and long, autonomous work. The slowest; uses the plan 2.5 times faster than Opus ($10 / $50).",
-            "Strong all-rounder, the default: coding, planning, most work. ($4 / $20)",
-            "Fast and capable for everyday coding and edits; half the cost of Opus ($2 / $10).",
-            "The quickest and lightest, for small questions and quick fixes; 40 times cheaper than Opus ($0.10 / $0.50).",
+            models = new[]
+            {
+                new ClaudeModel { id = "claude-opus-5-6", name = "Opus 5.6", about = "The default and the best on most work: coding, planning, professional tasks. Start here ($4 / $20)." },
+                new ClaudeModel { id = "claude-fable-5-2", name = "Fable 5.2", about = "For very long, autonomous work and the hardest reasoning, or when Opus on high falls short; uses the plan about twice as fast as Opus ($8 / $40)." },
+                new ClaudeModel { id = "claude-sonnet-5-6", name = "Sonnet 5.6", about = "Fast and capable for everyday coding and edits; half the cost of Opus ($2 / $10)." },
+                new ClaudeModel { id = "claude-haiku-5-5", name = "Haiku 5.5", about = "The quickest and lightest, for small questions and quick fixes; 40 times cheaper than Opus ($0.10 / $0.50)." },
+            },
+            efforts = new[] { "low", "medium", "high" },
+            defaultModel = "claude-opus-5-6",
+            defaultEffort = "medium",
         };
-        public const string DefaultModel = "claude-opus-5-5";
-        public const string DefaultEffort = "medium";
+        private static ClaudeModelsReply s_list;
+        private static bool s_refreshed;
+
+        private static ClaudeModelsReply List
+        {
+            get
+            {
+                if (s_list == null)
+                {
+                    s_list = Valid(Read(UnityEditor.EditorPrefs.GetString(PREF, ""))) ?? BuiltIn;
+                }
+                return (s_list);
+            }
+        }
+
+        public static string[] Ids { get { return (List.models.Select(m => m.id).ToArray()); } }
+        public static string[] Names { get { return (List.models.Select(m => m.name).ToArray()); } }
+        public static string[] Efforts { get { return (List.efforts); } }
+        /// <summary>What each is good for and its price per million tokens in / out (dashboard shared/ask.ts ASK_MODELS)</summary>
+        public static string[] About { get { return (List.models.Select(m => m.about).ToArray()); } }
+        public static string DefaultModel { get { return (List.defaultModel); } }
+        public static string DefaultEffort { get { return (List.defaultEffort); } }
 
         public static string NameOf(string id)
         {
-            int i = Array.IndexOf(Ids, string.IsNullOrEmpty(id) ? DefaultModel : id);
-            return (i >= 0 ? Names[i] : id);
+            ClaudeModel m = List.models.FirstOrDefault(x => x.id == Current(id));
+            return (m != null ? m.name : id);
+        }
+
+        /// <summary>The id as the list has it now: an older one of the same family (claude-opus-5-5 kept from before the
+        /// list changed) becomes the current one (claude-opus-5-6); unknown or empty: the default</summary>
+        public static string Current(string id)
+        {
+            if (string.IsNullOrEmpty(id))
+            {
+                return (DefaultModel);
+            }
+            if (List.models.Any(m => m.id == id))
+            {
+                return (id);
+            }
+            int digit = id.IndexOfAny("0123456789".ToCharArray());
+            string family = digit > 0 ? id.Substring(0, digit) : null; // "claude-opus-"
+            ClaudeModel same = family != null ? List.models.FirstOrDefault(m => m.id.StartsWith(family, StringComparison.Ordinal)) : null;
+            return (same != null ? same.id : DefaultModel);
+        }
+
+#if !UNITYESSENTIALS_CLAUDE_STORE
+        /// <summary>The dashboard's current list, once per editor session when signed in to it; quietly keeps the last one
+        /// known when it cannot be reached</summary>
+        public static async System.Threading.Tasks.Task Refresh()
+        {
+            if (s_refreshed || !DashboardClient.SignedIn || GuestChat.Active)
+            {
+                return;
+            }
+            s_refreshed = true;
+            try
+            {
+                string json = await DashboardClient.GetModelsJson();
+                if (Valid(Read(json)) != null)
+                {
+                    UnityEditor.EditorPrefs.SetString(PREF, json);
+                    s_list = null; // read again from the new copy
+                }
+            }
+            catch (Exception)
+            {
+                s_refreshed = false; // tried again at the next window
+            }
+        }
+#endif
+
+        private static ClaudeModelsReply Read(string json)
+        {
+            if (string.IsNullOrEmpty(json))
+            {
+                return (null);
+            }
+            try
+            {
+                return (UnityEngine.JsonUtility.FromJson<ClaudeModelsReply>(json));
+            }
+            catch (Exception)
+            {
+                return (null);
+            }
+        }
+
+        /// <summary>A list worth keeping: at least one model with an id and a name, efforts, and defaults it contains</summary>
+        private static ClaudeModelsReply Valid(ClaudeModelsReply r)
+        {
+            if (r?.models == null || r.models.Length == 0 || r.efforts == null || r.efforts.Length == 0
+                || r.models.Any(m => string.IsNullOrEmpty(m?.id) || string.IsNullOrEmpty(m.name))
+                || !r.models.Any(m => m.id == r.defaultModel) || Array.IndexOf(r.efforts, r.defaultEffort) < 0)
+            {
+                return (null);
+            }
+            foreach (ClaudeModel m in r.models)
+            {
+                m.about = m.about ?? "";
+            }
+            return (r);
         }
     }
 }

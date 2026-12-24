@@ -214,10 +214,10 @@ namespace UnityEssentials.Claude
                 run.ReadNew();
                 while (ask != null && run.Lines.TryDequeue(out string line))
                 {
-                    // the answer ended: Claude Code stops once done with what it read; not while a background sub-agent works,
+                    // the answer ended: Claude Code stops once done with what it read; not while a sub-agent or a workflow works,
                     // so it hears the agent finish and answers again, as in a terminal (a result never comes while a
                     // foreground one runs)
-                    if (Apply(ask, line) && !ask.tasks.Any(t => t.kind == "agent"))
+                    if (Apply(ask, line) && !ask.tasks.Any(t => t.kind != "command"))
                     {
                         GuestClaude.EndInput(run);
                     }
@@ -267,9 +267,11 @@ namespace UnityEssentials.Claude
             else if (cli.type == "system")
             {
                 ReadTask(ask, cli);
+                GuestAgents.Read(ask, cli);
             }
             else if (cli.type == "assistant" && cli.message?.content != null && string.IsNullOrEmpty(cli.parent_tool_use_id))
             {
+                ask.agents.answered = false;
                 foreach (CliBlock block in cli.message.content)
                 {
                     AskBlock made = ToBlock(block);
@@ -295,6 +297,7 @@ namespace UnityEssentials.Claude
                 }
                 // done once Claude Code has stopped (Finish): a message sent just before the end is still being answered
                 final = true;
+                ask.agents.answered = true;
             }
             ask.updatedAt = ClaudeText.NowMs();
             s_dirty = true;
@@ -308,7 +311,7 @@ namespace UnityEssentials.Claude
         private static void ReadTask(Ask ask, CliLine cli)
         {
             ask.tasks ??= new List<AskTask>();
-            if (cli.subtype == "task_started")
+            if (cli.subtype == "task_started" && !cli.owned_by_subagent)
             {
                 AddTask(ask, cli.task_id, cli.task_type, cli.subagent_type, cli.description);
             }
@@ -332,20 +335,19 @@ namespace UnityEssentials.Claude
             {
                 return;
             }
-            string kind = type == "local_agent" || !string.IsNullOrEmpty(agentType) ? "agent" : "command";
+            string kind = type == "local_workflow" ? "workflow" : type == "local_agent" || !string.IsNullOrEmpty(agentType) ? "agent" : "command";
             ask.tasks.Add(new AskTask { id = id, kind = kind, text = string.IsNullOrEmpty(description) ? agentType ?? "Task" : description });
         }
 
         /// <summary>What still ran when the answer ended stopped with it: said in a note, not silent</summary>
         private static void NoteStoppedTasks(Ask ask)
         {
+            GuestAgents.Stop(ask);
             if (ask.tasks == null || ask.tasks.Count == 0)
             {
                 return;
             }
-            int agents = ask.tasks.Count(t => t.kind == "agent"), commands = ask.tasks.Count - agents;
-            string what = string.Join(" and ", new[] { agents > 0 ? $"{agents} agent{(agents > 1 ? "s" : "")}" : null, commands > 0 ? $"{commands} background command{(commands > 1 ? "s" : "")}" : null }.Where(w => w != null));
-            ask.blocks.Add(new AskBlock { kind = "note", text = $"The run ended with {what} still running, stopped with it: {string.Join(", ", ask.tasks.Select(t => t.text))}." });
+            ask.blocks.Add(new AskBlock { kind = "note", text = $"The run ended with {AskTask.Counted(ask.tasks)} still running, stopped with it: {string.Join(", ", ask.tasks.Select(t => t.text))}." });
             ask.tasks.Clear();
         }
 
@@ -507,6 +509,12 @@ namespace UnityEssentials.Claude
                 {
                     Rename(parts[2], JsonUtility.FromJson<GuestTitleBody>(json).title);
                     return ("{}");
+                }
+                if (parts.Length >= 4 && parts[3] == "agents" && verb == "GET")
+                {
+                    Ask of = FindAsk(parts[2]);
+                    string session = ConversationOf(parts[2])?.session;
+                    return (of == null ? "{}" : JsonUtility.ToJson(parts.Length == 4 ? (object)GuestAgents.List(of, session, ToBlock) : GuestAgents.Log(session, parts[4], ToBlock)));
                 }
                 if (parts.Length == 4)
                 {

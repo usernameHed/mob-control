@@ -53,6 +53,11 @@ namespace UnityEssentials.Claude
         public string task_type;   // local_agent, local_bash...
         public string description;
         public string subagent_type;
+        public string workflow_name;
+        public bool owned_by_subagent; // a command an agent runs: that agent's own step
+        public CliUsage usage;         // on "task_progress"
+        public List<CliWorkflowAgent> workflow_progress = new List<CliWorkflowAgent>(); // a workflow's agents, all of them, when one changes
+        public List<CliToolCalls> workflow_agent_tool_calls = new List<CliToolCalls>(); // between two changes: their counts of tools
         public string status;      // on "task_notification": completed, failed, killed, stopped
         public CliTaskPatch patch; // on "task_updated"
         public List<CliTask> tasks = new List<CliTask>(); // on "background_tasks_changed": every background task still running
@@ -65,6 +70,37 @@ namespace UnityEssentials.Claude
         public string task_type;
         public string description;
         public string subagent_type;
+    }
+
+    [Serializable]
+    public class CliUsage
+    {
+        public int tool_uses;
+    }
+
+    /// <summary>One agent of a workflow (type "workflow_agent"; the phases have a line of their own)</summary>
+    [Serializable]
+    public class CliWorkflowAgent
+    {
+        public string type;
+        public int index;
+        public string label;
+        public string phaseTitle;
+        public string agentId;
+        public string state;    // start, progress, done, error
+        public long startedAt;  // 0 while it waits for its turn
+        public long queuedAt;
+        public long durationMs;
+        public int toolCalls;
+        public bool cached;     // done in an earlier run of the same workflow
+        public string resultPreview;
+    }
+
+    [Serializable]
+    public class CliToolCalls
+    {
+        public int index;
+        public int toolCalls;
     }
 
     [Serializable]
