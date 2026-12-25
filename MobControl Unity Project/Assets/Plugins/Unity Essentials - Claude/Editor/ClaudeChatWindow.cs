@@ -109,6 +109,11 @@ namespace UnityEssentials.Claude
 
         private void OnEnable()
         {
+            // the mark is drawn in memory: Unity restarted brings the window back with its layout, not its icon
+            if (titleContent.image == null)
+            {
+                titleContent = new GUIContent(_forShots ? titleContent.text : "Claude", ClaudeMark.Icon(32));
+            }
             EditorApplication.update -= Tick;
             EditorApplication.update += Tick;
             // the Mac helper tools are built the first time they are needed (a few seconds, once per Mac)
