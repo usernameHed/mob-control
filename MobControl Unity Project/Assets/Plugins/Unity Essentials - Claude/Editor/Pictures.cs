@@ -146,7 +146,7 @@ namespace UnityEssentials.Claude
             byte[] gif = null;
             try
             {
-                byte[] bytes = src.StartsWith("data:") ? Convert.FromBase64String(src.Substring(src.IndexOf(',') + 1)) : await Fetch(src);
+                byte[] bytes = await Bytes(src);
                 Texture2D full = new Texture2D(2, 2, TextureFormat.RGBA32, false) { hideFlags = HideFlags.HideAndDontSave };
                 if (full.LoadImage(bytes))
                 {
@@ -182,6 +182,25 @@ namespace UnityEssentials.Claude
                 w.Done(texture);
             }
             Trim();
+        }
+
+        /// <summary>The picture at its own size (the one shown is shrunk), a GIF's first frame; destroyed by the caller. Null when
+        /// it cannot be read</summary>
+        public static async Task<Texture2D> Whole(string src)
+        {
+            byte[] bytes = await Bytes(src);
+            Texture2D full = new Texture2D(2, 2, TextureFormat.RGBA32, false) { hideFlags = HideFlags.HideAndDontSave };
+            if (full.LoadImage(bytes))
+            {
+                return (full);
+            }
+            UnityEngine.Object.DestroyImmediate(full);
+            return (GifAnimation.IsGif(bytes) ? GifAnimation.FirstFrame(bytes, "Claude whole picture", readable: true) : null);
+        }
+
+        private static async Task<byte[]> Bytes(string src)
+        {
+            return (src.StartsWith("data:") ? Convert.FromBase64String(src.Substring(src.IndexOf(',') + 1)) : await Fetch(src));
         }
 
         private static readonly string s_keptFolder = ClaudePaths.In("pictures");

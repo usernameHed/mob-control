@@ -57,7 +57,7 @@ namespace UnityEssentials.Claude
         }
 
         /// <summary>The GIF's first frame, as a still texture (null when it cannot be read)</summary>
-        public static Texture2D FirstFrame(byte[] bytes, string name)
+        public static Texture2D FirstFrame(byte[] bytes, string name, bool readable = false)
         {
             try
             {
@@ -68,7 +68,7 @@ namespace UnityEssentials.Claude
                 }
                 Texture2D still = gif.NewTexture(name);
                 still.SetPixels32(gif.Pixels());
-                still.Apply(false, true);
+                still.Apply(false, !readable);
                 return (still);
             }
             catch (Exception)

@@ -297,6 +297,10 @@ namespace UnityEssentials.Claude
             {
                 window.OpenBoxPictureForShot(); // the first picture waiting in the box, big
             }
+            if (parts.Length > 1 && (parts[1] == "boxdraw" || parts[1] == "boxdrawdone"))
+            {
+                window.DrawOnBoxPictureForShot(parts[1] == "boxdrawdone"); // a circle drawn on it, or that drawing back in the box
+            }
             // "answer:<text>" (the rest of the request): a made-up finished answer, "previewopen": its last preview opened big
             if (parts.Length > 1 && parts[1].StartsWith("answer:"))
             {

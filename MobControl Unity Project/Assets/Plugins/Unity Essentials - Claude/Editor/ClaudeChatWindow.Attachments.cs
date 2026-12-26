@@ -69,6 +69,24 @@ namespace UnityEssentials.Claude
             }, button);
         }
 
+        /// <summary>A picture drawn on in the viewer (PictureDraw) joins the question, the box ready to type in</summary>
+        /// <param name="instead">the picture of the box it was drawn on, whose place it takes; null: added</param>
+        internal void AddDrawnPicture(string path, string instead)
+        {
+            int at = instead != null ? _pics.IndexOf(instead) : -1;
+            string url = at >= 0 ? PictureData.FromFile(path) : null;
+            if (url != null)
+            {
+                _pics[at] = url;
+                RenderComposerPics();
+            }
+            else
+            {
+                AddFile(path);
+            }
+            _input?.Focus();
+        }
+
         /// <summary>One file into the box: shown at once, uploaded meanwhile when it is not a picture</summary>
         private void AddFile(string path)
         {

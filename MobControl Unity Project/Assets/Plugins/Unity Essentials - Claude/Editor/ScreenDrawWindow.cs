@@ -19,13 +19,13 @@ namespace UnityEssentials.Claude
     /// </summary>
     internal class ScreenDrawWindow : EditorWindow
     {
-        private const float LINE_WIDTH = 5f;   // in points, as seen while drawing
-        private const float MIN_STEP = 2f;     // a point closer than this to the last one adds nothing
+        internal const float LINE_WIDTH = 5f;   // in points, as seen while drawing
+        internal const float MIN_STEP = 2f;     // a point closer than this to the last one adds nothing
         private const float BAR_ABOVE_BOTTOM = 80f; // its first place: low on the screen, just clear of the Dock
         private const float BAR_SCALE = 1.15f; // a little bigger than the editor's buttons (2, then 1.5, were too big)
         private const string BAR_PREF = "UnityEssentials.Claude.DrawBar"; // where the user dragged it last, in screen points
 
-        private static readonly Color[] Colors =
+        internal static readonly Color[] Colors =
         {
             new Color(1f, 0.15f, 0.15f), new Color(1f, 0.85f, 0.1f), new Color(0.2f, 0.85f, 0.3f), Color.white,
         };
@@ -386,14 +386,21 @@ $bmp.Dispose()
             bar.RegisterCallback<GeometryChangedEvent>(_ => PlaceBar()); // its size known: placed, kept inside the screen
             bar.Add(Grip());
 
+            AddButtons(bar, picked =>
+            {
+                _color = picked;
+                _canvas.style.cursor = PenCursor(picked);
+            }, Undo, () => { _strokes.Clear(); _canvas.MarkDirtyRepaint(); }, Close, Finish);
+            return (bar);
+        }
+
+        /// <summary>The bar's colours, Undo, Clear, Cancel and Done (PictureDraw's bar has the same)</summary>
+        internal static void AddButtons(VisualElement bar, Action<Color> pick, Action undo, Action clear, Action cancel, Action finish)
+        {
             foreach (Color color in Colors)
             {
                 Color picked = color;
-                Button dot = new Button(() =>
-                {
-                    _color = picked;
-                    _canvas.style.cursor = PenCursor(picked);
-                });
+                Button dot = new Button(() => pick(picked));
                 dot.style.width = dot.style.height = 22 * BAR_SCALE;
                 float round = 11 * BAR_SCALE;
                 dot.style.borderTopLeftRadius = dot.style.borderTopRightRadius = dot.style.borderBottomLeftRadius = dot.style.borderBottomRightRadius = round;
@@ -401,13 +408,12 @@ $bmp.Dispose()
                 dot.style.marginRight = 6 * BAR_SCALE;
                 bar.Add(dot);
             }
-            bar.Add(BarButton("Undo", Undo));
-            bar.Add(BarButton("Clear", () => { _strokes.Clear(); _canvas.MarkDirtyRepaint(); }));
-            bar.Add(BarButton("Cancel", Close));
-            Button done = BarButton("Done", Finish);
+            bar.Add(BarButton("Undo", undo));
+            bar.Add(BarButton("Clear", clear));
+            bar.Add(BarButton("Cancel", cancel));
+            Button done = BarButton("Done", finish);
             done.style.backgroundColor = new Color(0.85f, 0.45f, 0.25f);
             bar.Add(done);
-            return (bar);
         }
 
         /// <summary>Six dots, two columns of three: where to take the bar (drawn, not a glyph the editor's font may lack)</summary>
@@ -448,7 +454,7 @@ $bmp.Dispose()
         private static readonly Dictionary<Color, Texture2D> s_pens = new Dictionary<Color, Texture2D>();
 
         /// <summary>The mouse as a pen, its tip (the hotspot) bottom left, painted the colour it draws with; made once per colour</summary>
-        private static UnityEngine.UIElements.Cursor PenCursor(Color color)
+        internal static UnityEngine.UIElements.Cursor PenCursor(Color color)
         {
             float ppp = Mathf.Max(1f, EditorGUIUtility.pixelsPerPoint);
             int size = Mathf.RoundToInt(28 * ppp);
@@ -640,18 +646,7 @@ $bmp.Dispose()
             foreach (DrawingMarks.Stroke stroke in strokes)
             {
                 Color32 color = stroke.Color;
-                Vector2 previous = Pixel(stroke.Points[0], scale, h);
-                Stamp(pixels, w, h, previous, radius, color);
-                for (int i = 1; i < stroke.Points.Count; i++)
-                {
-                    Vector2 next = Pixel(stroke.Points[i], scale, h);
-                    int steps = Mathf.Max(1, Mathf.CeilToInt(Vector2.Distance(previous, next)));
-                    for (int s = 1; s <= steps; s++)
-                    {
-                        Stamp(pixels, w, h, Vector2.Lerp(previous, next, s / (float)steps), radius, color);
-                    }
-                    previous = next;
-                }
+                Burn(pixels, w, h, stroke.Points.ConvertAll(p => Pixel(p, scale, h)), radius, color);
             }
             picture.SetPixels32(pixels);
             File.WriteAllBytes(drawn, picture.EncodeToPNG());
@@ -672,6 +667,24 @@ $bmp.Dispose()
         private static Vector2 Pixel(Vector2 point, float scale, int h)
         {
             return (new Vector2(point.x * scale, h - point.y * scale));
+        }
+
+        /// <summary>A line drawn into a picture's pixels</summary>
+        /// <param name="points">in pixels, rows counted from the bottom</param>
+        internal static void Burn(Color32[] pixels, int w, int h, List<Vector2> points, float radius, Color32 color)
+        {
+            Vector2 previous = points[0];
+            Stamp(pixels, w, h, previous, radius, color);
+            for (int i = 1; i < points.Count; i++)
+            {
+                Vector2 next = points[i];
+                int steps = Mathf.Max(1, Mathf.CeilToInt(Vector2.Distance(previous, next)));
+                for (int s = 1; s <= steps; s++)
+                {
+                    Stamp(pixels, w, h, Vector2.Lerp(previous, next, s / (float)steps), radius, color);
+                }
+                previous = next;
+            }
         }
 
         private static void Stamp(Color32[] pixels, int w, int h, Vector2 centre, float radius, Color32 color)

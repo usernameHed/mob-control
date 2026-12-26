@@ -12,7 +12,8 @@ namespace UnityEssentials.Claude
     /// A picture or a video of the chat shown big inside the window, as the dashboard's PicsView: previewed in
     /// Unity first, the browser only for links and artifacts. Left and right go through every picture and video of
     /// the chat, Escape or a click beside it closes it, ↗ opens it in its app, ↓ saves a copy. The wheel zooms where the mouse is, a drag
-    /// moves the zoomed picture, a double-click zooms in or back.
+    /// moves the zoomed picture, a double-click zooms in or back. ✎ draws on a picture (PictureDraw): the drawn copy joins the
+    /// question box.
     /// </summary>
     public class MediaView : VisualElement
     {
@@ -61,6 +62,9 @@ namespace UnityEssentials.Claude
         private Vector2 _pan;          // the picture's shift from its centred place, in this view's points
         private bool _panning, _panned;
         private Vector2 _panFrom;
+        private PictureDraw _draw;     // the drawing under way on the picture shown, else null
+        private readonly Button _drawButton;
+        private readonly bool _inBox;  // opened from the question box: a drawing takes the place of the picture it was made on
 
         /// <summary>Opens the element clicked among its group: every picture and video of the chat, or every one waiting
         /// in the box to be sent (to go through what Enter will send)</summary>
@@ -76,7 +80,7 @@ namespace UnityEssentials.Claude
                 root = root.hierarchy.parent;
             }
             List<VisualElement> items = group != null ? group.Query(className: MediaClass).ToList() : new List<VisualElement> { clicked };
-            MediaView view = new MediaView(items, Math.Max(0, items.IndexOf(clicked)));
+            MediaView view = new MediaView(items, Math.Max(0, items.IndexOf(clicked)), group != null && group.ClassListContains("pics"));
             root.Add(view);
             view.Focus();
         }
@@ -95,14 +99,15 @@ namespace UnityEssentials.Claude
             {
                 item.AddToClassList(VideoClass);
             }
-            MediaView view = new MediaView(new List<VisualElement> { item }, 0);
+            MediaView view = new MediaView(new List<VisualElement> { item }, 0, false);
             root.Add(view);
             view.Focus();
         }
 
-        private MediaView(List<VisualElement> items, int at)
+        private MediaView(List<VisualElement> items, int at, bool inBox)
         {
             _items = items;
+            _inBox = inBox;
             AddToClassList("mv");
             focusable = true;
             style.overflow = Overflow.Hidden; // a zoomed picture stays inside the view
@@ -155,6 +160,7 @@ namespace UnityEssentials.Claude
             _count.AddToClassList("mv-count");
             bar.Add(_count);
             bar.Add(new VisualElement { style = { flexGrow = 1 } });
+            _drawButton = BarButton(bar, "✎", "Draw on it to show Claude where: the drawing joins your question", StartDrawing);
             Button split = BarButton(bar, "", "Keep the question box in sight: the viewer takes the top 2/3", null);
             split.AddToClassList("mv-split-button");
             VisualElement frame = new VisualElement(); // drawn: a window whose bottom third is the question box
@@ -186,9 +192,9 @@ namespace UnityEssentials.Claude
             // back; the end of a drag is not a click
             RegisterCallback<ClickEvent>(e =>
             {
-                if (e.target != this)
+                if (e.target != this || _draw != null)
                 {
-                    return;
+                    return; // while drawing, a click beside the picture never throws the drawing away
                 }
                 if (_panned)
                 {
@@ -215,7 +221,9 @@ namespace UnityEssentials.Claude
             });
             RegisterCallback<PointerDownEvent>(e =>
             {
-                if (e.button != 0 || _zoom <= 1f || e.target != this || !_image.worldBound.Contains(e.position))
+                // while drawing the left button draws: the right or the middle one moves the zoomed picture
+                bool grabs = _draw != null ? e.button != 0 : e.button == 0 && e.target == this;
+                if (!grabs || _zoom <= 1f || !_image.worldBound.Contains(e.position))
                 {
                     return;
                 }
@@ -232,7 +240,7 @@ namespace UnityEssentials.Claude
                 }
                 Vector2 delta = (Vector2)e.position - _panFrom;
                 _panFrom = e.position;
-                _panned |= delta.sqrMagnitude > 0f;
+                _panned |= _draw == null && delta.sqrMagnitude > 0f;
                 _pan += delta;
                 ApplyZoom();
             });
@@ -246,6 +254,12 @@ namespace UnityEssentials.Claude
             });
             RegisterCallback<KeyDownEvent>(e =>
             {
+                if (_draw != null)
+                {
+                    _draw.OnKey(e);
+                    e.StopPropagation(); // an arrow does not leave the picture being drawn on
+                    return;
+                }
                 if (e.keyCode == KeyCode.Escape)
                 {
                     Close();
@@ -347,8 +361,63 @@ namespace UnityEssentials.Claude
             _image.style.translate = new Translate(_pan.x, _pan.y);
         }
 
+        private void StartDrawing()
+        {
+            if (_draw != null || _video != null || _image.image == null)
+            {
+                return; // not loaded yet
+            }
+            string src = Src;
+            // a GIF stands still on its first frame meanwhile: the drawing is made on that one
+            Pictures.Load(src, tex => _image.image = tex, () => { });
+            _draw = new PictureDraw(_image, () => _zoom, EndDrawing, strokes => FinishDrawing(src, strokes));
+            AddToClassList("mv-drawing");
+            Add(_draw.Bar);
+            Focus();
+        }
+
+        private void EndDrawing()
+        {
+            if (_draw == null)
+            {
+                return;
+            }
+            _draw.Remove();
+            _draw = null;
+            RemoveFromClassList("mv-drawing");
+            Pictures.Animate(_image, Src);
+            Focus();
+        }
+
+        /// <summary>The drawn copy into the question box, the viewer closed on it: the words are typed next</summary>
+        private async void FinishDrawing(string src, List<PictureDraw.Stroke> strokes)
+        {
+            ClaudeChatWindow window = ClaudeChatWindow.WindowOf(this);
+            try
+            {
+                string path = await PictureDraw.Save(src, strokes);
+                window?.AddDrawnPicture(path, _inBox ? src : null);
+                Close();
+            }
+            catch (Exception e)
+            {
+                // the drawing stays on screen: Done can be pressed again
+                Debug.LogWarning($"Claude: the drawing could not be saved: {e.GetBaseException().Message}");
+                _draw?.Retry();
+            }
+        }
+
+#if !UNITYESSENTIALS_CLAUDE_STORE
+        internal void DrawForShot(bool done)
+        {
+            StartDrawing();
+            schedule.Execute(() => _draw?.CircleForShot(done)).ExecuteLater(200); // the canvas laid out first
+        }
+#endif
+
         private void Show(int at)
         {
+            EndDrawing();
             StopVideo();
             _zoom = 1f; // each picture opens whole
             ApplyZoom();
@@ -361,6 +430,7 @@ namespace UnityEssentials.Claude
             ShowNote(DrawingChip.NoteOf(Src));
             bool video = _items[at].ClassListContains(VideoClass);
             EnableInClassList("mv-with-video", video);
+            _drawButton.style.display = video ? DisplayStyle.None : DisplayStyle.Flex;
             _seek.SetValueWithoutNotify(0f);
             _time.text = _length.text = "";
             string src = Src;

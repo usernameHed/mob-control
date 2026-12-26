@@ -218,6 +218,11 @@ Button.primary:hover { background-color: var(--unity-colors-highlight-background
 .mv-with-note > .mv-image { bottom: 54%; }
 .mv-with-note.mv-with-strip > .mv-note { bottom: 84px; }
 .mv-with-note > .mv-side { top: 22%; }
+/* drawing on the picture shown (PictureDraw.cs): only the picture and the drawing's bar */
+.mv-drawing > .mv-bar, .mv-drawing > .mv-side, .mv-drawing > .ms, .mv-drawing > .mv-note { display: none; }
+.mv-drawing > .mv-image, .mv-drawing.mv-with-strip > .mv-image, .mv-drawing.mv-with-note > .mv-image { top: 16px; bottom: 68px; }
+.mv-draw-canvas { position: absolute; }
+.mv-draw-bar { position: absolute; bottom: 12px; max-width: 98%; flex-direction: row; flex-wrap: wrap; justify-content: center; align-items: center; padding: 6px 10px; border-radius: 12px; background-color: rgba(38, 38, 38, 0.96); }
 .drawing-chip { margin-left: 6px; max-width: 200px; }
 .drawing-frame { border-radius: 8px; overflow: hidden; }
 .drawing-badge { position: absolute; left: 4px; top: 4px; padding: 1px 6px; border-radius: 999px; background-color: rgba(0, 0, 0, 0.7); color: #ffffff; font-size: 10px; -unity-font-style: bold; }

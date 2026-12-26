@@ -102,6 +102,17 @@ namespace UnityEssentials.Claude
             }
         }
 
+        /// <summary>The first picture of the box big, a circle drawn on it; <paramref name="done"/>: Done pressed too</summary>
+        internal void DrawOnBoxPictureForShot(bool done)
+        {
+            if (rootVisualElement.Q<MediaView>() == null)
+            {
+                OpenBoxPictureForShot();
+            }
+            // once its picture is loaded
+            rootVisualElement.schedule.Execute(() => rootVisualElement.Q<MediaView>()?.DrawForShot(done)).ExecuteLater(500);
+        }
+
         /// <summary>A question as just typed (drawn only, never sent), then the server read again: it must stay</summary>
         internal void LocalQuestionThenReloadForShot()
         {

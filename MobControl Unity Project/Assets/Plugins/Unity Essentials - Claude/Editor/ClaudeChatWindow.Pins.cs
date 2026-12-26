@@ -84,7 +84,7 @@ namespace UnityEssentials.Claude
         }
 
         /// <summary>The chat window showing this element</summary>
-        private static ClaudeChatWindow WindowOf(VisualElement element)
+        internal static ClaudeChatWindow WindowOf(VisualElement element)
         {
             return (Resources.FindObjectsOfTypeAll<ClaudeChatWindow>().FirstOrDefault(w => w.rootVisualElement.panel == element.panel));
         }
