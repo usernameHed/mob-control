@@ -45,6 +45,8 @@ learn something new (see README.md). Drawing and IMGUI basics are in UNITY-TESTI
 - Never keep API keys in plain EditorPrefs: any package can read them. Use the macOS Keychain (`security -i`, the key passed on stdin, never as an argument) or Windows DPAPI.
 - A `.env` or settings file copied into Resources or StreamingAssets ships secrets in every build. Keep keys editor-only, and never assume `.env` is in `.gitignore`.
 - Don't put passwords on the clipboard: clipboard history and sync keep them, and a "clear after 60 s" hook dies on domain reload.
+- Copying a picture: put the picture itself on the clipboard (macOS: PNG and TIFF data through `NSPasteboardItem`; Windows: a bitmap and `PNG`), not its file: a file pastes only in the Finder and a few apps. Offer the file as a second entry.
+- Saving a picture: read its first bytes, never trust its name (a JPEG often arrives called .png, or without extension), and convert it to what the save panel says.
 
 ## Performance
 - Nothing heavy on every repaint or Layout event: no disk reads, `AssetDatabase.FindAssets`, `Directory.GetFiles`, file parsing, `new SerializedObject`, GUIStyle or Texture2D creation.

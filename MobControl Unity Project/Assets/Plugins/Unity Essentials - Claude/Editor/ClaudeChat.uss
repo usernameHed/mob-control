@@ -171,6 +171,10 @@ Button.primary:hover { background-color: var(--unity-colors-highlight-background
 .mv-split-button { align-items: center; justify-content: center; }
 .mv-split-icon { width: 14px; height: 13px; border-width: 1.5px; border-color: rgb(230, 230, 230); border-radius: 2px; justify-content: flex-end; }
 .mv-split-icon-box { height: 4px; background-color: rgb(230, 230, 230); }
+.mv-copy-icon { width: 14px; height: 14px; }
+.mv-copy-icon-sheet { position: absolute; width: 10px; height: 10px; border-width: 1.5px; border-color: rgb(230, 230, 230); border-radius: 2px; }
+.mv-copy-icon-back { left: 0; top: 0; }
+.mv-copy-icon-front { left: 4px; top: 4px; background-color: rgb(40, 40, 40); }
 .mv-image { position: absolute; left: 16px; top: 44px; right: 16px; bottom: 16px; }
 .mv-wait { color: var(--unity-colors-label-text, #a0a0a0); }
 .mv-bar { position: absolute; left: 0; top: 0; right: 0; height: 40px; flex-direction: row; align-items: center; padding: 0 8px 0 14px; }

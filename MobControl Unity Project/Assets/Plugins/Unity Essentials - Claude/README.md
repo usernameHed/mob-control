@@ -25,6 +25,7 @@ game). Editor only: nothing of it goes into your builds.
 - **Pictures and files**: paste a picture (Ctrl/Cmd+V), drop files or videos anywhere on the chat, or use the "+" by the box.
 - **Draw** (✎): draw on your screen to show Claude where; it gets the drawing and what was under it.
   On a picture of the chat or of the box: click it to see it big, then ✎ to draw on it; the drawn copy joins your question.
+  Copy it (Ctrl/Cmd+C, or the two sheets) to paste it in any app, or save it (↓) as a PNG.
 - **Record a clip** (●, Mac and Windows): films the Unity editor's window for up to a minute (click again to stop); the clip
   joins your question like a dropped video. The first time, macOS asks to let "Unity Essentials Capture" record the screen;
   on Windows nothing to install (Windows PowerShell films, Unity encodes the clip), a red outline shows while it films.

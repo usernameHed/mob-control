@@ -11,7 +11,7 @@ namespace UnityEssentials.Claude
     /// <summary>
     /// A picture or a video of the chat shown big inside the window, as the dashboard's PicsView: previewed in
     /// Unity first, the browser only for links and artifacts. Left and right go through every picture and video of
-    /// the chat, Escape or a click beside it closes it, ↗ opens it in its app, ↓ saves a copy. The wheel zooms where the mouse is, a drag
+    /// the chat, Escape or a click beside it closes it, ↗ opens it in its app, ↓ saves a copy, Cmd/Ctrl+C copies it. The wheel zooms where the mouse is, a drag
     /// moves the zoomed picture, a double-click zooms in or back. ✎ draws on a picture (PictureDraw): the drawn copy joins the
     /// question box.
     /// </summary>
@@ -175,7 +175,19 @@ namespace UnityEssentials.Claude
                 ApplySplit(split);
             };
             ApplySplit(split);
-            BarButton(bar, "↓", "Save it (a copy, where you choose)", SaveCopy);
+            Button copy = BarButton(bar, "", "Copy it, to paste in another app (Cmd or Ctrl + C)", CopyIt);
+            copy.AddToClassList("mv-split-button");
+            VisualElement sheets = new VisualElement(); // drawn: two sheets, one over the other
+            sheets.AddToClassList("mv-copy-icon");
+            foreach (string sheet in new[] { "mv-copy-icon-back", "mv-copy-icon-front" })
+            {
+                VisualElement one = new VisualElement();
+                one.AddToClassList("mv-copy-icon-sheet");
+                one.AddToClassList(sheet);
+                sheets.Add(one);
+            }
+            copy.Add(sheets);
+            BarButton(bar, "↓", "Save it (a picture as PNG, where you choose)", SaveCopy);
             BarButton(bar, "↗", "Open it in its app", OpenOutside);
             BarButton(bar, "×", "Close (Escape)", Close);
             Add(bar);
@@ -283,6 +295,10 @@ namespace UnityEssentials.Claude
                 {
                     TogglePlay();
                 }
+                else if (e.keyCode == KeyCode.C && e.actionKey)
+                {
+                    CopyIt();
+                }
                 else
                 {
                     return;
@@ -290,6 +306,7 @@ namespace UnityEssentials.Claude
                 e.StopPropagation();
             }, TrickleDown.TrickleDown);
             RegisterCallback<DetachFromPanelEvent>(_ => StopVideo());
+            MediaMenu.Attach(this, () => _draw != null ? null : Src); // while drawing, the right button moves the picture
             Show(at);
         }
 
@@ -312,6 +329,11 @@ namespace UnityEssentials.Claude
         private void OpenOutside()
         {
             MediaMenu.Open(Src);
+        }
+
+        private void CopyIt()
+        {
+            MediaMenu.Copy(Src);
         }
 
         private void SaveCopy()
