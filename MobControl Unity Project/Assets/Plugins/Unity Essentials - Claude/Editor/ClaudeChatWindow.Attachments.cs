@@ -206,7 +206,7 @@ namespace UnityEssentials.Claude
 
         private double _pastedAt;
 
-        /// <summary>Cmd+V in the box: a picture on the clipboard joins the question (words still paste as words).
+        /// <summary>Cmd+V in the box: a picture on the clipboard, or files copied in the Finder, join the question (words still paste as words).
         /// Both the key and the editor's Paste command come: the first one in takes it</summary>
         private bool PastePicture()
         {
@@ -214,7 +214,16 @@ namespace UnityEssentials.Claude
             {
                 return (true);
             }
-            string url = PictureData.FromClipboard();
+            string url = PictureData.FromClipboard(out List<string> files);
+            if (files.Count > 0)
+            {
+                foreach (string path in files)
+                {
+                    AddFile(path);
+                }
+                _pastedAt = EditorApplication.timeSinceStartup;
+                return (true);
+            }
             if (url == null)
             {
                 return (false);

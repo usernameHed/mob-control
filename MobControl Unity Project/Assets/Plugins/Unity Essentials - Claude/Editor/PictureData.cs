@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using UnityEngine;
@@ -34,12 +35,44 @@ if ($img -ne $null) {
 }
 ";
 
+        // macOS: files copied in the Finder are said by their paths, one a line; else the picture is saved as PNG to argv[0].
+        // The files first: beside them the Finder puts their icon as a picture, and that icon was pasted instead of the file.
+        // argv[1]: another clipboard than the person's, for a test
+        private const string CLIPBOARD_JXA = @"function run(argv) {
+    ObjC.import('AppKit');
+    const board = argv.length > 1 ? $.NSPasteboard.pasteboardWithName(argv[1]) : $.NSPasteboard.generalPasteboard;
+    const manager = $.NSFileManager.defaultManager, files = [];
+    let folder = false;
+    for (const item of ObjC.unwrap(board.pasteboardItems) || []) {
+        const address = item.stringForType('public.file-url');
+        if (address.isNil()) { continue; }
+        const path = $.NSURL.URLWithString(address).path, isFolder = Ref();
+        if (!manager.fileExistsAtPathIsDirectory(path, isFolder)) { continue; }
+        if (isFolder[0]) { folder = true; } else { files.push(ObjC.unwrap(path)); }
+    }
+    if (files.length > 0 || folder) { return files.join('\n'); }
+    for (const type of ['public.png', 'public.tiff', 'public.jpeg', 'public.heic', 'com.compuserve.gif']) {
+        let data = board.dataForType(type);
+        if (data.isNil()) { continue; }
+        if (type !== 'public.png') {
+            const picture = $.NSBitmapImageRep.imageRepWithData(data);
+            if (picture.isNil()) { continue; }
+            data = picture.representationUsingTypeProperties($.NSBitmapImageFileTypePNG, $());
+        }
+        data.writeToFileAtomically(argv[0], true);
+        break;
+    }
+    return '';
+}";
+
         /// <summary>The picture on the clipboard, or null when it holds none (only words: they paste as words)</summary>
-        public static string FromClipboard()
+        /// <param name="files">files copied in the Finder (macOS), to add as they are: null is returned with them</param>
+        public static string FromClipboard(out List<string> files)
         {
+            files = new List<string>();
             try
             {
-                return (WindowsShell.IsWindows ? FromWindowsClipboard() : Application.platform == RuntimePlatform.OSXEditor ? FromMacClipboard() : null);
+                return (WindowsShell.IsWindows ? FromWindowsClipboard() : Application.platform == RuntimePlatform.OSXEditor ? FromMacClipboard(files) : null);
             }
             catch (Exception)
             {
@@ -74,28 +107,27 @@ if ($img -ne $null) {
             return (FromBytes(File.ReadAllBytes(file), png: true));
         }
 
-        private static string FromMacClipboard()
+        /// <param name="files">the files copied in the Finder, to add as dropped files are; empty: the picture is returned</param>
+        private static string FromMacClipboard(List<string> files)
         {
-            // macOS hands the clipboard's picture to AppleScript as PNG, whatever it was copied as
             string file = Path.Combine(Path.GetTempPath(), "unity-claude-paste.png");
             File.Delete(file);
-            string script = $"set f to open for access POSIX file \"{file}\" with write permission\n" +
-                            "try\nwrite (the clipboard as «class PNGf») to f\nend try\nclose access f";
-            // from a UTF-8 file: through the process's input, Unity's encoding broke the « » of «class PNGf»
-            string scriptFile = Path.Combine(Path.GetTempPath(), "unity-claude-paste.applescript");
-            File.WriteAllText(scriptFile, script, new System.Text.UTF8Encoding(false));
-            ProcessStartInfo run = ClaudeText.Osascript(scriptFile);
+            ProcessStartInfo run = ClaudeText.Osascript("-l", "JavaScript", "-e", CLIPBOARD_JXA, file);
+            run.RedirectStandardOutput = true;
+            run.StandardOutputEncoding = System.Text.Encoding.UTF8; // names with accents
             // waited for on the main thread: the paste decides from the answer whether it pastes words or a picture, so the
             // caller needs it now. osascript answers in about 0.2 s; past CLIPBOARD_WAIT_MS the paste goes on as words
             using (Process p = Process.Start(run))
             {
+                System.Threading.Tasks.Task<string> said = p.StandardOutput.ReadToEndAsync();
                 if (!p.WaitForExit(CLIPBOARD_WAIT_MS))
                 {
                     p.Kill();
                     return (null);
                 }
+                files.AddRange(said.Result.Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries));
             }
-            if (!File.Exists(file) || new FileInfo(file).Length == 0)
+            if (files.Count > 0 || !File.Exists(file) || new FileInfo(file).Length == 0)
             {
                 return (null);
             }
